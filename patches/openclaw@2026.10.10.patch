@@ -2912,7 +2912,7 @@ diff --git a/dist/clawx-cron-inference-migration.mjs b/dist/clawx-cron-inference
 new file mode 100644
 --- /dev/null
 +++ b/dist/clawx-cron-inference-migration.mjs
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,189 @@
 +import { readFile } from "node:fs/promises";
 +import { createHash } from "node:crypto";
 +import { isDeepStrictEqual } from "node:util";
@@ -2995,7 +2995,7 @@ new file mode 100644
 +	if (profile && (profile !== entry.profileId || !entry.expectedPreviousBinding && source !== "auto")) throw new Error("session account selection");
 +}
 +/** Host snapshot evidence authorizes only the same legacy account, never today's default account. */
-+export async function migrateClawxCronInference({ cron, getConfig, env = process.env, log }, adapters) {
++export async function migrateClawxCronInference({ cron, getConfig, env = process.env, log, waitForAgentPreparation }, adapters) {
 +	const manifestPath = env.CLAWX_CRON_MIGRATION_MANIFEST;
 +	if (!manifestPath) return { migrated: 0, skipped: 0 };
 +	let manifest;
@@ -3010,9 +3010,8 @@ new file mode 100644
 +	}
 +	if (!manifest.jobs.length) return { migrated: 0, skipped: 0 };
 +	const native = adapters ?? await loadClawxCronMigrationAdapters();
-+	// The native scheduler's maintenance uses this same readiness barrier.
-+	// Startup may still replace credential-reader ownership after HTTP readiness.
-+	await native.waitForStartup();
++	// Standalone callers can still inherit the native startup admission scope.
++	if (!waitForAgentPreparation) await native.waitForStartup();
 +	const counts = { migrated: 0, skipped: 0 };
 +	const seen = new Set();
 +	const duplicates = new Set();
@@ -3020,7 +3019,16 @@ new file mode 100644
 +		if (seen.has(entry?.jobId)) duplicates.add(entry.jobId);
 +		seen.add(entry?.jobId);
 +	}
-+	for (const entry of manifest.jobs) {
++	const preparations = [];
++	let migrations = Promise.resolve();
++	const enqueue = (entry, checkPreparation) => {
++		migrations = migrations.then(() => migrateEntry(entry, checkPreparation));
++	};
++	const skip = (entry, reason) => {
++		counts.skipped++;
++		log?.warn({ jobId: typeof entry?.jobId === "string" ? entry.jobId.slice(0, 128) : "invalid", reason }, "clawx: automation account migration skipped; existing authorization checks retained");
++	};
++	async function migrateEntry(entry, checkPreparation) {
 +		let authority;
 +		let phase = "evidence";
 +		try {
@@ -3037,6 +3045,16 @@ new file mode 100644
 +			const cfg = getConfig();
 +			const agentId = job.agentId ?? entry.agentId;
 +			if (typeof agentId !== "string" || !agentId || entry.agentId !== void 0 && entry.agentId !== agentId) throw new Error("unproven agent");
++			if (checkPreparation && waitForAgentPreparation) {
++				phase = "agent-preparation";
++				if (native.resolveAgentId({ cfg, job }) !== agentId) throw new Error("automation owner changed");
++				const pending = waitForAgentPreparation(agentId);
++				if (pending) {
++					// Re-read the task and its owner after admission. Ready agents can migrate meanwhile.
++					preparations.push(Promise.resolve(pending).then(() => enqueue(entry, false), () => skip(entry, "agent-preparation")));
++					return;
++				}
++			}
 +			phase = "execution-context";
 +			assertMigrationContext(native, cfg, job, entry, agentId);
 +			phase = "model-account";
@@ -3071,12 +3089,16 @@ new file mode 100644
 +			}, { inferenceBinding, commitGuard: assertCurrent });
 +			counts.migrated++;
 +		} catch {
-+			counts.skipped++;
-+			log?.warn({ jobId: typeof entry?.jobId === "string" ? entry.jobId.slice(0, 128) : "invalid", reason: phase }, "clawx: automation account migration skipped; existing authorization checks retained");
++			skip(entry, phase);
 +		} finally {
 +			authority?.dispose();
 +		}
 +	}
++	// Serialize the native authorization and commit even when multiple agents become ready together.
++	for (const entry of manifest.jobs) enqueue(entry, true);
++	await migrations;
++	await Promise.all(preparations);
++	await migrations;
 +	if (counts.migrated || counts.skipped) log?.info(counts, "clawx: legacy automation account migration");
 +	return counts;
 +}
@@ -3189,7 +3211,7 @@ index 01ad0de..b168cd7 100644
  			if (generation !== this.state.lifecycleGeneration) {
  				stop(this.state);
 diff --git a/dist/server-cron-BOAcxlHX.mjs b/dist/server-cron-BOAcxlHX.mjs
-index 00e5319..c0cc69e 100644
+index 00e5319..1b76d42 100644
 --- a/dist/server-cron-BOAcxlHX.mjs
 +++ b/dist/server-cron-BOAcxlHX.mjs
 @@ -1,4 +1,6 @@
@@ -3199,14 +3221,19 @@ index 00e5319..c0cc69e 100644
  import { h as finiteSecondsToTimerSafeMilliseconds } from "./number-coercion-CkhMiRw8.mjs";
  import { d as toErrorObject } from "./error-coercion-BwMr25F8.mjs";
  import { a as resolveGlobalSingleton } from "./global-singleton-DrXvEBww.mjs";
-@@ -3352,6 +3354,16 @@ function buildGatewayCronService(params) {
+@@ -3352,6 +3354,21 @@ function buildGatewayCronService(params) {
  		}
  	};
  	const cron = new CronService({
 +		beforeStart: async () => {
 +			if (env.CLAWX_CRON_MIGRATION_MANIFEST) {
 +				const { migrateClawxCronInference } = await import("./clawx-cron-inference-migration.mjs");
-+				await migrateClawxCronInference({ cron, getConfig: readRuntimeConfig, env, log: cronLogger });
++				// Share ClawX's 50-second agent database admission budget across the upgrade.
++				const signal = AbortSignal.timeout(50_000);
++				await migrateClawxCronInference({
++					cron, getConfig: readRuntimeConfig, env, log: cronLogger,
++					waitForAgentPreparation: (agentId) => scheduledGatewayContextResolver?.()?.agentDatabaseStartup?.waitForAgentPreparation(agentId, { signal })
++				});
 +			}
 +			if (env.CLAWX_CRON_TIMEOUT_MIGRATION_MANIFEST) {
 +				const { migrateClawxCronTimeouts } = await import("./clawx-cron-timeout-migration.mjs");
@@ -3216,7 +3243,7 @@ index 00e5319..c0cc69e 100644
  		scheduler: params.scheduler,
  		storePath,
  		cronEnabled,
-@@ -3415,7 +3427,7 @@ function buildGatewayCronService(params) {
+@@ -3415,7 +3432,7 @@ function buildGatewayCronService(params) {
  			const { job } = request;
  			const { agentId, cfg: runtimeConfig } = resolveCronAgent(job.agentId);
  			const sessionKey = resolveCronSessionTargetSessionKey(job.sessionTarget) ?? `cron:${job.id}`;
@@ -3225,7 +3252,7 @@ index 00e5319..c0cc69e 100644
  				...request,
  				cfg: runtimeConfig,
  				deps: params.deps,
-@@ -3423,7 +3435,7 @@ function buildGatewayCronService(params) {
+@@ -3423,7 +3440,7 @@ function buildGatewayCronService(params) {
  				sessionKey,
  				trigger: "cron",
  				lane: "cron"
