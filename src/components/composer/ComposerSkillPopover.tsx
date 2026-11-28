@@ -53,7 +53,7 @@ function SkillResults({
         role="listbox"
         aria-label={t('composer.pickSkill')}
         aria-busy={skillsLoading || undefined}
-        className={cn('clawx-menu-list min-h-0 overflow-y-auto overscroll-contain', composer && 'motion-safe:scroll-smooth')}
+        className={cn('clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain', composer && 'motion-safe:scroll-smooth')}
         onMouseDown={event => event.preventDefault()}
       >
         {!status && skills.map((skill, index) => (

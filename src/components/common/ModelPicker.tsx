@@ -195,7 +195,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
           {options.length > 0 && <>
             {header}
             <div role="listbox" aria-label={title} aria-busy={busy || undefined} onKeyDown={navigateOptions}
-              className="max-h-64 min-h-0 space-y-2 overflow-y-auto overscroll-contain">
+              className="clawx-scroll-fade max-h-64 min-h-0 space-y-2 overflow-y-auto overscroll-contain">
               {optionGroups}
             </div>
           </>}
@@ -218,7 +218,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
           data-testid={`${testIdPrefix}-menu`}>
           {header}
           <DropdownMenu.RadioGroup value={selectedRef} onValueChange={onValueChange}
-            className="max-h-[min(16rem,calc(var(--radix-dropdown-menu-content-available-height)-3rem))] space-y-2 overflow-y-auto">
+            className="clawx-scroll-fade max-h-[min(16rem,calc(var(--radix-dropdown-menu-content-available-height)-3rem))] space-y-2 overflow-y-auto">
             {optionGroups}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>

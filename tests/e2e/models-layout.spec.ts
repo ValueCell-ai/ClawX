@@ -15,6 +15,10 @@ function modelDialogBounds(dialog: Locator) {
   return Promise.all([dialog.boundingBox(), actions.first().boundingBox(), actions.last().boundingBox()]);
 }
 
+function scrollFadeDepth(list: Locator) {
+  return list.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth')));
+}
+
 test('keeps usage filters available when the selected time window is empty', async ({ launchElectronApp }) => {
   const app = await launchElectronApp({ skipSetup: true });
   const key = (module: string, action: string, payload: unknown = null) => stableKey([module, action, payload]);
@@ -357,6 +361,20 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const customService = dialog.getByTestId('add-provider-type-custom');
       const availableServices = dialog.getByTestId('add-provider-catalog');
       await expect(availableServices.getByTestId('add-provider-type-openai')).toBeVisible();
+      const serviceList = dialog.getByTestId('add-provider-service-list');
+      const customBounds = await customService.boundingBox();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expect.poll(() => scrollFadeDepth(serviceList)).toBe(40);
+      await dialog.screenshot({ path: testInfo.outputPath(`model-add-scroll-${language}.png`) });
+      await serviceList.evaluate(element => { element.scrollTop = element.scrollHeight - element.clientHeight - 8; });
+      await expect.poll(() => scrollFadeDepth(serviceList)).toBeCloseTo(8, 0);
+      await serviceList.hover();
+      await page.mouse.wheel(0, 600);
+      await expect.poll(() => scrollFadeDepth(serviceList)).toBe(0);
+      await expect.poll(() => customService.boundingBox()).toEqual(customBounds);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.mouse.wheel(0, -600);
+      await expect.poll(() => scrollFadeDepth(serviceList)).toBeGreaterThan(8);
       await customService.focus();
       await customService.press('Enter');
       await expect(customService).toHaveAttribute('aria-pressed', 'true');
@@ -402,6 +420,9 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const [protocolBounds, urlFieldBounds] = await Promise.all([protocolHint.boundingBox(), urlLabel.locator('..').boundingBox()]);
       expect(urlFieldBounds!.y - (protocolBounds!.y + protocolBounds!.height)).toBeCloseTo(16, 0);
       const voiceServices = voiceDialog.getByTestId('asr-config-services');
+      const voiceList = voiceServices.locator('.clawx-scroll-fade');
+      await expect.poll(() => voiceList.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
+      await expect.poll(() => scrollFadeDepth(voiceList)).toBe(0);
       const groqOption = voiceDialog.getByTestId('asr-preset-groq');
       const groqIcon = groqOption.locator('img');
       await expect(groqIcon).toBeVisible();
@@ -483,6 +504,11 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await page.evaluate(() => document.documentElement.classList.add('dark'));
       await page.getByTestId('models-tab-chat').click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await add.click();
+      await expect.poll(() => scrollFadeDepth(serviceList)).toBeGreaterThan(0);
+      await expect(customService).toBeInViewport();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
       await page.getByTestId('models-tab-image-generation').click();
       await expect(page.getByTestId('image-generation-settings-description')).toBeVisible();
       await expect(page.getByTestId('image-generation-summary').getByTestId('image-generation-configure')).toBeInViewport();

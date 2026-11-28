@@ -254,6 +254,12 @@
   }
 }
 
+@property --clawx-scroll-fade-depth {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer components {
   /* Shared option spacing for custom dropdowns and popup lists. */
   .clawx-menu-list {
@@ -263,6 +269,24 @@
   /* 28px single-line rows; description rows grow with their content. */
   .clawx-menu-item {
     @apply min-h-7 rounded-lg px-3 py-1;
+  }
+
+  @supports (animation-timeline: scroll(self block)) {
+    .clawx-scroll-fade {
+      --clawx-scroll-fade-size: 2.5rem;
+      scroll-padding-block-end: var(--clawx-scroll-fade-size);
+      mask-image: linear-gradient(black calc(100% - var(--clawx-scroll-fade-depth)), transparent);
+      animation: clawx-scroll-fade auto linear both;
+      animation-timeline: scroll(self block);
+      animation-range: calc(100% - var(--clawx-scroll-fade-size)) 100%;
+    }
+    @keyframes clawx-scroll-fade {
+      from { --clawx-scroll-fade-depth: var(--clawx-scroll-fade-size); }
+      to { --clawx-scroll-fade-depth: 0px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .clawx-scroll-fade { animation-timing-function: step-end; }
+    }
   }
 
   /* Shared Radix wrappers keep closing surfaces mounted until the exit ends. */

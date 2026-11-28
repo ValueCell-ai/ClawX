@@ -27,7 +27,7 @@ export function ModelConfigPanels({
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(8rem,30%)_minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)]">
       <div role="group" aria-label={label} data-testid={navigationTestId} className="flex min-h-0 min-w-0 flex-col border-r border-border">
-        <div data-testid={listTestId} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 sm:px-3">
+        <div data-testid={listTestId} className="clawx-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 sm:px-3">
           {options}
         </div>
         {trailingOption && <div className="shrink-0 border-t border-border p-2 sm:px-3">{trailingOption}</div>}
