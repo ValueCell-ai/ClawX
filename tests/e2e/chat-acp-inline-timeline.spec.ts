@@ -1246,6 +1246,9 @@ test.describe('ClawX ACP inline timeline', () => {
 
       await navigateToSection(page, 'general');
       const display = page.getByRole('group', { name: 'Reply display' });
+      const replyDisplayDescription = 'Concise folds activity based on tool calls and may hide useful content.';
+      await expect(page.getByText(replyDisplayDescription, { exact: true })).toBeVisible();
+      await expect(display).toHaveAccessibleDescription(replyDisplayDescription);
       await expect(display.getByRole('button', { name: 'Concise' })).toHaveAttribute('aria-pressed', 'true');
       const detailed = display.getByRole('button', { name: 'Detailed' });
       await detailed.click();

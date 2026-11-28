@@ -11,6 +11,7 @@
     "language": "语言",
     "replyDisplay": {
       "title": "回复展示",
+      "description": "「简练」按工具调用折叠过程，可能一并收起有用内容。",
       "concise": "简练",
       "detailed": "详细"
     },

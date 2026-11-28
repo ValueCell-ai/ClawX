@@ -2,7 +2,7 @@
  * Settings Page
  * Application configuration
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Sun, Moon, Monitor, RefreshCw, ExternalLink, Copy, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,9 +43,10 @@ const settingsCardClass = 'min-w-0 rounded-xl border border-border bg-surface-mo
 const settingsHeadingClass = 'py-3.5 font-sans text-base font-medium tracking-normal text-foreground';
 const settingsRowsClass = 'divide-y divide-border';
 
-function SettingsRow({ title, description, htmlFor, children }: {
+function SettingsRow({ title, description, descriptionId, htmlFor, children }: {
   title: string;
   description?: string;
+  descriptionId?: string;
   htmlFor?: string;
   children: ReactNode;
 }) {
@@ -54,7 +55,7 @@ function SettingsRow({ title, description, htmlFor, children }: {
       <div className="min-w-0">
         {htmlFor ? <Label htmlFor={htmlFor} className="text-sm font-medium">{title}</Label>
           : <p className="text-sm font-medium">{title}</p>}
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {description && <p id={descriptionId} className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -64,6 +65,7 @@ function SettingsRow({ title, description, htmlFor, children }: {
 export function SettingsPreferences({ section }: { section: 'general' | 'advanced' | 'about' }) {
   const { t, i18n } = useTranslation('settings');
   const location = useLocation();
+  const replyDisplayDescriptionId = useId();
   const {
     theme,
     setTheme,
@@ -507,8 +509,12 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
               ))}
             </div>
           </SettingsRow>
-          <SettingsRow title={t('appearance.replyDisplay.title')}>
-            <div role="group" aria-label={t('appearance.replyDisplay.title')} className="flex flex-wrap gap-1">
+          <SettingsRow
+            title={t('appearance.replyDisplay.title')}
+            description={t('appearance.replyDisplay.description')}
+            descriptionId={replyDisplayDescriptionId}
+          >
+            <div role="group" aria-label={t('appearance.replyDisplay.title')} aria-describedby={replyDisplayDescriptionId} className="flex flex-wrap gap-1">
               {(['concise', 'detailed'] as const).map((mode) => (
                 <Button
                   key={mode}

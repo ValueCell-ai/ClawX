@@ -11,6 +11,7 @@
     "language": "言語",
     "replyDisplay": {
       "title": "返信の表示",
+      "description": "「簡潔」ではツールの呼び出しを基準に処理を折りたたむため、有用な情報が隠れることがあります。",
       "concise": "簡潔",
       "detailed": "詳細"
     },
