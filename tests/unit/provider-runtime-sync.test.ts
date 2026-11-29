@@ -607,4 +607,58 @@ describe('provider-runtime-sync config delivery', () => {
 
     expectNoGatewayLifecycleCalls(gateway);
   });
+
+  it('preserves native fallbacks during unrelated edits even when the service has saved fallback metadata', async () => {
+    await syncUpdatedProviderToRuntime(createProvider({
+      fallbackModels: ['kimi-backup'],
+      fallbackProviderIds: ['legacy-account'],
+    }), undefined);
+
+    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', undefined);
+  });
+
+  it('applies an explicitly edited default-service chain with same-provider models before cross-provider models', async () => {
+    const provider = createProvider({
+      fallbackModels: [' kimi-backup ', 'moonshot/kimi-backup', 'kimi-secondary'],
+      fallbackProviderIds: ['backup', 'missing-account', 'moonshot'],
+    });
+    mocks.getAllProviders.mockResolvedValue([
+      provider,
+      createProvider({ id: 'backup', type: 'custom', model: 'backup-model' }),
+    ]);
+
+    await syncUpdatedProviderToRuntime(provider, undefined, undefined, { fallbacksChanged: true });
+
+    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', [
+      'moonshot/kimi-backup', 'moonshot/kimi-secondary', 'custom-backup/backup-model',
+    ]);
+  });
+
+  it('allows explicitly clearing the default service fallback chain', async () => {
+    await syncUpdatedProviderToRuntime(createProvider({ fallbackModels: [], fallbackProviderIds: [] }),
+      undefined, undefined, { fallbacksChanged: true });
+
+    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', []);
+  });
+
+  it('does not replace the global chain when editing a non-default service', async () => {
+    mocks.getDefaultProvider.mockResolvedValue('another-service');
+
+    await syncUpdatedProviderToRuntime(createProvider({ fallbackModels: ['kimi-backup'] }),
+      undefined, undefined, { fallbacksChanged: true });
+
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+  });
+
+  it('applies edited fallbacks for a custom default service through its explicit runtime override', async () => {
+    const provider = createProvider({ id: 'custom-12345678', type: 'custom', model: 'alpha', fallbackModels: ['beta'], baseUrl: 'https://example.com/v1' });
+    mocks.getDefaultProvider.mockResolvedValue(provider.id);
+
+    await syncUpdatedProviderToRuntime(provider, undefined, undefined, { fallbacksChanged: true });
+
+    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith(
+      'custom-12345678', 'custom-12345678/alpha', expect.objectContaining({ baseUrl: provider.baseUrl }), ['custom-12345678/beta'],
+    );
+  });
 });

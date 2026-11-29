@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import * as Menu from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Dialog } from '@/components/ui/dialog';
-import { ConfigDialogContent } from '@/components/ui/config-dialog-content';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ModelIcon } from '@/components/common/ModelIcon';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
@@ -30,7 +28,6 @@ import { AgentDetails } from './AgentDetails';
 import { useAgentWorkspaces } from './useAgentWorkspaces';
 import { useAgentModels } from './use-agent-models';
 import { splitModelRef } from '@/lib/model-options';
-import { ModelFallbackEditor } from './ModelFallbackEditor';
 
 export function Agents() {
   const { t } = useTranslation('agents');
@@ -38,17 +35,7 @@ export function Agents() {
   const gatewayStatus = useGatewayStore(state => state.status);
   const refreshProviderSnapshot = useProviderStore(state => state.refreshProviderSnapshot);
   const lastGatewayStateRef = useRef(gatewayStatus.state);
-  const { agents, loading, error, fetchAgents, createAgent, deleteAgent, defaultModelRef, defaultModelFallbacks, updateFallbacks } = useAgentsStore();
-  const globalFallbackTriggerRef = useRef<HTMLButtonElement>(null);
-  const [globalFallbackOpen, setGlobalFallbackOpen] = useState(false);
-  const [fallbackDraft, setFallbackDraft] = useState<string[]>([]);
-  const [savingFallbacks, setSavingFallbacks] = useState(false);
-  const [confirmFallbackClose, setConfirmFallbackClose] = useState(false);
-  const requestCloseGlobalFallback = () => {
-    if (savingFallbacks) return;
-    if (JSON.stringify(fallbackDraft) !== JSON.stringify(defaultModelFallbacks)) setConfirmFallbackClose(true);
-    else setGlobalFallbackOpen(false);
-  };
+  const { agents, loading, error, fetchAgents, createAgent, deleteAgent } = useAgentsStore();
   const sessions = useChatStore(state => state.sessions);
   const [channelGroups, setChannelGroups] = useState<ChannelGroupItem[]>([]);
   const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(() => agents.length > 0);
@@ -60,7 +47,6 @@ export function Agents() {
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const { snapshots, refresh: refreshWorkspaces } = useAgentWorkspaces(agents);
   const modelOptions = useAgentModels();
-  const globalModelOption = modelOptions.find(option => option.modelRef === defaultModelRef);
   const fetchChannelAccounts = useCallback(async () => {
     try { setChannelGroups((await hostApi.channels.accounts()).channels || []); }
     catch { /* Retain the last usable snapshot during refresh failures. */ }
@@ -103,19 +89,6 @@ export function Agents() {
         illustration={agentsHeaderIllustration}
         actions={(
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              ref={globalFallbackTriggerRef}
-              data-testid="global-fallback-open"
-              disabled={loading || !hasCompletedInitialLoad || !!error}
-              onClick={() => {
-                setFallbackDraft([...defaultModelFallbacks]);
-                setGlobalFallbackOpen(true);
-              }}
-            >
-              {t('fallbacks.globalTitle')}
-            </Button>
             <Button variant="outline" onClick={refresh} className="h-9 px-3 text-sm shadow-none">
               <RefreshCw className={cn('mr-2 h-3.5 w-3.5', loading && hasCompletedInitialLoad && 'animate-spin')} />
               {t('refresh')}
@@ -137,10 +110,6 @@ export function Agents() {
       </div>
     </div>
     <CreateAgentDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onCreate={async (name, options) => { await createAgent(name, options); setShowAddDialog(false); toast.success(t('toast.agentCreated')); }} />
-    <Dialog open={globalFallbackOpen} onOpenChange={next => { if (!next) requestCloseGlobalFallback(); }}><ConfigDialogContent data-testid="global-fallback-dialog" onCloseAutoFocus={event => { if (globalFallbackTriggerRef.current) { event.preventDefault(); globalFallbackTriggerRef.current.focus(); } }} title={t('fallbacks.globalTitle')} description={t('fallbacks.globalDescription')} closeLabel={t('common:actions.close')} closeDisabled={savingFallbacks} onClose={requestCloseGlobalFallback} footer={<><Button variant="outline" size="sm" disabled={savingFallbacks} onClick={requestCloseGlobalFallback}>{t('common:actions.cancel')}</Button><Button size="sm" disabled={savingFallbacks || JSON.stringify(fallbackDraft) === JSON.stringify(defaultModelFallbacks)} onClick={() => { setSavingFallbacks(true); void updateFallbacks(null, fallbackDraft).then(() => setGlobalFallbackOpen(false)).catch(error => toast.error(t('fallbacks.saveFailed', { error: String(error) }))).finally(() => setSavingFallbacks(false)); }}>{t('common:actions.save')}</Button></>}>
-      <div className="space-y-4"><div className="flex min-w-0 items-center gap-3 text-sm"><span className="shrink-0 text-muted-foreground">{t('fallbacks.globalModel')}</span><span className="min-w-0 truncate" title={defaultModelRef || undefined}>{globalModelOption ? `${globalModelOption.providerName} / ${globalModelOption.modelId}` : defaultModelRef || t('profile.notConfigured')}</span></div><ModelFallbackEditor value={fallbackDraft} onChange={setFallbackDraft} options={modelOptions} primary={defaultModelRef} disabled={savingFallbacks} prefix="global" /></div>
-    </ConfigDialogContent></Dialog>
-    <ConfirmDialog open={confirmFallbackClose} title={t('settingsDialog.unsavedChangesTitle')} message={t('settingsDialog.unsavedChangesMessage')} confirmLabel={t('settingsDialog.closeWithoutSaving')} cancelLabel={t('common:actions.cancel')} onCancel={() => setConfirmFallbackClose(false)} onConfirm={() => { setConfirmFallbackClose(false); setGlobalFallbackOpen(false); }} />
     {detailAgent && <AgentDetails key={detailVisit} open={!!activeAgent} agent={detailAgent} workspace={workspaceFor(detailAgent)} channelGroups={channelGroups} onClose={() => setActiveAgentId(null)} onReturnFocus={() => returnFocusRef.current?.focus()} onWorkspaceSaved={refreshWorkspaces} />}
     <ConfirmDialog open={!!agentToDelete} title={t('deleteDialog.title')} message={agentToDelete ? t('deleteDialog.message', { name: agentToDelete.name }) : ''} confirmLabel={t('deleteDialog.confirm')} cancelLabel={t('common:actions.cancel')} variant="destructive" onCancel={() => setAgentToDelete(null)} onConfirm={async () => {
       if (!agentToDelete) return;
@@ -163,7 +132,7 @@ function AgentCard({ agent, providerName, sessions, channelGroups, onManage, onS
   const directory = agent.workspace.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() || agent.workspace;
   const modelName = splitModelRef(agent.modelRef)?.modelId || agent.modelDisplay;
   return <article data-testid={`agent-card-${agent.id}`} className="flex flex-col rounded-xl border border-border bg-surface-modal p-4 transition-colors hover:border-foreground/20">
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-h-8 min-w-0 items-center gap-2">
       <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-medium"><button type="button" data-testid={`agent-manage-${agent.id}`} className="min-w-0 truncate rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={event => onManage(event.currentTarget)} aria-label={t('card.openDetails', { name: agent.name })}>{agent.name}</button>{agent.isDefault && <Badge variant="secondary" className="shrink-0 gap-1 bg-black/5 px-2 font-normal text-muted-foreground dark:bg-white/10"><Check className="h-3 w-3" />{t('defaultBadge')}</Badge>}</h2>
       {!agent.isDefault && <Menu.Root><Menu.Trigger asChild><Button ref={menuRef} variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" data-testid={`agent-menu-${agent.id}`} aria-label={t('card.actions', { name: agent.name })} title={t('card.actions', { name: agent.name })}><MoreHorizontal className="h-4 w-4" /></Button></Menu.Trigger><Menu.Portal><Menu.Content align="end" sideOffset={6} className="clawx-menu-list min-w-40 rounded-xl border border-border bg-surface-modal p-1.5 shadow-xl"><Menu.Item data-testid={`agent-delete-${agent.id}`} className="clawx-menu-item flex items-center gap-2 text-sm text-destructive" onSelect={onDelete}><Trash2 className="h-3.5 w-3.5" />{t('deleteAgent')}</Menu.Item></Menu.Content></Menu.Portal></Menu.Root>}
     </div>
@@ -172,7 +141,7 @@ function AgentCard({ agent, providerName, sessions, channelGroups, onManage, onS
       <dt className="text-muted-foreground">{t('detailTabs.directory')}</dt><dd className="m-0 min-w-0 truncate" title={agent.workspace}>{directory}</dd>
       <dt className="self-start pt-0.5 text-muted-foreground">{t('profile.channelsTitle')}</dt><dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" title={bound.map(item => item.label).join('\n') || undefined}>{bound.length ? <>{bound.slice(0, 2).map(item => <span key={`${item.type}-${item.id}`} className="inline-flex min-w-0 max-w-full items-center gap-1.5"><ChannelLogo type={item.type} className="h-4 w-4" /><span className="truncate">{item.label}</span></span>)}{bound.length > 2 && <span className="shrink-0 text-muted-foreground">{t('card.moreAccounts', { count: bound.length - 2 })}</span>}</> : <span className="truncate text-muted-foreground">{t('detailTabs.noBindings')}</span>}</dd>
     </dl>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><span className="min-w-0 text-meta text-muted-foreground">{busy ? t('card.working') : lastActive > 0 ? t('card.recentActivity', { date: new Intl.DateTimeFormat(i18n?.language || 'en', { month: 'short', day: 'numeric' }).format(lastActive) }) : t('card.readyHint')}</span><div className="flex shrink-0 items-center gap-2"><Button variant="outline" size="sm" data-testid={`agent-details-button-${agent.id}`} onClick={event => onManage(event.currentTarget)}>{t('detailTabs.manage')}</Button><Button variant="secondary" size="sm" className="gap-1.5" data-testid={`agent-start-${agent.id}`} onClick={onStart}>{t('card.startTask')}<ArrowUpRight className="h-4 w-4" /></Button></div></div>
+    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5"><span className="min-w-0 text-meta text-muted-foreground">{busy ? t('card.working') : lastActive > 0 ? t('card.recentActivity', { date: new Intl.DateTimeFormat(i18n?.language || 'en', { month: 'short', day: 'numeric' }).format(lastActive) }) : t('card.readyHint')}</span><div className="flex shrink-0 items-center gap-2"><Button variant="outline" size="sm" data-testid={`agent-details-button-${agent.id}`} onClick={event => onManage(event.currentTarget)}>{t('detailTabs.manage')}</Button><Button variant="secondary" size="sm" className="gap-1.5" data-testid={`agent-start-${agent.id}`} onClick={onStart}>{t('card.startTask')}<ArrowUpRight className="h-4 w-4" /></Button></div></div>
   </article>;
 }
 

@@ -270,7 +270,9 @@ async function updateProviderWithKey(payload: ProviderPayload<'updateWithKey'>, 
       }
     }
 
-    await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager);
+    await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager, {
+      fallbacksChanged: updates.fallbackModels !== undefined || updates.fallbackProviderIds !== undefined,
+    });
     return { success: true };
   } catch (error) {
     try {
@@ -349,7 +351,9 @@ async function updateAccount(payload: ProviderPayload<'updateAccount'>, gatewayM
       return { success: true, noChange: true, account: existing };
     }
     const account = await providerService.updateAccount(accountId, updates, apiKey);
-    await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager);
+    await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager, {
+      fallbacksChanged: updates.fallbackModels !== undefined || updates.fallbackAccountIds !== undefined,
+    });
     return { success: true, account };
   } catch (error) {
     return { success: false, error: String(error) };

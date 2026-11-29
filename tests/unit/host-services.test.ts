@@ -44,6 +44,7 @@ const {
   syncDefaultProviderToRuntimeMock,
   syncDeletedProviderToRuntimeMock,
   syncSavedProviderToRuntimeMock,
+  syncUpdatedProviderToRuntimeMock,
   syncLaunchAtStartupSettingFromStoreMock,
   syncProxyConfigToOpenClawMock,
   testOpenClawConfigDir,
@@ -128,6 +129,7 @@ const {
   syncDefaultProviderToRuntimeMock: vi.fn(),
   syncDeletedProviderToRuntimeMock: vi.fn(),
   syncSavedProviderToRuntimeMock: vi.fn(),
+  syncUpdatedProviderToRuntimeMock: vi.fn(),
   syncLaunchAtStartupSettingFromStoreMock: vi.fn(),
   syncProxyConfigToOpenClawMock: vi.fn(),
   testOpenClawConfigDir: '/tmp/clawx-host-services-openclaw',
@@ -247,7 +249,7 @@ vi.mock('@electron/services/providers/provider-runtime-sync', () => ({
   syncDeletedProviderToRuntime: (...args: unknown[]) => syncDeletedProviderToRuntimeMock(...args),
   syncProviderApiKeyToRuntime: vi.fn(),
   syncSavedProviderToRuntime: (...args: unknown[]) => syncSavedProviderToRuntimeMock(...args),
-  syncUpdatedProviderToRuntime: vi.fn(),
+  syncUpdatedProviderToRuntime: (...args: unknown[]) => syncUpdatedProviderToRuntimeMock(...args),
   getOpenClawProviderKey: vi.fn((type: string) => type),
 }));
 
@@ -542,6 +544,43 @@ describe('host services', () => {
     await expect(providersApi.accountKeyInfo()).resolves.toEqual(keyInfo);
     await expect(providersApi.vendors()).resolves.toEqual([{ id: 'custom', name: 'Custom' }]);
     await expect(providersApi.getDefaultAccount()).resolves.toEqual({ accountId: 'custom-local' });
+  });
+
+  it.each([
+    { updates: { label: 'Renamed' }, fallbacksChanged: false },
+    { updates: { fallbackModels: [] }, fallbacksChanged: true },
+    { updates: { fallbackAccountIds: ['backup-account'] }, fallbacksChanged: true },
+  ])('synchronizes account updates with explicit fallback edit intent: $updates', async ({ updates, fallbacksChanged }) => {
+    const account = { id: 'custom-local', vendorId: 'custom', label: 'Local', model: 'alpha', enabled: true };
+    providerServiceMock.getAccount.mockResolvedValue(account);
+    providerServiceMock.updateAccount.mockResolvedValue({ ...account, ...updates });
+    const gatewayManager = {};
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: gatewayManager as never, mainWindow: {} as never });
+
+    await expect(api.updateAccount({ accountId: account.id, updates })).resolves.toMatchObject({ success: true });
+
+    expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: account.id }), undefined, gatewayManager, { fallbacksChanged },
+    );
+  });
+
+  it.each([
+    { updates: { name: 'Renamed' }, fallbacksChanged: false },
+    { updates: { fallbackModels: [] }, fallbacksChanged: true },
+    { updates: { fallbackProviderIds: ['backup-account'] }, fallbacksChanged: true },
+  ])('retains fallback edit intent through the legacy provider update API: $updates', async ({ updates, fallbacksChanged }) => {
+    const provider = { id: 'custom-local', name: 'Local', type: 'custom', model: 'alpha', enabled: true };
+    providerServiceMock._getProviderInternal.mockResolvedValue(provider);
+    const gatewayManager = {};
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: gatewayManager as never, mainWindow: {} as never });
+
+    await expect(api.updateWithKey({ providerId: provider.id, updates })).resolves.toMatchObject({ success: true });
+
+    expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: provider.id }), undefined, gatewayManager, { fallbacksChanged },
+    );
   });
 
   it('validates provider keys using account metadata and caller options', async () => {

@@ -20,6 +20,8 @@ returns focus to its actual opener when the configuration dialog closes.
 Assistant and task model controls must reuse `src/components/common/ModelPicker.tsx`.
 Keep provider grouping, ModelIcon, compact option spacing, selection dots and
 Radix dismissal/motion in that shared component; consumers own persistence only.
+Set listbox option roles and tab stops only in the interactive panel variant;
+menu options rendered with asChild retain Radix's radio roles and focus attributes.
 Preserve Radix-generated trigger IDs and link external labels with aria-labelledby;
 overwriting the trigger ID breaks dismissal ownership during rapid reopening.
 Do not infer a global default solely from a credential account or imply every assistant
@@ -29,11 +31,14 @@ inside a single-model input. Creation accepts one model ID and explains that
 comma-separated input is unsupported. Existing native defaults remain compatible
 and are never migrated as part of this presentation change.
 
-Fallback models are ordered OpenClaw settings, not per-service policies. Manage
-the global chain and each assistant's explicit chain in Assistants; preserve
-unknown references and distinguish inherited, empty and explicitly set chains.
-Service editing and OAuth setup must not replace the global chain. Explicit
-task model selection remains strict and does not enable model fallback.
+Manage fallback settings in the service's advanced configuration, using the
+existing same-provider model IDs and cross-provider account choices. Assistants
+expose their default model without global or per-assistant fallback editors.
+Preserve existing provider settings and native global/assistant chains, including
+unknown references and explicitly empty chains. Update the default service's
+native fallback chain only when its fallback settings are explicitly edited.
+Unrelated service edits and OAuth setup preserve the native fallback chain.
+Explicit task model selection retains OpenClaw's strict selection policy.
 
 Add and edit forms share dialog and connection-field patterns. Retain existing validation,
 OAuth, local-provider defaults and immutable model-ID behavior. Keep diagnostics behind

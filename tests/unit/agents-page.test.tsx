@@ -25,7 +25,6 @@ const { gatewayState, agentsState, providersState } = vi.hoisted(() => ({
   agentsState: {
     agents: [] as Array<Record<string, unknown>>,
     defaultModelRef: null as string | null,
-    defaultModelFallbacks: [] as string[],
     loading: false,
     error: null as string | null,
   },
@@ -125,7 +124,6 @@ describe('Agents page status refresh', () => {
     gatewayState.status = { state: 'running', port: 18789 };
     agentsState.agents = [];
     agentsState.defaultModelRef = null;
-    agentsState.defaultModelFallbacks = [];
     providersState.accounts = [];
     providersState.statuses = [];
     providersState.vendors = [];
@@ -221,6 +219,7 @@ describe('Agents page status refresh', () => {
     render(<AgentsWithRouter />);
     fireEvent.click(screen.getByTestId('agent-manage-main'));
     const trigger = screen.getByTestId('agent-model-picker-button');
+    expect(trigger.id).not.toBe('');
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     fireEvent.keyDown(await screen.findByRole('menuitemradio', { name: 'model-b' }), { key: 'Enter' });
     expect(updateAgentModelMock).not.toHaveBeenCalled();
@@ -334,9 +333,10 @@ describe('Agents page status refresh', () => {
     fireEvent.keyDown(picker, { key: 'ArrowDown' });
     fireEvent.keyDown(await screen.findByRole('menuitemradio', { name: 'model-b' }), { key: 'Enter' });
     expect(screen.getByTestId('agent-overview-save')).toBeEnabled();
+    await waitFor(() => expect(screen.queryByTestId('agent-model-picker-menu')).not.toBeInTheDocument());
     fireEvent.keyDown(picker, { key: 'ArrowDown' });
     fireEvent.keyDown(await screen.findByRole('menuitemradio', { name: 'model-a' }), { key: 'Enter' });
-    expect(screen.getByTestId('agent-overview-save')).toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId('agent-overview-save')).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.cancel' }));
     expect(updateAgentModelMock).not.toHaveBeenCalled();
   });

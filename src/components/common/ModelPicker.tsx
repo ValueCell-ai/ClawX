@@ -112,10 +112,12 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
     const option = (
       <button key={modelRef} type="button" data-testid={`${testIdPrefix}-option-${optionLabel}`} title={optionLabel}
         aria-current={selected ? 'true' : undefined}
-        role={panel ? 'option' : undefined}
-        aria-selected={panel ? selected : undefined}
-        aria-disabled={panel && busy ? true : undefined}
-        tabIndex={panel ? (modelRef === tabStop ? 0 : -1) : undefined}
+        {...(panel ? {
+          role: 'option',
+          'aria-selected': selected,
+          'aria-disabled': busy || undefined,
+          tabIndex: modelRef === tabStop ? 0 : -1,
+        } : {})}
         onFocus={panel ? (event) => {
           setFocusedModel(modelRef);
           event.currentTarget.scrollIntoView?.({ block: 'nearest' });
@@ -142,7 +144,7 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
 
   const trigger = (
     <button
-      ref={ref} id={panel ? triggerId : undefined} aria-labelledby={labelledBy}
+      ref={ref} {...(panel ? { id: triggerId } : {})} aria-labelledby={labelledBy}
       aria-describedby={labelledBy && selectedOption ? selectedDescriptionId : undefined} type="button" data-testid={`${testIdPrefix}-button`}
       disabled={triggerDisabled}
       title={selectedOption ? `${selectedOption.providerName} / ${label}` : valueTitle || title}

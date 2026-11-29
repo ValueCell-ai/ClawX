@@ -552,6 +552,7 @@ export async function syncUpdatedProviderToRuntime(
   config: ProviderConfig,
   apiKey: string | undefined,
   _gatewayManager?: GatewayManager,
+  options?: { fallbacksChanged?: boolean },
 ): Promise<void> {
   const context = await syncProviderToRuntime(config, apiKey);
   if (!context) {
@@ -559,12 +560,15 @@ export async function syncUpdatedProviderToRuntime(
   }
 
   const ock = context.runtimeProviderKey;
-  // Leave the fallback list untouched in the same locked config mutation.
-  const fallbackModels = undefined;
 
   const defaultProviderId = await getDefaultProvider();
   const isDefaultProvider = defaultProviderId === config.id;
   if (isDefaultProvider) {
+    // Only an explicit fallback edit may replace the native chain. Renames,
+    // credential changes and other service edits preserve existing policies.
+    const fallbackModels = options?.fallbacksChanged
+      ? await getProviderFallbackModelRefs(config)
+      : undefined;
     const selectedModelId = normalizeRuntimeModelId(ock, config.model);
     const modelOverride = selectedModelId ? `${ock}/${selectedModelId}` : undefined;
     if (!isUnregisteredProviderType(config.type)) {

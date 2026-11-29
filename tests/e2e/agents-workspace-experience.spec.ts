@@ -66,6 +66,19 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(card.getByTestId('agent-details-button-main')).toBeVisible();
       await expect(card.getByTestId('agent-start-main')).toBeVisible();
       await expect(card.getByTestId('agent-start-main')).toHaveCSS('font-size', '14px');
+      const otherCard = page.getByTestId('agent-card-research');
+      const mainBox = await card.boundingBox();
+      const otherBox = await otherCard.boundingBox();
+      expect(mainBox!.y).toBeCloseTo(otherBox!.y, 0);
+      const mainTitle = await card.getByRole('heading', { level: 2 }).boundingBox();
+      const otherTitle = await otherCard.getByRole('heading', { level: 2 }).boundingBox();
+      expect(mainTitle!.y).toBeCloseTo(otherTitle!.y, 0);
+      for (const action of ['details-button', 'start']) {
+        const mainAction = await page.getByTestId(`agent-${action}-main`).boundingBox();
+        const otherAction = await page.getByTestId(`agent-${action}-research`).boundingBox();
+        expect(mainAction!.y).toBeCloseTo(otherAction!.y, 0);
+        expect(mainBox!.y + mainBox!.height - mainAction!.y - mainAction!.height).toBeCloseTo(17, 0);
+      }
       const more = page.getByTestId('agent-menu-research');
       await more.focus();
       await expect(more).toHaveCSS('opacity', '1');
@@ -78,6 +91,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const dialog = page.getByTestId('agent-detail-dialog');
       const detailContent = page.getByTestId('agent-detail-content');
       await expect(dialog).toBeVisible();
+      await settleFloatingSurface(dialog);
       await expect(dialog.getByLabel(text.settingsDialog.nameLabel)).not.toHaveAttribute('readonly');
       await expect(dialog.getByLabel(text.settingsDialog.nameLabel)).toBeEnabled();
       await expect(dialog.getByTestId('agent-model-picker-button')).toContainText('model-alpha');
