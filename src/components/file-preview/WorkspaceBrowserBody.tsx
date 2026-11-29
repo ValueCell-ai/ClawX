@@ -112,7 +112,7 @@ export function WorkspaceBrowserBody({ agent, workspacePath, workspaceLabel, run
     if (state.status === 'loading') return <div className="flex h-full items-center justify-center"><LoadingSpinner size="sm" /></div>;
     if (state.status === 'error' || !workspace) return <div className="px-4 py-8 text-center text-xs text-muted-foreground">{t('workspace.empty')}</div>;
     if (!children.length) return <p className="px-4 py-8 text-center text-xs text-muted-foreground">{t(query.trim() ? 'workspace.noResults' : 'workspace.noFiles')}</p>;
-    return <Tree<WorkspaceTreeNode> key={`${scope}:${treeVersion}:${query}:${preferences.showHidden}`} data={children} idAccessor={node => node.relPath} childrenAccessor={node => node.children ?? null} selection={selectedRel ?? undefined} initialOpenState={expanded} openByDefault={false} disableDrag disableDrop disableEdit disableMultiSelection height={height} width="100%" rowHeight={28} indent={TREE_INDENT_PX} overscanCount={6} renderRow={WorkspaceTreeContainerRow}
+    return <Tree<WorkspaceTreeNode> key={`${scope}:${treeVersion}:${query}:${preferences.showHidden}`} className="clawx-scroll-fade" data={children} idAccessor={node => node.relPath} childrenAccessor={node => node.children ?? null} selection={selectedRel ?? undefined} initialOpenState={expanded} openByDefault={false} disableDrag disableDrop disableEdit disableMultiSelection height={height} width="100%" rowHeight={28} indent={TREE_INDENT_PX} overscanCount={6} renderRow={WorkspaceTreeContainerRow}
       onActivate={node => { if (node.data.isDir) node.toggle(); else openFile(node.data.relPath); }}
       onToggle={id => {
         if (query.trim()) return;

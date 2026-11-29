@@ -136,7 +136,7 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
         <TabsList variant="page" className="mx-6 mb-1 mt-3 shrink-0" aria-label={t('settingsDialog.title', { name: agent.name })}>
           {(['overview', 'profile'] as const).map(value => <TabsTrigger key={value} variant="page" value={value} disabled={busy} data-testid={`agent-tab-${value}`}>{t(`detailTabs.${value}`)}</TabsTrigger>)}
         </TabsList>
-        <div data-testid="agent-detail-content" className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
+        <div data-testid="agent-detail-content" className="clawx-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
           <TabsContent value="overview" className="m-0">
             <div className="space-y-4">
               <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,6rem)_minmax(0,1fr)] sm:gap-3">

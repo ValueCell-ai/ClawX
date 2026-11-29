@@ -113,6 +113,7 @@ ownedPaths:
   - tests/e2e/chat-new-session-date.spec.ts
   - tests/e2e/chat-acp-inline-timeline.spec.ts
   - tests/e2e/chat-question-directory.spec.ts
+  - tests/e2e/chat-scroll-to-latest.spec.ts
   - tests/e2e/chat-sidebar-session-attention.spec.ts
   - tests/e2e/chat-subagent-sessions.spec.ts
   - tests/e2e/chat-acp-attachments.spec.ts
@@ -180,6 +181,8 @@ Task catalog search filters eligible rows before pagination/collapse and matches
 Execution-agent selection in the composer or Start task on an assistant card opens a fresh task for another agent before submission and synchronizes the model, skills and workspace while carrying unsent content. Attachment drafts remain in memory by session across route changes; staging completions update retained uploads after a switch, and clearing/deleting a draft removes its attachment references. Existing conversations open from the sidebar. The Agent picker shows only selection rows with labeled default models, without a footer notice or main-conversation continuation action. Sidebar rows identify non-default agents by name within workspace groups and keep default-agent rows unbadged using configured defaultAgentId; hover titles retain every owner; session ownership and history do not move when the user changes execution agents. Validate this flow with `tests/e2e/chat-execution-agent.spec.ts`.
 
 Dropdown, select and rich picker interactions use shared Radix wrappers with centralized entrance/exit motion, reduced-motion support, focus restoration and viewport collision handling. Form selections preserve empty and disabled values; search-based skill insertion preserves drafts and caret positions.
+
+Scrollable application panels follow the [scrolling guidance in DESIGN.md](../../../DESIGN.md#layout). When the transcript shows the return-to-bottom control, its viewport fades below the visible history while the action remains fully visible. Validate the fade and return to the latest message in `tests/e2e/chat-scroll-to-latest.spec.ts`.
 
 Workspace and Preview share one current file and one mounted preview surface. Tree selection never changes the top-level tab based on extension; attachment and activity entries select the same shared file. The directory title belongs inside the navigation column, aligned with the single-line preview heading, without decorative pills or a repeated assistant label. File search retains parent context and explicitly covers loaded tree entries; hidden files are opt-in and folders start collapsed. Folder expansion and bounded recent paths are retained in memory per agent/workspace; current-task files use existing session activity and omit latest-deleted paths. Search/empty/truncated states remain localized. Both dividers support keyboard and pointer resizing. The split panel and drawer both maximize across the chat area beside the navigation sidebar while keeping the selected tab and file. Restore returns to the previous split width, and reopening starts at the default size. File actions use typed scoped reveal routes, and windows below 1024px use a Radix drawer. Narrow file panels switch between navigation and detail with an explicit back action. Validate the localized desktop/drawer flow, clipboard, scope isolation and current task projection in `tests/e2e/workspace-panel.spec.ts` and the workspace/artifact unit specs.
 

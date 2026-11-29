@@ -132,7 +132,7 @@ function QuestionDirectory({ items }: { items: QuestionDirectoryItem[] }) {
       <h2 className="px-1 pb-2 text-sm font-medium text-foreground">{t('questionDirectory.title')}</h2>
       <nav
         ref={navRef}
-        className="min-h-0 flex-1 space-y-1 overflow-y-auto"
+        className="clawx-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto"
         aria-label={t('questionDirectory.title')}
       >
         {visibleItems.map((item) => (
@@ -758,11 +758,15 @@ export function Chat() {
           </div>
         </div>
 
-        <div className={cn('flex min-h-0 flex-1 flex-col', isWelcome && 'overflow-y-auto pt-6 pb-[clamp(1.5rem,12vh,7rem)]')} data-testid="chat-content-layout">
+        <div className={cn('flex min-h-0 flex-1 flex-col', isWelcome && 'clawx-scroll-fade overflow-y-auto pt-6 pb-[clamp(1.5rem,12vh,7rem)]')} data-testid="chat-content-layout">
           <div className={cn('relative min-h-0 px-4 py-4', isWelcome ? (workspaceUnavailable || visibleAcpError ? 'shrink-0' : 'hidden') : 'flex-1 overflow-hidden')}>
             <div className="relative mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col">
               <div data-testid="chat-scroll-column" className="relative min-h-0 min-w-0 flex-1">
-                <div ref={scrollRef} className="h-full min-h-0 min-w-0 overflow-y-auto" data-testid="chat-scroll-container">
+                <div
+                  ref={scrollRef}
+                  className={cn('h-full min-h-0 min-w-0 overflow-y-auto', showScrollToLatest && 'clawx-scroll-fade')}
+                  data-testid="chat-scroll-container"
+                >
                   <div ref={contentRef} className="mx-auto max-w-4xl space-y-4">
                     {workspaceUnavailable && (
                       <WorkspaceUnavailableBanner

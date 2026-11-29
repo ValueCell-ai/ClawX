@@ -73,6 +73,7 @@ for (const reduced of [false, true]) {
         await page.getByTestId(triggerId).click();
         const content = page.getByTestId(contentId);
         await expect(content).toHaveAttribute('data-state', 'open');
+        await expect(content.locator('.clawx-scroll-fade')).toHaveCount(1);
         await expect(content).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
         if (!reduced) await expect(content).toHaveCSS('animation-duration', '0.14s');
         await settleFloatingSurface(content);
@@ -102,6 +103,7 @@ for (const reduced of [false, true]) {
       await select.click();
       const listbox = page.locator('[data-slot="select-content"]');
       await expect(listbox).toHaveAttribute('role', 'listbox');
+      await expect(listbox.locator('.clawx-scroll-fade')).toHaveCount(1);
       await expect(listbox).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
       await settleFloatingSurface(listbox);
       await watchExit(listbox);
@@ -113,6 +115,12 @@ for (const reduced of [false, true]) {
       await page.locator('#cron-weekly-time').click();
       const timePicker = page.getByTestId('cron-weekly-time-menu');
       await expect(timePicker).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
+      const hours = timePicker.locator('.clawx-scroll-fade').first();
+      const depth = () => hours.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth')));
+      await hours.evaluate(element => { element.scrollTop = 0; });
+      await expect.poll(depth).toBeGreaterThan(0);
+      await hours.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await expect.poll(depth).toBe(0);
       await page.keyboard.press('Escape');
       await expect(timePicker).toHaveCount(0);
       await expect(page.getByTestId('cron-task-dialog')).toBeVisible();

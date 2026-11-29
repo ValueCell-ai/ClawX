@@ -260,26 +260,28 @@ export function IssueReportExport({
                     {t('settings:issueReport.selectAll', { count: availableSessions.length })}
                   </label>
                 </div>
-                <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-black/10 bg-surface-input p-2 dark:border-white/10">
-                  {availableSessions.length === 0 ? (
-                    <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-                      {t('settings:issueReport.noSessions')}
-                    </p>
-                  ) : availableSessions.map((session) => (
-                    <label
-                      key={session.key}
-                      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-black/5 dark:hover:bg-white/10"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedSet.has(session.key)}
-                        onChange={() => toggleSession(session.key)}
-                        data-testid={`issue-report-session-${session.key}`}
-                        className="rounded border-black/20 text-blue-500 focus:ring-blue-500/50 dark:border-white/20"
-                      />
-                      <span className="min-w-0 truncate text-sm text-foreground">{session.label}</span>
-                    </label>
-                  ))}
+                <div className="flex max-h-52 flex-col overflow-hidden rounded-xl border border-black/10 bg-surface-input dark:border-white/10">
+                  <div className="clawx-scroll-fade min-h-0 space-y-1 overflow-y-auto p-2">
+                    {availableSessions.length === 0 ? (
+                      <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+                        {t('settings:issueReport.noSessions')}
+                      </p>
+                    ) : availableSessions.map((session) => (
+                      <label
+                        key={session.key}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-black/5 dark:hover:bg-white/10"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedSet.has(session.key)}
+                          onChange={() => toggleSession(session.key)}
+                          data-testid={`issue-report-session-${session.key}`}
+                          className="rounded border-black/20 text-blue-500 focus:ring-blue-500/50 dark:border-white/20"
+                        />
+                        <span className="min-w-0 truncate text-sm text-foreground">{session.label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 <p className="text-xs text-muted-foreground" data-testid="issue-report-selection-count">
                   {t('settings:issueReport.selectedCount', { count: selectedSet.size })}

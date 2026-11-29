@@ -117,7 +117,7 @@ function SkillDetailDialog({ skill, isOpen, onClose, onReturnFocus, onOpenFolder
         <div className="flex h-14 shrink-0 items-center border-b border-border px-6 pr-12">
           <span className="text-sm font-medium">{t('detail.title')}</span>
         </div>
-        <div data-testid="skill-detail-content" className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto sm:grid-cols-2 sm:overflow-hidden">
+        <div data-testid="skill-detail-content" className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto max-sm:clawx-scroll-fade sm:grid-cols-2 sm:overflow-hidden">
           <div className="flex min-h-[260px] min-w-0 flex-col p-6 sm:min-h-0">
             <div className="flex shrink-0 items-center gap-3">
               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/5 dark:bg-white/10">
@@ -132,7 +132,7 @@ function SkillDetailDialog({ skill, isOpen, onClose, onReturnFocus, onOpenFolder
                 {detailMetaComponents.map((DetailMetaComponent, index) => <DetailMetaComponent key={`skill-detail-meta-${index}`} skill={skill} />)}
               </div>
             )}
-            <div className="my-5 min-h-0 flex-1 overflow-y-auto text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">{skill.description}</div>
+            <div className="clawx-scroll-fade my-5 min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{skill.description}</div>
             <div className="shrink-0 space-y-3 border-t border-border pt-4 text-sm text-muted-foreground">
               <div data-testid="skill-detail-source" className="flex min-w-0 items-center gap-3">
                 <span className="shrink-0">{t('detail.skillSource')}</span>
@@ -147,15 +147,17 @@ function SkillDetailDialog({ skill, isOpen, onClose, onReturnFocus, onOpenFolder
               </div>
             </div>
           </div>
-          <div className="min-h-0 min-w-0 overflow-y-auto border-t border-border bg-black/[0.02] p-6 dark:bg-white/[0.02] sm:border-l sm:border-t-0">
-            <h3 className="mb-4 text-sm font-medium">{t('detail.files')}</h3>
-            {skill.baseDir && <SkillFileSections baseDir={skill.baseDir} onOpen={(file, trigger) => {
-              const target = skillFileToTarget(file);
-              fileTriggerRef.current = trigger;
-              setInitialSlideIndex(slidePositions.current[getFilePreviewTargetIdentity(target)] ?? 0);
-              setOpenedSkillFile(current => current && getFilePreviewTargetIdentity(current) === getFilePreviewTargetIdentity(target) ? current : target);
-              setReading(true);
-            }} />}
+          <div className="flex min-h-0 min-w-0 flex-col border-t border-border bg-black/[0.02] dark:bg-white/[0.02] sm:border-l sm:border-t-0">
+            <div className="clawx-scroll-fade min-h-0 flex-1 overflow-y-auto p-6">
+              <h3 className="mb-4 text-sm font-medium">{t('detail.files')}</h3>
+              {skill.baseDir && <SkillFileSections baseDir={skill.baseDir} onOpen={(file, trigger) => {
+                const target = skillFileToTarget(file);
+                fileTriggerRef.current = trigger;
+                setInitialSlideIndex(slidePositions.current[getFilePreviewTargetIdentity(target)] ?? 0);
+                setOpenedSkillFile(current => current && getFilePreviewTargetIdentity(current) === getFilePreviewTargetIdentity(target) ? current : target);
+                setReading(true);
+              }} />}
+            </div>
           </div>
         </div>
       </DialogContent>
@@ -484,7 +486,7 @@ export function Skills() {
         </div>
 
         {/* Content Area */}
-        <div data-testid="skills-list-scroll" className="flex-1 overflow-y-auto pr-2 min-h-0 -mr-2">
+        <div data-testid="skills-list-scroll" className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           {error && (
             <div className="mb-4 p-4 rounded-xl border border-destructive/50 bg-destructive/10 text-destructive text-sm font-medium flex items-center gap-2">
               <AlertCircle className="h-5 w-5 shrink-0" />
@@ -556,7 +558,7 @@ export function Skills() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div className="clawx-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-4">
             {searchError && (
               <div className="mb-4 p-4 rounded-xl border border-destructive/50 bg-destructive/10 text-destructive text-sm font-medium flex items-center gap-2">
                 <AlertCircle className="h-5 w-5 shrink-0" />

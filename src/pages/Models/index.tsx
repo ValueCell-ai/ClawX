@@ -334,7 +334,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {/* Keep absolutely positioned screen-reader text inside the tab scroller. */}
-        <div data-testid="models-content-scroll" className="relative -mr-2 min-h-0 flex-1 space-y-8 overflow-y-auto pr-2">
+        <div data-testid="models-content-scroll" className="clawx-scroll-fade relative -mr-2 min-h-0 flex-1 space-y-8 overflow-y-auto pr-2">
           <Tabs
             value={selectedManagementTab}
             onValueChange={(value) => {
@@ -535,7 +535,7 @@ function UsageContentPopup({
           <DialogTitle className="font-sans text-lg font-medium tracking-normal">{title}</DialogTitle>
           <DialogDescription className="mt-1 text-meta">{entry.model || unknownModelLabel} · {formatUsageTimestamp(entry.timestamp, locale)}</DialogDescription>
         </div>
-        <div className="min-h-0 overflow-y-auto px-5 pb-5"><pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground">{entry.content}</pre></div>
+        <div className="clawx-scroll-fade min-h-0 overflow-y-auto px-5 pb-5"><pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground">{entry.content}</pre></div>
         <div className="flex justify-end border-t border-border px-5 py-3"><Button variant="outline" className="h-9" onClick={onClose}>{closeLabel}</Button></div>
       </DialogContent>
     </Dialog>

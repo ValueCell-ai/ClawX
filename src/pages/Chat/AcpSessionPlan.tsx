@@ -71,9 +71,9 @@ export function AcpSessionPlan({
           id={panelId}
           data-testid="acp-session-plan-panel"
           aria-label={t('acp.sessionPlan.tasks')}
-          className="max-h-48 w-80 overflow-y-auto rounded-xl border border-border bg-surface-modal p-2 text-left shadow-xl"
+          className="flex max-h-[min(12rem,var(--radix-popover-content-available-height))] w-80 flex-col overflow-hidden rounded-xl border border-border bg-surface-modal p-2 text-left shadow-xl"
         >
-          <ol className="space-y-1">
+          <ol className="clawx-scroll-fade min-h-0 space-y-1 overflow-y-auto overscroll-contain">
             {plan.steps.map((step, index) => {
               return (
                 <li

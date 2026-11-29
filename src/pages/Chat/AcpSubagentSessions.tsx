@@ -98,9 +98,9 @@ export function AcpSubagentSessions({
           id={panelId}
           data-testid="acp-subagent-sessions-panel"
           aria-label={t('acp.subagentSessions.panel')}
-          className="max-h-48 w-80 overflow-y-auto rounded-xl border border-border bg-surface-modal p-2 text-left shadow-xl"
+          className="flex max-h-[min(12rem,var(--radix-popover-content-available-height))] w-80 flex-col overflow-hidden rounded-xl border border-border bg-surface-modal p-2 text-left shadow-xl"
         >
-          <ul className="space-y-1">
+          <ul className="clawx-scroll-fade min-h-0 space-y-1 overflow-y-auto overscroll-contain">
             {sessions.map((session, index) => {
               const title = getDisplayTitle(session);
               const rowStatusId = `${panelId}-row-status-${index}`;

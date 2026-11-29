@@ -81,7 +81,7 @@ export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
             </Button>
           )}
         </header>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-2 -mr-2">
+        <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2">
           {!devModeUnlocked ? (
             <div className="rounded-xl border border-border bg-surface-modal p-4">
               <p className="text-sm text-muted-foreground">{t('settings:navigation.computer-use.developerHint')}</p>

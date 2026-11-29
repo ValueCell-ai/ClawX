@@ -48,7 +48,7 @@ export function Settings() {
           ))}
         </TabsList>
         <TabsContent value={active} ref={contentRef} data-testid="settings-category-content"
-          className="-mr-2 mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto pr-2 focus-visible:ring-inset">
+          className="clawx-scroll-fade -mr-2 mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto pr-2 focus-visible:ring-inset">
           <SettingsPreferences section={active} />
         </TabsContent>
       </Tabs>

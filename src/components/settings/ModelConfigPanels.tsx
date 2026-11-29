@@ -32,7 +32,7 @@ export function ModelConfigPanels({
         </div>
         {trailingOption && <div className="shrink-0 border-t border-border p-2 sm:px-3">{trailingOption}</div>}
       </div>
-      <div key={detailKey} data-testid={detailTestId} className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
+      <div key={detailKey} data-testid={detailTestId} className="clawx-scroll-fade min-w-0 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
         {children}
       </div>
     </div>

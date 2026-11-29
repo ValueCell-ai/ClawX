@@ -72,7 +72,7 @@ export function AcpSessionChangesView({
       <div className="shrink-0 border-b border-black/5 px-4 py-3 text-sm font-medium text-foreground dark:border-white/10">
         {t('artifactPanel.changes.heading', { count: uniqueFileCount })}
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      <div className="clawx-scroll-fade min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {displayGroups.map((group) => {
           const focusExpandsGroup = focus?.relativePath === group.relativePath
             && focus.navigationId !== consumedNavigationId;

@@ -51,7 +51,7 @@ async function emitAcpSessionUpdates(app: ElectronApplication, updates: AcpSessi
 }
 
 test.describe('ClawX chat scroll-to-latest affordance', () => {
-  test('shows a jump button when reading older messages and returns to the latest message', async ({ launchElectronApp }) => {
+  test('hints at more messages when reading history and returns to the latest message', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
     try {
@@ -117,17 +117,24 @@ test.describe('ClawX chat scroll-to-latest affordance', () => {
       await expect(page.getByText('Chat history message 36')).toBeVisible({ timeout: 30_000 });
 
       const scrollContainer = page.getByTestId('chat-scroll-container');
+      const jumpButton = page.getByTestId('chat-scroll-to-latest');
+      await expect(jumpButton).toBeHidden();
+      await expect(scrollContainer).toHaveCSS('mask-image', 'none');
       await scrollContainer.evaluate((element) => {
         element.scrollTop = 0;
         element.dispatchEvent(new Event('scroll', { bubbles: true }));
       });
 
-      const jumpButton = page.getByTestId('chat-scroll-to-latest');
       await expect(jumpButton).toBeVisible();
+      await expect.poll(() => scrollContainer.evaluate((element) => (
+        Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth'))
+      ))).toBeGreaterThan(0);
+      await expect(scrollContainer.getByTestId('chat-scroll-to-latest')).toHaveCount(0);
       await jumpButton.click();
 
       await expect(jumpButton).toBeHidden({ timeout: 10_000 });
-      await expect(page.getByText('Chat history message 36')).toBeVisible();
+      await expect(scrollContainer).toHaveCSS('mask-image', 'none');
+      await expect(page.getByText('Chat history message 36')).toBeInViewport();
     } finally {
       await closeElectronApp(app);
     }

@@ -762,7 +762,7 @@ export function Sidebar() {
 
       {/* Session list — below Settings, only when expanded */}
       {!sidebarCollapsed && (
-        <div className="mt-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2">
+        <div className="clawx-scroll-fade mt-5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2">
           <div className="mb-1 flex items-center justify-between gap-2 pl-2.5">
             <span className="text-xs font-medium text-muted-foreground">
               {t('chat:sessionList.title')}

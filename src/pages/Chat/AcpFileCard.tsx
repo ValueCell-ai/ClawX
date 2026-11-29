@@ -238,65 +238,67 @@ export function AcpFileOpenWith({
           data-testid="acp-attachment-open-with-menu"
           align="end"
           sideOffset={4}
-          className="clawx-menu-list z-50 max-h-72 min-w-48 overflow-y-auto rounded-lg border border-black/10 bg-surface-modal p-1 text-foreground shadow-lg dark:border-white/10"
+          className="z-50 flex max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))] min-w-48 flex-col overflow-hidden rounded-lg border border-black/10 bg-surface-modal p-1 text-foreground shadow-lg dark:border-white/10"
         >
-          {browserUrl && (
-            <>
+          <div className="clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain">
+            {browserUrl && (
+              <>
+                <DropdownMenu.Item
+                  data-testid="acp-file-open-in-built-in-browser"
+                  className={itemClassName}
+                  onSelect={() => useArtifactPanel.getState().openPreview(previewTarget)}
+                >
+                  <Globe className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span>{t('fileCard.openInBuiltInBrowser')}</span>
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  data-testid="acp-file-open-in-system-browser"
+                  className={itemClassName}
+                  onSelect={() => {
+                    hostApi.webBrowser.openExternal(browserUrl).catch(() => {
+                      toast.error(t('fileCard.openWithFailed'));
+                    });
+                  }}
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span>{t('fileCard.openInSystemBrowser')}</span>
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-black/10 dark:bg-white/10" />
+              </>
+            )}
+            {loading && (
               <DropdownMenu.Item
-                data-testid="acp-file-open-in-built-in-browser"
-                className={itemClassName}
-                onSelect={() => useArtifactPanel.getState().openPreview(previewTarget)}
+                disabled
+                data-testid="acp-attachment-open-with-loading"
+                className={cn(itemClassName, 'text-muted-foreground')}
               >
-                <Globe className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span>{t('fileCard.openInBuiltInBrowser')}</span>
+                <AppWindow className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('fileCard.searchingApplications')}</span>
               </DropdownMenu.Item>
+            )}
+            {!loading && handlers.map((handler) => (
               <DropdownMenu.Item
-                data-testid="acp-file-open-in-system-browser"
+                key={handler.handlerId}
+                data-testid="acp-attachment-open-with-app"
                 className={itemClassName}
-                onSelect={() => {
-                  hostApi.webBrowser.openExternal(browserUrl).catch(() => {
-                    toast.error(t('fileCard.openWithFailed'));
-                  });
-                }}
+                onSelect={() => void openWith(handler.handlerId, activeDiscovery.targetKey)}
               >
-                <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span>{t('fileCard.openInSystemBrowser')}</span>
+                <ApplicationIcon key={handler.iconDataUrl ?? 'generic'} iconDataUrl={handler.iconDataUrl} />
+                <span className="truncate">{handler.name}</span>
               </DropdownMenu.Item>
+            ))}
+            {hasApplicationSection && (
               <DropdownMenu.Separator className="my-1 h-px bg-black/10 dark:bg-white/10" />
-            </>
-          )}
-          {loading && (
+            )}
             <DropdownMenu.Item
-              disabled
-              data-testid="acp-attachment-open-with-loading"
-              className={cn(itemClassName, 'text-muted-foreground')}
-            >
-              <AppWindow className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('fileCard.searchingApplications')}</span>
-            </DropdownMenu.Item>
-          )}
-          {!loading && handlers.map((handler) => (
-            <DropdownMenu.Item
-              key={handler.handlerId}
-              data-testid="acp-attachment-open-with-app"
+              data-testid="acp-attachment-reveal"
               className={itemClassName}
-              onSelect={() => void openWith(handler.handlerId, activeDiscovery.targetKey)}
+              onSelect={() => void reveal()}
             >
-              <ApplicationIcon key={handler.iconDataUrl ?? 'generic'} iconDataUrl={handler.iconDataUrl} />
-              <span className="truncate">{handler.name}</span>
+              <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span>{revealLabel}</span>
             </DropdownMenu.Item>
-          ))}
-          {hasApplicationSection && (
-            <DropdownMenu.Separator className="my-1 h-px bg-black/10 dark:bg-white/10" />
-          )}
-          <DropdownMenu.Item
-            data-testid="acp-attachment-reveal"
-            className={itemClassName}
-            onSelect={() => void reveal()}
-          >
-            <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{revealLabel}</span>
-          </DropdownMenu.Item>
+          </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

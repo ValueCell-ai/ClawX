@@ -293,11 +293,11 @@ spacing:
 - Let the intended content region scroll, keep important actions reachable and
   avoid duplicated bottom padding. Long labels and narrow windows must not
   overflow horizontally or push essential controls out of view.
-- For bounded option lists with more content below, use the shared
-  `clawx-scroll-fade` on the scrolling list. Give the fade about one row of
-  height. The bottom edge is fully visible when the list fits or reaches the
-  end. Keep fixed actions and borders outside the fade and preserve keyboard
-  scrolling and focus visibility.
+- Use the shared `clawx-scroll-fade` on the viewport of independently scrolling
+  lists, menus, dialog bodies and workspace panes to hint at content below.
+  Give the fade about one row of height. The bottom edge is fully visible
+  when the content fits or reaches the end. Keep fixed actions and borders
+  outside the fade and preserve keyboard scrolling and focus visibility.
 - Keep paragraph leading and meaningful space between content groups. Reduce
   redundant containers and repeated headings before taking space away from the
   reading area. A compact composer footer must not dictate the main input's type.
@@ -499,6 +499,8 @@ modes rather than adding a new color for each page:
 **Detailed** for the inline timeline. This local preference applies to replies
 throughout the app, including reopened conversations.
 
+- When the conversation shows the **Back to bottom** control, use the shared
+  bottom fade on the transcript viewport. Place the control above the fade.
 - In Concise mode, a settled turn with assistant text after its last tool call
   puts the process through that call behind the duration label. Use the tool's
   position in the rendered timeline. A provisional image receipt alone is

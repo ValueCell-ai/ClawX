@@ -537,7 +537,7 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto pr-2 min-h-0 -mr-2">
+        <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           {isGatewayStopped(gatewayStatus) && (
             <div className="mb-8 p-4 rounded-xl border border-yellow-500/50 bg-yellow-500/10 flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />

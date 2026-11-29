@@ -154,7 +154,7 @@ export function Setup() {
   return (
     <div data-testid="setup-page" className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <TitleBar />
-      <div className="flex-1 overflow-auto">
+      <div className="clawx-scroll-fade flex-1 overflow-auto">
         {/* Progress Indicator */}
         <div className="flex justify-center pt-8">
           <div className="flex items-center gap-2">
@@ -754,7 +754,7 @@ function InstallingContent({ skills, onComplete, onSkip }: InstallingContentProp
       </div>
 
       {/* Skill list */}
-      <div className="space-y-2 max-h-48 overflow-y-auto">
+      <div className="clawx-scroll-fade max-h-48 space-y-2 overflow-y-auto">
         {skillStates.map((skill) => (
           <motion.div
             key={skill.id}

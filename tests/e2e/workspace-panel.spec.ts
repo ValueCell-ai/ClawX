@@ -52,6 +52,7 @@ test.describe('Workspace panel refinement', { tag: E2E_EXCLUSIVE_TAG }, () => {
         const tree = panel.getByTestId('workspace-tree');
         const search = panel.getByTestId('workspace-file-search');
         await expect(tree).toBeVisible();
+        await expect(tree.locator('.clawx-scroll-fade')).toHaveCSS('overflow-y', 'auto');
         await expect(panel.getByTestId('workspace-agent-tag')).toHaveCount(0);
         await expect(panel.getByTestId('workspace-navigation').getByTestId('workspace-header-title')).toBeVisible();
         await expect(panel.locator('[data-testid^="workspace-view-"]')).toHaveCount(0);

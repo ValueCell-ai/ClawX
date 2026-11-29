@@ -99,7 +99,7 @@ export function Agents() {
         <div><h1 className="mb-1 font-sans text-2xl font-medium tracking-normal text-foreground">{t('title')}</h1><p className="text-sm text-muted-foreground">{t('subtitle')}</p></div>
         <div className="flex flex-wrap items-center gap-3 md:mt-2"><Button variant="outline" size="sm" ref={globalFallbackTriggerRef} data-testid="global-fallback-open" disabled={loading || !hasCompletedInitialLoad || !!error} onClick={() => { setFallbackDraft([...defaultModelFallbacks]); setGlobalFallbackOpen(true); }}>{t('fallbacks.globalTitle')}</Button><Button variant="outline" onClick={refresh} className="h-9 px-3 text-sm shadow-none"><RefreshCw className={cn('mr-2 h-3.5 w-3.5', loading && hasCompletedInitialLoad && 'animate-spin')} />{t('refresh')}</Button><Button data-testid="agents-add-button" onClick={() => setShowAddDialog(true)} className="h-9 px-3 text-sm shadow-none"><Plus className="mr-2 h-3.5 w-3.5" />{t('addAgent')}</Button></div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto -mr-2 pr-2">
+      <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         {error && <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
         {loading && !hasCompletedInitialLoad ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="lg" /></div> : <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="agents-roster">

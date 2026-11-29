@@ -35,7 +35,7 @@ export function ConfigDialogContent({
           {description && <DialogDescription className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{description}</DialogDescription>}
         </div>
       </div>
-      <div className={cn('min-h-0 flex-1', split ? 'flex flex-col overflow-hidden' : 'overflow-y-auto px-5 pb-5')}>{children}</div>
+      <div className={cn('min-h-0 flex-1', split ? 'flex flex-col overflow-hidden' : 'clawx-scroll-fade overflow-y-auto px-5 pb-5')}>{children}</div>
       {footer && <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">{footer}</footer>}
       <Tooltip>
         <TooltipTrigger asChild>

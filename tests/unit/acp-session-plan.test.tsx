@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AcpSessionPlan } from '@/pages/Chat/AcpSessionPlan';
 import type { AcpCurrentPlan } from '@/lib/acp/current-plan';
@@ -92,7 +92,8 @@ describe('AcpSessionPlan', () => {
     expect(steps[1]).not.toHaveTextContent('Running');
     expect(steps[2]).not.toHaveTextContent('Pending');
     expect(panel).toHaveAttribute('data-state', 'open');
-    expect(panel).toHaveClass('clawx-floating-surface', 'max-h-48', 'overflow-y-auto');
+    expect(panel).toHaveClass('clawx-floating-surface');
+    expect(within(panel).getByRole('list')).toHaveClass('clawx-scroll-fade', 'overflow-y-auto');
     expect(panel.querySelectorAll('button, input[type="checkbox"]')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /edit|delete/i })).not.toBeInTheDocument();
   });

@@ -105,7 +105,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             data-slot="select-content"
             className="clawx-floating-surface clawx-select-surface z-[80] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-border bg-surface-modal p-1.5 text-foreground shadow-xl"
           >
-            <Primitive.Viewport className="clawx-menu-list max-h-[min(308px,var(--radix-select-content-available-height))]">
+            <Primitive.Viewport className="clawx-menu-list clawx-scroll-fade max-h-[min(308px,var(--radix-select-content-available-height))]">
               {children}
             </Primitive.Viewport>
           </Primitive.Content>

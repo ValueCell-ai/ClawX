@@ -608,7 +608,7 @@ export function ChannelConfigModal({
             <X className="h-4 w-4" />
           </Button>
         </DialogClose>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+        <div className="clawx-scroll-fade min-h-0 flex-1 overflow-y-auto px-5 pb-5">
           {!selectedType ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {getPrimaryChannels().map((type) => {

@@ -852,7 +852,7 @@ export function ChatInput({
       )}
       <div className="w-full">
         {failedPrompts && failedPrompts.length > 0 && (
-          <div className="mb-3 max-h-[30vh] space-y-2 overflow-y-auto">
+          <div className="clawx-scroll-fade mb-3 max-h-[30vh] space-y-2 overflow-y-auto">
             {failedPrompts.map((prompt) => (
               <div key={prompt.id} role="alert" data-testid="chat-failed-prompt" className="rounded-xl border border-red-500/20 bg-surface-modal px-3 py-2 text-sm">
                 <div className="flex items-start gap-2 text-red-700 dark:text-red-400">
@@ -1036,7 +1036,7 @@ export function ChatInput({
                       </div>
                       <DropdownMenu.RadioGroup
                         value={currentAgentId}
-                        className="clawx-menu-list max-h-[min(16rem,calc(var(--radix-dropdown-menu-content-available-height)-3rem))] overflow-y-auto"
+                        className="clawx-menu-list clawx-scroll-fade max-h-[min(16rem,calc(var(--radix-dropdown-menu-content-available-height)-3rem))] overflow-y-auto"
                       >
                         {agents.map((agent) => (
                           <AgentPickerItem
@@ -1199,69 +1199,77 @@ export function ChatInput({
                     )}
                   </button>
                   </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal><DropdownMenu.Content side="top" align="start" sideOffset={8} onCloseAutoFocus={handlePickerCloseAutoFocus}
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      side="top"
+                      align="start"
+                      sideOffset={8}
+                      onCloseAutoFocus={handlePickerCloseAutoFocus}
                       data-testid="chat-workspace-menu"
-                      className="clawx-menu-list max-h-80 w-64 overflow-y-auto rounded-2xl border border-black/10 bg-surface-modal p-1.5 shadow-xl dark:border-white/10"
+                      className="flex max-h-[min(20rem,var(--radix-dropdown-menu-content-available-height))] w-64 flex-col overflow-hidden rounded-2xl border border-black/10 bg-surface-modal p-1.5 shadow-xl dark:border-white/10"
                     >
-                      <DropdownMenu.RadioGroup
-                        value={isDefaultWorkspacePath(workspacePath) ? "default" : normalizeWorkspacePath(workspacePath) || ""}
-                        className="clawx-menu-list"
-                      >
-                      <DropdownMenu.RadioItem value="default" asChild>
-                      <button
-                        type="button"
-                        data-testid="chat-workspace-default"
-                        aria-current={isDefaultWorkspacePath(workspacePath) ? 'true' : undefined}
-                        onClick={handleSelectDefaultWorkspace}
-                        className={cn(
-                          'clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors',
-                          menuOptionStateClass(isDefaultWorkspacePath(workspacePath)),
-                        )}
-                      >
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">{t('composer.defaultWorkspaceOption')}</span>
-                        <MenuSelectionIndicator selected={isDefaultWorkspacePath(workspacePath)} />
-                      </button>
-                      </DropdownMenu.RadioItem>
-                      {workspaceOptions.map((option) => {
-                        const optionPath = normalizeWorkspacePath(option.path);
-                        if (!optionPath || isDefaultWorkspacePath(optionPath)) return null;
-                        const selected = optionPath === normalizeWorkspacePath(workspacePath);
-                        return (
-                          <DropdownMenu.RadioItem key={optionPath} value={optionPath} asChild>
+                      <div className="clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain">
+                        <DropdownMenu.RadioGroup
+                          value={isDefaultWorkspacePath(workspacePath) ? "default" : normalizeWorkspacePath(workspacePath) || ""}
+                          className="clawx-menu-list"
+                        >
+                          <DropdownMenu.RadioItem value="default" asChild>
+                            <button
+                              type="button"
+                              data-testid="chat-workspace-default"
+                              aria-current={isDefaultWorkspacePath(workspacePath) ? 'true' : undefined}
+                              onClick={handleSelectDefaultWorkspace}
+                              className={cn(
+                                'clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors',
+                                menuOptionStateClass(isDefaultWorkspacePath(workspacePath)),
+                              )}
+                            >
+                              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              <span className="min-w-0 flex-1 truncate">{t('composer.defaultWorkspaceOption')}</span>
+                              <MenuSelectionIndicator selected={isDefaultWorkspacePath(workspacePath)} />
+                            </button>
+                          </DropdownMenu.RadioItem>
+                          {workspaceOptions.map((option) => {
+                            const optionPath = normalizeWorkspacePath(option.path);
+                            if (!optionPath || isDefaultWorkspacePath(optionPath)) return null;
+                            const selected = optionPath === normalizeWorkspacePath(workspacePath);
+                            return (
+                              <DropdownMenu.RadioItem key={optionPath} value={optionPath} asChild>
+                                <button
+                                  key={optionPath}
+                                  type="button"
+                                  data-testid={`chat-workspace-option-${encodeURIComponent(optionPath)}`}
+                                  title={optionPath}
+                                  aria-current={selected ? 'true' : undefined}
+                                  onClick={() => handleSelectWorkspace(optionPath)}
+                                  className={cn(
+                                    'clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors',
+                                    menuOptionStateClass(selected),
+                                  )}
+                                >
+                                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                                  <MenuSelectionIndicator selected={selected} />
+                                </button>
+                              </DropdownMenu.RadioItem>
+                            );
+                          })}
+                          <div className="my-1 border-t border-black/5 dark:border-white/10" />
+                        </DropdownMenu.RadioGroup>
+                        <DropdownMenu.Item asChild>
                           <button
-                            key={optionPath}
                             type="button"
-                            data-testid={`chat-workspace-option-${encodeURIComponent(optionPath)}`}
-                            title={optionPath}
-                            aria-current={selected ? 'true' : undefined}
-                            onClick={() => handleSelectWorkspace(optionPath)}
-                            className={cn(
-                              'clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors',
-                              menuOptionStateClass(selected),
-                            )}
+                            data-testid="chat-workspace-choose-other"
+                            onClick={() => void handleChooseOtherWorkspace()}
+                            className="clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                           >
                             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                            <MenuSelectionIndicator selected={selected} />
+                            <span className="min-w-0 flex-1 truncate">{t('composer.chooseOtherWorkspaceOption')}</span>
                           </button>
-                          </DropdownMenu.RadioItem>
-                        );
-                      })}
-                      <div className="my-1 border-t border-black/5 dark:border-white/10" />
-                      </DropdownMenu.RadioGroup>
-                      <DropdownMenu.Item asChild>
-                      <button
-                        type="button"
-                        data-testid="chat-workspace-choose-other"
-                        onClick={() => void handleChooseOtherWorkspace()}
-                        className="clawx-menu-item flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-                      >
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">{t('composer.chooseOtherWorkspaceOption')}</span>
-                      </button>
-                      </DropdownMenu.Item>
-                    </DropdownMenu.Content></DropdownMenu.Portal>
+                        </DropdownMenu.Item>
+                      </div>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
                   </DropdownMenu.Root>
                 </div>
               )}

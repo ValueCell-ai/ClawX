@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AcpSubagentSessions,
@@ -99,7 +99,8 @@ describe('AcpSubagentSessions', () => {
     const panel = screen.getByTestId('acp-subagent-sessions-panel');
     expect(panel).toHaveAttribute('aria-label', 'Subagent sessions');
     expect(panel).toHaveAttribute('data-state', 'open');
-    expect(panel).toHaveClass('clawx-floating-surface', 'max-h-48', 'overflow-y-auto', 'bg-surface-modal');
+    expect(panel).toHaveClass('clawx-floating-surface', 'bg-surface-modal');
+    expect(within(panel).getByRole('list')).toHaveClass('clawx-scroll-fade', 'overflow-y-auto');
     expect(toggle).toHaveAttribute('aria-controls', panel.id);
   });
 

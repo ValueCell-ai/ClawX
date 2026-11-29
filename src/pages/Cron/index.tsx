@@ -466,25 +466,24 @@ function ScheduleTimePicker({ id, value, onChange, 'data-testid': testId }: Sche
             <div className="py-1.5">{t('dialog.minuteColumn')}</div>
           </div>
           <div className="grid grid-cols-2">
-            <div
-              ref={hourListRef}
-              className="clawx-menu-list max-h-[200px] overflow-y-auto border-r border-black/5 dark:border-white/5 px-1 pb-1"
-            >
-              {Array.from({ length: 24 }, (_, hour) => (
-                <button
-                  key={hour}
-                  type="button"
-                  data-selected={hour === selectedHour}
-                  aria-current={hour === selectedHour ? 'true' : undefined}
-                  onClick={() => onChange(`${pad2(hour)}:${pad2(selectedMinute)}`)}
-                  className={cellClass(hour === selectedHour)}
-                >
-                  {pad2(hour)}
-                  <MenuSelectionIndicator selected={hour === selectedHour} className="absolute right-3 top-1/2 -translate-y-1/2" />
-                </button>
-              ))}
+            <div className="min-w-0 border-r border-black/5 dark:border-white/5">
+              <div ref={hourListRef} className="clawx-menu-list clawx-scroll-fade max-h-[200px] overflow-y-auto px-1 pb-1">
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <button
+                    key={hour}
+                    type="button"
+                    data-selected={hour === selectedHour}
+                    aria-current={hour === selectedHour ? 'true' : undefined}
+                    onClick={() => onChange(`${pad2(hour)}:${pad2(selectedMinute)}`)}
+                    className={cellClass(hour === selectedHour)}
+                  >
+                    {pad2(hour)}
+                    <MenuSelectionIndicator selected={hour === selectedHour} className="absolute right-3 top-1/2 -translate-y-1/2" />
+                  </button>
+                ))}
+              </div>
             </div>
-            <div ref={minuteListRef} className="clawx-menu-list max-h-[200px] overflow-y-auto px-1 pb-1">
+            <div ref={minuteListRef} className="clawx-menu-list clawx-scroll-fade max-h-[200px] overflow-y-auto px-1 pb-1">
               {Array.from({ length: 60 }, (_, minute) => (
                 <button
                   key={minute}
@@ -913,7 +912,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                       <div className="px-3 py-1.5 text-sm font-normal text-muted-foreground">
                         {t('dialog.skillPickerTitle', { agent: selectedAgent?.name ?? '' })}
                       </div>
-                      <div className="clawx-menu-list max-h-64 overflow-y-auto">
+                      <div className="clawx-menu-list clawx-scroll-fade max-h-64 overflow-y-auto">
                         {skillsLoading ? (
                           <div className="px-3 py-4 text-sm text-muted-foreground">{t('dialog.skillLoading')}</div>
                         ) : skillsError ? (
@@ -1502,7 +1501,7 @@ export function Cron() {
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto pr-2 min-h-0 -mr-2">
+        <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           {/* Gateway Warning */}
           {showGatewayUnavailableWarning && (
             <div className="mb-8 p-4 rounded-xl border border-yellow-500/50 bg-yellow-500/10 flex items-center gap-3">
