@@ -12,6 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { useSkillsStore } from '@/stores/skills';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
+import skillsHeaderIllustration from '@/assets/illustrations/skills-header.webp';
 import { cn } from '@/lib/utils';
 import { hostApi } from '@/lib/host-api';
 import { isGatewayStopped } from '@/lib/gateway-status';
@@ -402,7 +404,7 @@ export function Skills() {
     return (
       <div data-testid="skills-page" className="flex flex-col -m-6 dark:bg-background h-[calc(100%+3rem)] overflow-hidden">
         <div className="mx-auto flex h-full w-full max-w-6xl flex-col p-6 md:p-8">
-          <h1 className="mb-6 font-sans text-2xl font-medium tracking-normal">{t('title')}</h1>
+          <ManagementPageHeader title={t('title')} description={t('subtitle')} illustration={skillsHeaderIllustration} />
           <div className="flex flex-1 items-center justify-center"><LoadingSpinner size="lg" /></div>
         </div>
       </div>
@@ -416,30 +418,18 @@ export function Skills() {
     >
       <Dialog open={discoverOpen && marketplaceAvailable} onOpenChange={setDiscoverOpen}>
       <div className="w-full max-w-6xl mx-auto flex flex-col h-full p-6 md:p-8">
-        <div className="mb-6 flex shrink-0 flex-col justify-between gap-4 md:flex-row md:items-start">
-          <div>
-            <h1 className="mb-1 font-sans text-2xl font-medium tracking-normal text-foreground">{t('title')}</h1>
-            <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 md:mt-2">
-            <Button size="sm" onClick={handleOpenSkillsFolder}><FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />{t('openFolder')}</Button>
-            {marketplaceAvailable && <DialogTrigger asChild><Button size="sm"><Plus className="mr-2 h-4 w-4" aria-hidden="true" />{t('actions.installSkill')}</Button></DialogTrigger>}
-          </div>
-        </div>
-
-        {/* Gateway Status Banner */}
-        {showGatewayBanner && gatewayBannerState !== 'none' && (
-          <div
-            data-testid="skills-gateway-banner"
-            data-state={gatewayBannerState}
-            className="mb-6 p-4 rounded-xl border border-yellow-500/50 bg-yellow-500/10 flex items-center gap-3"
-          >
-            <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
-            <span className="text-sm font-medium text-yellow-700 dark:text-yellow-400">{t('gatewayWarning')}</span>
-          </div>
-        )}
-
-        <div data-testid="skills-toolbar" className="mb-5 flex shrink-0 flex-wrap items-center gap-3">
+        <ManagementPageHeader
+          title={t('title')}
+          description={t('subtitle')}
+          illustration={skillsHeaderIllustration}
+          actions={(
+            <>
+              {marketplaceAvailable && <DialogTrigger asChild><Button variant="outline" size="sm"><Plus className="mr-2 h-4 w-4" aria-hidden="true" />{t('actions.installSkill')}</Button></DialogTrigger>}
+              <Button size="sm" onClick={handleOpenSkillsFolder}><FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />{t('openFolder')}</Button>
+            </>
+          )}
+        >
+          <div data-testid="skills-toolbar" className="flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-56">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -461,29 +451,42 @@ export function Skills() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1">
-            {(['all', 'enabled', 'disabled'] as const).map((filter) => (
-              <Button
-                key={filter}
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid={`skills-filter-${filter}`}
-                aria-pressed={statusFilter === filter}
-                onClick={() => setStatusFilter(filter)}
-                className={cn(
-                  'h-8 rounded-lg px-3 text-sm font-medium shadow-none',
-                  statusFilter === filter
-                    ? 'bg-black/5 dark:bg-white/10 text-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5',
-                )}
-              >
-                {t(filter === 'all' ? 'filter.all' : filter === 'enabled' ? 'filter.enabledList' : 'filter.disabledList', {
-                  count: filter === 'all' ? safeSkills.length : filter === 'enabled' ? enabledSkillsCount : disabledSkillsCount,
-                })}
-              </Button>
-            ))}
+              {(['all', 'enabled', 'disabled'] as const).map((filter) => (
+                <Button
+                  key={filter}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid={`skills-filter-${filter}`}
+                  aria-pressed={statusFilter === filter}
+                  onClick={() => setStatusFilter(filter)}
+                  className={cn(
+                    'h-8 rounded-lg px-3 text-sm font-medium shadow-none',
+                    statusFilter === filter
+                      ? 'bg-black/5 dark:bg-white/10 text-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5',
+                  )}
+                >
+                  {t(filter === 'all' ? 'filter.all' : filter === 'enabled' ? 'filter.enabledList' : 'filter.disabledList', {
+                    count: filter === 'all' ? safeSkills.length : filter === 'enabled' ? enabledSkillsCount : disabledSkillsCount,
+                  })}
+                </Button>
+              ))}
             </div>
-        </div>
+          </div>
+        </ManagementPageHeader>
+
+        {/* Gateway Status Banner */}
+        {showGatewayBanner && gatewayBannerState !== 'none' && (
+          <div
+            data-testid="skills-gateway-banner"
+            data-state={gatewayBannerState}
+            className="mb-6 p-4 rounded-xl border border-yellow-500/50 bg-yellow-500/10 flex items-center gap-3"
+          >
+            <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+            <span className="text-sm font-medium text-yellow-700 dark:text-yellow-400">{t('gatewayWarning')}</span>
+          </div>
+        )}
 
         {/* Content Area */}
         <div data-testid="skills-list-scroll" className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">

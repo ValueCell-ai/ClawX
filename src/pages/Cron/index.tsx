@@ -53,6 +53,8 @@ import { useAgentsStore } from '@/stores/agents';
 import { useChatStore } from '@/stores/chat';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { FeedbackState } from '@/components/common/FeedbackState';
+import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
+import cronHeaderIllustration from '@/assets/illustrations/cron-header.webp';
 import { formatRelativeTime, cn } from '@/lib/utils';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
 import { getQuickSkillSourceLabel } from '@/lib/skill-source-label';
@@ -1463,42 +1465,40 @@ export function Cron() {
       className="flex flex-col -m-6 dark:bg-background h-[calc(100%+3rem)] overflow-hidden"
     >
       <div className="w-full max-w-6xl mx-auto flex flex-col h-full p-6 md:p-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-start justify-between mb-6 shrink-0 gap-4">
-          <div>
-            <h1 className="text-2xl font-sans text-foreground mb-1 font-medium tracking-normal">
-              {t('title')}
-            </h1>
-            <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
-          </div>
-          <div className="flex items-center gap-3 md:mt-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                void fetchJobs();
-                void fetchConfiguredChannels();
-              }}
-              disabled={!isGatewayRunning}
-              className="h-9 text-sm font-medium rounded-md px-3 border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 shadow-none text-foreground/80 hover:text-foreground transition-colors"
-            >
-              <RefreshCw className="h-3.5 w-3.5 mr-2" />
-              {t('refresh')}
-            </Button>
-            <Button
-              data-testid="cron-new-task-button"
-              onClick={(event) => {
-                dialogOpenerRef.current = event.currentTarget;
-                setEditingJob(undefined);
-                setShowDialog(true);
-              }}
-              disabled={!isGatewayRunning}
-              className="h-9 text-sm font-medium rounded-md px-3 shadow-none"
-            >
-              <Plus className="h-3.5 w-3.5 mr-2" />
-              {t('newTask')}
-            </Button>
-          </div>
-        </div>
+        <ManagementPageHeader
+          title={t('title')}
+          description={t('subtitle')}
+          illustration={cronHeaderIllustration}
+          actions={(
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void fetchJobs();
+                  void fetchConfiguredChannels();
+                }}
+                disabled={!isGatewayRunning}
+                className="h-9 text-sm font-medium rounded-md px-3 border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 shadow-none text-foreground/80 hover:text-foreground transition-colors"
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-2" />
+                {t('refresh')}
+              </Button>
+              <Button
+                data-testid="cron-new-task-button"
+                onClick={(event) => {
+                  dialogOpenerRef.current = event.currentTarget;
+                  setEditingJob(undefined);
+                  setShowDialog(true);
+                }}
+                disabled={!isGatewayRunning}
+                className="h-9 text-sm font-medium rounded-md px-3 shadow-none"
+              >
+                <Plus className="h-3.5 w-3.5 mr-2" />
+                {t('newTask')}
+              </Button>
+            </>
+          )}
+        />
 
         {/* Content Area */}
         <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">

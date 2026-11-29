@@ -10,6 +10,7 @@ test('management pages share compact headings, gutters and contained scrolling',
   for (const viewport of [{ width: 1440, height: 900 }, { width: 900, height: 650 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), viewport.width === 900);
+    const illustrationSources = new Set<string>();
     for (const name of ['skills', 'models', 'agents', 'channels', 'cron', 'settings', 'computer-use']) {
       await navigateToSection(page, name);
       const surface = page.getByTestId(`${name}-page`);
@@ -36,6 +37,65 @@ test('management pages share compact headings, gutters and contained scrolling',
         await primary.hover();
         expect(await contrast()).toBeGreaterThanOrEqual(4.5);
       }
+      const header = surface.locator('header').filter({ has: page.locator('h1') });
+      const copy = header.getByTestId('management-header-copy');
+      const illustration = copy.getByTestId('management-header-illustration');
+      await expect(illustration).toBeVisible();
+      await expect(illustration).toHaveAttribute('alt', '');
+      await expect(illustration).toHaveCSS('pointer-events', 'none');
+      await expect.poll(() => illustration.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      const source = await illustration.evaluate((image: HTMLImageElement) => image.currentSrc);
+      expect(illustrationSources.has(source)).toBe(false);
+      illustrationSources.add(source);
+
+      const headerBox = await header.boundingBox();
+      const copyBox = await copy.boundingBox();
+      const illustrationBox = await illustration.boundingBox();
+      const headerRight = headerBox!.x + headerBox!.width;
+      const copyRight = copyBox!.x + copyBox!.width;
+      const copyBottom = copyBox!.y + copyBox!.height;
+      const headingBox = await heading.boundingBox();
+      const compact = headerBox!.width <= 480;
+      expect(illustrationBox!.width).toBe(compact ? 36 : 48);
+      expect(illustrationBox!.height).toBe(illustrationBox!.width);
+      expect(illustrationBox!.x).toBeCloseTo(headerBox!.x, 0);
+      expect(illustrationBox!.y + illustrationBox!.height / 2).toBeCloseTo(copyBox!.y + copyBox!.height / 2, 0);
+      expect(headingBox!.x - illustrationBox!.x - illustrationBox!.width).toBeCloseTo(compact ? 12 : 16, 0);
+
+      const actions = header.getByTestId('management-header-actions');
+      if (['skills', 'agents', 'channels', 'cron'].includes(name)) {
+        await expect(actions).toBeVisible();
+        const actionsBox = await actions.boundingBox();
+        expect(actionsBox!.x + actionsBox!.width).toBeCloseTo(headerRight, 0);
+        expect(actionsBox!.y + actionsBox!.height).toBeCloseTo(copyBottom, 0);
+        expect(copyRight).toBeLessThanOrEqual(actionsBox!.x);
+        for (const button of await actions.getByRole('button').all()) {
+          await expect(button).toBeInViewport();
+        }
+        if (name === 'skills' || name === 'agents' || name === 'cron') {
+          const primary = name === 'skills'
+            ? actions.getByRole('button', { name: /open skills folder/i })
+            : actions.getByTestId(name === 'agents' ? 'agents-add-button' : 'cron-new-task-button');
+          await expect(primary).toBeVisible();
+          const primaryBox = await primary.boundingBox();
+          expect(primaryBox!.x + primaryBox!.width).toBeCloseTo(headerRight, 0);
+          expect(primaryBox!.y + primaryBox!.height).toBeCloseTo(copyBottom, 0);
+        }
+      }
+      if (name === 'skills' || name === 'settings') {
+        const toolbar = name === 'skills' ? header.getByTestId('skills-toolbar') : header.getByRole('tablist');
+        const toolbarBox = await toolbar.boundingBox();
+        expect(toolbarBox!.x).toBeCloseTo(headerBox!.x, 0);
+        expect(toolbarBox!.y - copyBottom).toBeCloseTo(24, 0);
+        if (name === 'skills') {
+          const actionsBox = await actions.boundingBox();
+          expect(toolbarBox!.y).toBeGreaterThanOrEqual(actionsBox!.y + actionsBox!.height);
+        }
+      }
+      if (name === 'models') {
+        const tabsBox = await surface.getByTestId('models-management-tabs').getByRole('tablist').boundingBox();
+        expect(tabsBox!.y - headerBox!.y - headerBox!.height).toBeCloseTo(24, 0);
+      }
       const body = surface.locator(':scope > div').first();
       await expect(body).toHaveCSS('padding-bottom', '32px');
       await expect(body).toHaveCSS('padding-top', '32px');
@@ -46,4 +106,26 @@ test('management pages share compact headings, gutters and contained scrolling',
       await page.screenshot({ path: testInfo.outputPath(`${name}-${viewport.width}.png`), animations: 'disabled' });
     }
   }
+  await page.getByTestId('sidebar-new-chat').click();
+  await expect(page.getByTestId('chat-composer-input')).toBeVisible();
+  await expect(page.getByTestId('management-header-illustration')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 740, height: 650 });
+  await navigateToSection(page, 'agents');
+  await expect(page.getByTestId('management-header-illustration')).toBeVisible();
+  await expect(page.getByTestId('management-header-illustration')).toHaveCSS('width', '36px');
+  const addAssistant = page.getByTestId('agents-add-button');
+  await expect(addAssistant).toBeInViewport();
+  const buttonBox = await addAssistant.boundingBox();
+  const headerBox = await page.getByTestId('agents-page').locator('header').boundingBox();
+  expect(buttonBox!.y + buttonBox!.height).toBeCloseTo(headerBox!.y + headerBox!.height, 0);
+  expect(buttonBox!.x + buttonBox!.width).toBeCloseTo(headerBox!.x + headerBox!.width, 0);
+
+  await page.setViewportSize({ width: 640, height: 650 });
+  await expect(page.getByTestId('management-header-illustration')).toBeHidden();
+  await expect(addAssistant).toBeInViewport();
+  const narrowButtonBox = await addAssistant.boundingBox();
+  const narrowHeaderBox = await page.getByTestId('agents-page').locator('header').boundingBox();
+  expect(narrowButtonBox!.y + narrowButtonBox!.height).toBeCloseTo(narrowHeaderBox!.y + narrowHeaderBox!.height, 0);
+  expect(narrowButtonBox!.x + narrowButtonBox!.width).toBeCloseTo(narrowHeaderBox!.x + narrowHeaderBox!.width, 0);
 });

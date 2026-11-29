@@ -56,13 +56,18 @@ test('Computer Use is default off and only the explicit button requests permissi
   await page.getByTestId('setup-skip-button').click();
   await enableDeveloperMode(page);
   await navigateToSection(page, 'computer-use');
-  await expect(page.getByTestId('computer-use-page')).toBeVisible();
-  await expect(page.getByTestId('computer-use-page')).toContainText('Let assistants view the screen and operate this computer.');
-  await expect(page.getByTestId('computer-use-page')).not.toContainText('/computer-use skill');
-  await expect(page.getByTestId('computer-use-page')).not.toContainText('computer tool');
-  await expect(page.getByTestId('computer-use-runtime')).toHaveText('Disabled');
-  const toggle = page.getByTestId('computer-use-toggle');
-  const request = page.getByTestId('computer-use-request-permissions');
+  const settingsPage = page.getByTestId('computer-use-page');
+  const settingsCard = settingsPage.getByTestId('computer-use-settings');
+  const toggle = settingsCard.getByRole('switch', { name: 'Allow computer operation' });
+  const request = settingsCard.getByTestId('computer-use-request-permissions');
+  await expect(settingsPage).toBeVisible();
+  await expect(settingsPage).toContainText('Let assistants view the screen and operate this computer');
+  await expect(settingsPage).not.toContainText('/computer-use skill');
+  await expect(settingsPage).not.toContainText('computer tool');
+  await expect(settingsPage.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
+  await expect(settingsCard.getByRole('heading', { name: 'Runtime status' })).toBeVisible();
+  await expect(settingsCard.getByRole('heading', { name: 'macOS Permissions' })).toBeVisible();
+  await expect(settingsCard.getByTestId('computer-use-runtime')).toHaveText('Disabled');
   await expect(toggle).not.toBeChecked();
   await expect(request).toBeDisabled();
   await expect(page.getByTestId('computer-use-accessibility')).toBeVisible();
@@ -70,6 +75,7 @@ test('Computer Use is default off and only the explicit button requests permissi
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(request).toBeEnabled();
+  await expect(settingsCard.getByTestId('computer-use-retry')).toHaveCount(0);
   expect(await electronApp.evaluate(() => (globalThis as unknown as { computerUseCalls: string[] }).computerUseCalls)).not.toContain('requestPermissions');
   await page.reload();
   await expect(toggle).toBeChecked();
@@ -129,7 +135,7 @@ test('the real host defaults off and rejects permission requests without loading
   expect(nativeLibraries).toEqual([]);
 });
 
-test('polls lifecycle changes and retries an exited driver without toggling or prompting', async ({ electronApp, page }) => {
+test('polls lifecycle changes and offers retry only for startup failure or unexpected exit', async ({ electronApp, page }) => {
   await installComputerFixture(electronApp, true, false);
   await page.getByTestId('setup-skip-button').click();
   await enableDeveloperMode(page);
@@ -140,15 +146,26 @@ test('polls lifecycle changes and retries an exited driver without toggling or p
     Object.assign(state, { state: 'starting', reason: null });
   });
   await expect(page.getByTestId('computer-use-runtime')).toHaveText('Starting driver…');
-  await expect(page.getByTestId('computer-use-retry')).toHaveCount(0);
-  await electronApp.evaluate(() => {
-    const state = (globalThis as unknown as { computerUseFixtureState: Record<string, unknown> }).computerUseFixtureState;
-    Object.assign(state, { state: 'unavailable', reason: 'exited' });
-  });
-  await expect(page.getByTestId('computer-use-reason')).toContainText('stopped unexpectedly');
-  await page.getByTestId('computer-use-retry').click();
+  const retry = page.getByRole('button', { name: 'Retry startup' });
+  const runtimeReason = page.getByTestId('computer-use-reason');
+  await expect(retry).toHaveCount(0);
+  for (const { reason, message, retryCount } of [
+    { reason: 'missingBinary', message: 'Reinstall ClawX', retryCount: 0 },
+    { reason: 'stopFailed', message: 'Driver cleanup failed', retryCount: 0 },
+    { reason: 'startupFailed', message: 'The driver could not start', retryCount: 1 },
+    { reason: 'exited', message: 'The driver stopped unexpectedly', retryCount: 1 },
+  ]) {
+    await electronApp.evaluate((_, unavailableReason) => {
+      const state = (globalThis as unknown as { computerUseFixtureState: Record<string, unknown> }).computerUseFixtureState;
+      Object.assign(state, { state: 'unavailable', reason: unavailableReason });
+    }, reason);
+    await expect(runtimeReason).toContainText(message);
+    await expect(retry).toHaveCount(retryCount);
+  }
+  await expect(runtimeReason).toHaveCSS('font-size', '13px');
+  await retry.click();
   await expect(page.getByTestId('computer-use-runtime')).toHaveText('Driver running');
-  await expect(page.getByTestId('computer-use-reason')).toHaveCount(0);
+  await expect(runtimeReason).toHaveCount(0);
   await expect(page.getByTestId('computer-use-toggle')).toBeChecked();
   const calls = await electronApp.evaluate(() => (globalThis as unknown as { computerUseCalls: string[] }).computerUseCalls);
   expect(calls.filter((call) => call === 'setEnabled')).toHaveLength(1);

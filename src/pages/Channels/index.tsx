@@ -6,6 +6,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import * as Menu from '@/components/ui/dropdown-menu';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
+import channelsHeaderIllustration from '@/assets/illustrations/channels-header.webp';
 import {
   hostApi,
   type ChannelAccountsResult,
@@ -516,15 +518,11 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
       className={embedded ? "flex h-full min-h-0 flex-col overflow-hidden" : "flex flex-col -m-6 dark:bg-background h-[calc(100%+3rem)] overflow-hidden"}
     >
       <div className="w-full max-w-6xl mx-auto flex flex-col h-full p-6 md:p-8">
-        <div className="flex flex-col md:flex-row md:items-start justify-between mb-6 shrink-0 gap-4">
-          <div>
-            <h1 className="text-2xl font-sans text-foreground mb-1 font-medium tracking-normal">
-              {t('title')}
-            </h1>
-            <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
-          </div>
-
-          <div className="flex items-center gap-3 md:mt-2">
+        <ManagementPageHeader
+          title={t('title')}
+          description={t('subtitle')}
+          illustration={channelsHeaderIllustration}
+          actions={(
             <Button
               variant="outline"
               onClick={handleRefresh}
@@ -534,8 +532,8 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
               <RefreshCw className={cn('h-3.5 w-3.5 mr-2', isUsingStableValue && 'animate-spin')} />
               {t('refresh')}
             </Button>
-          </div>
-        </div>
+          )}
+        />
 
         <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           {isGatewayStopped(gatewayStatus) && (

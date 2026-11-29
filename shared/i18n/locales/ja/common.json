@@ -1,22 +1,25 @@
 {
     "computerUse": {
         "title": "コンピューター操作",
-        "description": "アシスタントが画面を確認し、このコンピューターを操作できるようにします。",
-        "enable": "コンピューター操作を有効にする",
+        "description": "アシスタントが画面を確認し、このコンピューターを操作できるようにします",
+        "enable": "コンピューター操作を許可",
+        "runtimeStatus": "稼働状況",
         "warning": "タスクでは /computer-use スキルを使えます。",
         "off": "無効",
         "running": "ドライバー稼働中",
         "unavailable": "ドライバーを利用できません",
         "loading": "状態を確認中…",
+        "statusError": "稼働状況を確認できません。",
         "starting": "ドライバーを起動中…",
         "stopping": "ドライバーを停止中…",
         "retry": "起動を再試行",
         "reasons": {
             "unsupported": "このプラットフォームはコンピューター操作に対応していません。",
             "missingBinary": "内蔵ドライバーが見つかりません。ClawX を再インストールしてください。",
+            "missingBinaryDev": "開発環境にドライバーがありません。",
             "permissions": "macOS の権限が不足しています。",
-            "startupFailed": "ドライバーを起動できませんでした。再試行してください。詳細はアプリのログをご確認ください。",
-            "exited": "ドライバーが予期せず終了しました。起動を再試行して新しいセッションを作成してください。",
+            "startupFailed": "ドライバーを起動できませんでした。詳細はアプリのログをご確認ください。",
+            "exited": "ドライバーが予期せず終了しました。",
             "stopFailed": "ドライバーの終了処理に失敗しました。ClawX を再起動してから続行してください。"
         },
         "unsupported": "macOS 13以上（Intel または Apple シリコン）、または Windows 10以上の x64 が必要です。",
@@ -26,9 +29,9 @@
         "granted": "許可済み",
         "notGranted": "未許可",
         "permissionHint": "権限を付与したら ClawX を再起動してください。",
-        "permissionRequestIncomplete": "権限が不足しています。「システム設定 → プライバシーとセキュリティ」で表示されているアプリに権限を付与し、再起動してから状態を更新してください。",
+        "permissionRequestIncomplete": "権限が不足しています。「システム設定 → プライバシーとセキュリティ」で表示されているアプリに権限を付与してから ClawX を再起動してください。",
         "request": "権限を要求",
-        "error": "操作を完了できませんでした。状態を更新して再試行してください。"
+        "error": "操作を完了できませんでした。再試行してください。"
     },
     "sidebar": {
         "collapseSidebar": "サイドバーを折りたたむ",

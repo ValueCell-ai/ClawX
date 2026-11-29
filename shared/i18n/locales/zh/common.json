@@ -1,22 +1,25 @@
 {
     "computerUse": {
         "title": "电脑操作",
-        "description": "允许助手查看屏幕并操作这台电脑。",
-        "enable": "启用电脑操作",
+        "description": "允许助手查看屏幕并操作这台电脑",
+        "enable": "允许电脑操作",
+        "runtimeStatus": "运行状态",
         "warning": "在任务中使用 /computer-use 技能。",
         "off": "已关闭",
         "running": "驱动运行中",
         "unavailable": "驱动不可用",
         "loading": "正在检查状态…",
+        "statusError": "暂时无法读取运行状态。",
         "starting": "正在启动驱动…",
         "stopping": "正在停止驱动…",
         "retry": "重试启动",
         "reasons": {
             "unsupported": "当前平台不支持操作计算机。",
             "missingBinary": "内置驱动文件缺失，请重新安装 ClawX。",
+            "missingBinaryDev": "开发环境缺少驱动。",
             "permissions": "缺少 macOS 权限。",
-            "startupFailed": "驱动启动失败，请重试启动。详细原因见应用日志。",
-            "exited": "驱动意外退出，请重试启动以建立新会话。",
+            "startupFailed": "驱动启动失败。详细原因见应用日志。",
+            "exited": "驱动意外退出。",
             "stopFailed": "驱动清理失败，请重启 ClawX 后再继续。"
         },
         "unsupported": "需要 macOS 13+（Intel 或 Apple 芯片），或 Windows 10+ x64。",
@@ -26,9 +29,9 @@
         "granted": "已授权",
         "notGranted": "未授权",
         "permissionHint": "授权后请重启 ClawX。",
-        "permissionRequestIncomplete": "权限仍未授予。请在「系统设置 → 隐私与安全性」为列表中的对应应用授权，再重启并刷新。",
+        "permissionRequestIncomplete": "权限仍未授予。请在「系统设置 → 隐私与安全性」为列表中的对应应用授权，然后重启 ClawX。",
         "request": "请求权限",
-        "error": "操作未完成，请刷新后重试。"
+        "error": "操作未完成，请重试。"
     },
     "sidebar": {
         "collapseSidebar": "收起侧栏",

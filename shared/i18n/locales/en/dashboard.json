@@ -11,7 +11,7 @@
     "gatewayNotRunning": "Gateway not running",
     "models": {
         "title": "AI models",
-        "subtitle": "Manage chat, voice, and image models and review usage.",
+        "subtitle": "Manage chat, voice, and image models and review usage",
         "tabs": {
             "chat": "Chat models",
             "imageGeneration": "Image generation",

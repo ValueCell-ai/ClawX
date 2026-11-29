@@ -13,6 +13,8 @@ import { ImageGenerationSettings } from '@/components/settings/ImageGenerationSe
 import { AsrSettings } from '@/components/settings/AsrSettings';
 import { FeedbackState } from '@/components/common/FeedbackState';
 import { ModelPicker } from '@/components/common/ModelPicker';
+import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
+import modelsHeaderIllustration from '@/assets/illustrations/models-header.webp';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   createUsageMillionsFormatter,
@@ -320,18 +322,12 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
       className={embedded ? "flex h-full min-h-0 flex-col overflow-hidden" : "flex flex-col -m-6 dark:bg-background h-[calc(100%+3rem)] overflow-hidden"}
     >
       <div className="w-full max-w-6xl mx-auto flex flex-col h-full p-6 md:p-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-start justify-between mb-6 shrink-0 gap-4">
-          <div>
-            <h1
-              data-testid="models-page-title"
-              className="text-2xl font-sans text-foreground mb-1 font-medium tracking-normal"
-            >
-              {t('dashboard:models.title')}
-            </h1>
-            <p className="text-sm text-muted-foreground">{t('dashboard:models.subtitle')}</p>
-          </div>
-        </div>
+        <ManagementPageHeader
+          title={t('dashboard:models.title')}
+          titleTestId="models-page-title"
+          description={t('dashboard:models.subtitle')}
+          illustration={modelsHeaderIllustration}
+        />
 
         {/* Keep absolutely positioned screen-reader text inside the tab scroller. */}
         <div data-testid="models-content-scroll" className="clawx-scroll-fade relative -mr-2 min-h-0 flex-1 space-y-8 overflow-y-auto pr-2">

@@ -63,6 +63,7 @@ sizes while keeping controls compact.
 
 - Give each page one primary heading and a short, useful subtitle where needed.
   Keep page headings, action placement and gutters consistent across sections.
+  Omit the terminal full stop from page subtitles in every locale.
 - Use whitespace, alignment and typography to group content. Add a border,
   surface or container only when it communicates a meaningful boundary. Avoid
   stacks of cards, repeated header rows and single-option sub-navigation.
@@ -273,6 +274,20 @@ spacing:
 - Use the existing management-page shell and 32px desktop gutters (`p-8`), with
   consistent responsive gutters when the available width requires them. Keep
   headings and toolbar actions aligned across pages.
+- Management pages with decorative header artwork use `ManagementPageHeader`.
+  Place page actions on the right, bottom-aligned with the title and subtitle
+  block. Keep the primary button last and secondary buttons immediately to
+  its left. On narrow pages, wrap secondary buttons above the primary so its
+  bottom edge remains aligned with the subtitle. Place search, filters and
+  tabs on the next row, 24px below the heading and actions. Actions specific
+  to a tab belong at the right edge of that tab's toolbar.
+  Place each page-specific illustration in a fixed 48px square to the left
+  of the title and subtitle, with a 16px gap and centered vertically against
+  the copy. Use the muted gray-blue palette and preserve a recognizable
+  shape within the square. At header widths of 480px or less, use a 36px
+  square and 12px gap. At 320px or less, hide the illustration to make room
+  for text and actions. Keep this placement consistent across pages and
+  localized text lengths.
 - Use the four-pixel spacing grid for layout. Shared primitives may retain
   optical adjustments such as six-pixel popup padding; reuse them instead of
   adding a new density for every feature.

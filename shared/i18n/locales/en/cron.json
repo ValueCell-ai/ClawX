@@ -1,6 +1,6 @@
 {
     "title": "Scheduled Tasks",
-    "subtitle": "Run assistant tasks on a schedule.",
+    "subtitle": "Run assistant tasks on a schedule",
     "newTask": "New Task",
     "refresh": "Refresh",
     "gatewayWarning": "Start the local service to manage scheduled tasks.",

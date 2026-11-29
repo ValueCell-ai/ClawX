@@ -15,7 +15,7 @@
         "saveFailed": "保存备用模型失败：{{error}}"
     },
     "title": "助手",
-    "subtitle": "为不同任务准备不同的工作方式。",
+    "subtitle": "为不同任务准备不同的工作方式",
     "refresh": "刷新",
     "addAgent": "添加助手",
     "gatewayWarning": "本地服务暂不可用，助手或消息应用的配置变更可能需要稍等生效。",

@@ -261,6 +261,34 @@
 }
 
 @layer components {
+  .clawx-management-header {
+    container-type: inline-size;
+  }
+
+  .clawx-management-header-copy {
+    @apply gap-4;
+  }
+
+  .clawx-management-header-illustration {
+    @apply size-12;
+  }
+
+  @container (max-width: 480px) {
+    .clawx-management-header-copy {
+      @apply gap-3;
+    }
+
+    .clawx-management-header-illustration {
+      @apply size-9;
+    }
+  }
+
+  @container (max-width: 320px) {
+    .clawx-management-header-illustration {
+      display: none;
+    }
+  }
+
   /* Shared option spacing for custom dropdowns and popup lists. */
   .clawx-menu-list {
     @apply space-y-1;

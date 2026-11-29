@@ -1,6 +1,6 @@
 {
     "title": "消息遥控",
-    "subtitle": "通过微信、飞书等应用与 ClawX 对话，交办任务、接收结果。",
+    "subtitle": "通过微信、飞书等应用与 ClawX 对话，交办任务、接收结果",
     "refresh": "刷新",
     "addChannel": "连接消息应用",
     "stats": {

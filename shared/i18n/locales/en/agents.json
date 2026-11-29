@@ -15,7 +15,7 @@
         "saveFailed": "Could not save fallback models: {{error}}"
     },
     "title": "Assistants",
-    "subtitle": "Different ways of working for different tasks.",
+    "subtitle": "Different ways of working for different tasks",
     "refresh": "Refresh",
     "addAgent": "Add Assistant",
     "gatewayWarning": "The local service is unavailable. Assistant or messaging app changes may take a moment to apply.",

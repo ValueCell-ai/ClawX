@@ -11,7 +11,7 @@
     "gatewayNotRunning": "ゲートウェイが停止中",
     "models": {
         "title": "AI モデル",
-        "subtitle": "チャット・音声・画像モデルを管理し、利用状況を確認します。",
+        "subtitle": "チャット・音声・画像モデルを管理し、利用状況を確認します",
         "tabs": {
             "chat": "チャットモデル",
             "imageGeneration": "画像生成",

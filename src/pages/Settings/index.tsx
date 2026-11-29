@@ -3,6 +3,8 @@ import { Info, Settings2, SlidersHorizontal } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
+import settingsHeaderIllustration from '@/assets/illustrations/settings-header.webp';
 import { SettingsPreferences } from './Preferences';
 
 const categories = [
@@ -38,15 +40,16 @@ export function Settings() {
         onValueChange={(value) => navigate(`/settings/${value}`)}
         className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col p-6 md:p-8"
       >
-        <h1 className="mb-4 shrink-0 font-sans text-2xl font-medium tracking-normal text-foreground">{t('title')}</h1>
-        <TabsList variant="page" aria-label={t('navigation.label')} className="mb-5 shrink-0">
-          {categories.map(({ id, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} variant="page" data-testid={`settings-nav-${id}`}>
-              <Icon aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
-              {t(`navigation.${id}.title`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <ManagementPageHeader title={t('title')} illustration={settingsHeaderIllustration}>
+          <TabsList variant="page" aria-label={t('navigation.label')}>
+            {categories.map(({ id, icon: Icon }) => (
+              <TabsTrigger key={id} value={id} variant="page" data-testid={`settings-nav-${id}`}>
+                <Icon aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
+                {t(`navigation.${id}.title`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </ManagementPageHeader>
         <TabsContent value={active} ref={contentRef} data-testid="settings-category-content"
           className="clawx-scroll-fade -mr-2 mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto pr-2 focus-visible:ring-inset">
           <SettingsPreferences section={active} />

@@ -1,22 +1,25 @@
 {
     "computerUse": {
         "title": "Computer operation",
-        "description": "Let assistants view the screen and operate this computer.",
-        "enable": "Enable computer operation",
+        "description": "Let assistants view the screen and operate this computer",
+        "enable": "Allow computer operation",
+        "runtimeStatus": "Runtime status",
         "warning": "Use the /computer-use skill in a task.",
         "off": "Disabled",
         "running": "Driver running",
         "unavailable": "Driver unavailable",
         "loading": "Checking status…",
+        "statusError": "Could not read runtime status.",
         "starting": "Starting driver…",
         "stopping": "Stopping driver…",
         "retry": "Retry startup",
         "reasons": {
             "unsupported": "This platform does not support Computer Use.",
             "missingBinary": "The bundled driver is missing. Reinstall ClawX to restore it.",
+            "missingBinaryDev": "The driver is missing in this development build.",
             "permissions": "macOS permissions are missing.",
-            "startupFailed": "The driver could not start. Retry startup; application logs contain the details.",
-            "exited": "The driver stopped unexpectedly. Retry startup to create a new session.",
+            "startupFailed": "The driver could not start. See the application logs for details.",
+            "exited": "The driver stopped unexpectedly.",
             "stopFailed": "Driver cleanup failed. Restart ClawX before continuing."
         },
         "unsupported": "Requires macOS 13+ (Intel or Apple silicon), or Windows 10+ x64.",
@@ -26,9 +29,9 @@
         "granted": "Granted",
         "notGranted": "Not granted",
         "permissionHint": "Restart ClawX after granting access.",
-        "permissionRequestIncomplete": "Access is still missing. Grant it to the listed app in System Settings → Privacy & Security, then restart and refresh.",
+        "permissionRequestIncomplete": "Access is still missing. Grant it to the listed app in System Settings → Privacy & Security, then restart ClawX.",
         "request": "Request Permissions",
-        "error": "Could not complete the operation. Refresh and retry."
+        "error": "Could not complete the operation. Try again."
     },
     "sidebar": {
         "collapseSidebar": "Collapse sidebar",

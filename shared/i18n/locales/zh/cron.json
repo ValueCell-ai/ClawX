@@ -1,6 +1,6 @@
 {
     "title": "定时任务",
-    "subtitle": "让助手按计划运行任务。",
+    "subtitle": "让助手按计划运行任务",
     "newTask": "新建任务",
     "refresh": "刷新",
     "gatewayWarning": "本地服务启动后即可管理定时任务。",
