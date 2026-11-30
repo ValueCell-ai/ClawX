@@ -51,6 +51,11 @@ For Feishu/Lark specifically:
 
 Plugin mirror upgrades must never leave a partial mirror in `~/.openclaw/extensions/`. Copy into a staging directory outside plugin discovery and swap it in with `replacePluginMirror` only once it holds a manifest, keeping the previous mirror if the copy or swap fails. Otherwise a retry would see a matching `package.json` and skip a broken install.
 
+On Windows, a temporary read handle on a staged file can block a directory
+rename. Retry that move on the prepared directory with bounded backoff, including
+when restoring the previous mirror. Serialize installations for each target
+through metadata commit or rollback.
+
 For OpenClaw capability consent:
 
 - ClawX records consent only for its own path-owned mirrors, and only for ids that are already explicitly enabled and allowed; consent must never enable a plugin
