@@ -31,7 +31,7 @@ export function ManagementPageHeader({
               width={48}
               height={48}
               decoding="async"
-              className="clawx-management-header-illustration pointer-events-none shrink-0 select-none object-cover object-[76%_center] mix-blend-multiply dark:mix-blend-screen dark:grayscale dark:invert"
+              className="clawx-management-header-illustration pointer-events-none shrink-0 select-none object-contain mix-blend-multiply dark:mix-blend-normal dark:opacity-60"
               data-testid="management-header-illustration"
             />
           )}

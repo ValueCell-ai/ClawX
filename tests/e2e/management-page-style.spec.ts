@@ -11,6 +11,7 @@ test('management pages share compact headings, gutters and contained scrolling',
     await page.setViewportSize(viewport);
     await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), viewport.width === 900);
     const illustrationSources = new Set<string>();
+    const illustrationAreas: number[] = [];
     for (const name of ['skills', 'models', 'agents', 'channels', 'cron', 'settings', 'computer-use']) {
       await navigateToSection(page, name);
       const surface = page.getByTestId(`${name}-page`);
@@ -43,7 +44,40 @@ test('management pages share compact headings, gutters and contained scrolling',
       await expect(illustration).toBeVisible();
       await expect(illustration).toHaveAttribute('alt', '');
       await expect(illustration).toHaveCSS('pointer-events', 'none');
+      await expect(illustration).toHaveCSS('object-fit', 'contain');
       await expect.poll(() => illustration.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      const artwork = await illustration.evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let left = canvas.width, top = canvas.height, right = -1, bottom = -1;
+        // Ignore the faint halo when measuring the drawing's visible footprint.
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const offset = (y * canvas.width + x) * 4;
+            if (pixels[offset + 3] < 128 || (pixels[offset] + pixels[offset + 1] + pixels[offset + 2]) / 3 >= 240) continue;
+            left = Math.min(left, x); top = Math.min(top, y);
+            right = Math.max(right, x); bottom = Math.max(bottom, y);
+          }
+        }
+        return { width: canvas.width, height: canvas.height, left, top, right, bottom };
+      });
+      expect(artwork.width).toBe(artwork.height);
+      const subjectWidth = artwork.right - artwork.left + 1;
+      const subjectHeight = artwork.bottom - artwork.top + 1;
+      expect(subjectWidth / artwork.width).toBeGreaterThan(0.6);
+      expect(subjectHeight / artwork.height).toBeGreaterThan(0.6);
+      expect(artwork.left / artwork.width).toBeGreaterThan(0.05);
+      expect(artwork.top / artwork.height).toBeGreaterThan(0.05);
+      expect((artwork.width - artwork.right - 1) / artwork.width).toBeGreaterThan(0.05);
+      expect((artwork.height - artwork.bottom - 1) / artwork.height).toBeGreaterThan(0.05);
+      expect(Math.abs((artwork.left + artwork.right + 1) / 2 - artwork.width / 2)).toBeLessThanOrEqual(2);
+      expect(Math.abs((artwork.top + artwork.bottom + 1) / 2 - artwork.height / 2)).toBeLessThanOrEqual(2);
+      illustrationAreas.push(subjectWidth * subjectHeight / (artwork.width * artwork.height));
       const source = await illustration.evaluate((image: HTMLImageElement) => image.currentSrc);
       expect(illustrationSources.has(source)).toBe(false);
       illustrationSources.add(source);
@@ -105,6 +139,7 @@ test('management pages share compact headings, gutters and contained scrolling',
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`${name}-${viewport.width}.png`), animations: 'disabled' });
     }
+    expect(Math.max(...illustrationAreas) / Math.min(...illustrationAreas)).toBeLessThan(1.1);
   }
   await page.getByTestId('sidebar-new-chat').click();
   await expect(page.getByTestId('chat-composer-input')).toBeVisible();

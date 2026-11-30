@@ -284,7 +284,15 @@ spacing:
   Place each page-specific illustration in a fixed 48px square to the left
   of the title and subtitle, with a 16px gap and centered vertically against
   the copy. Use the muted gray-blue palette and preserve a recognizable
-  shape within the square. At header widths of 480px or less, use a 36px
+  shape within the square. Export each illustration on a centered transparent
+  square canvas, with comparable subject area and balanced internal margins.
+  Preserve its proportions with `object-contain`; do not crop a wide banner
+  into the square or add page-specific scaling to compensate for asset padding.
+  Check the actual drawings together at display size in both themes, since equal
+  image dimensions alone do not guarantee equal visual weight.
+  Preserve the original gray-blue artwork in dark mode with reduced opacity
+  instead of inverting its pale fills into an almost invisible dark silhouette.
+  At header widths of 480px or less, use a 36px
   square and 12px gap. At 320px or less, hide the illustration to make room
   for text and actions. Keep this placement consistent across pages and
   localized text lengths.
