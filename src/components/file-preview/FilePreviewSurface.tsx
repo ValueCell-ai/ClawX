@@ -10,7 +10,7 @@ import { FilePreviewBody } from './FilePreviewBody';
 import { previewDisplayPath } from './build-preview-target';
 import { getFilePreviewTargetIdentity, type FilePreviewTarget } from './types';
 
-export function FilePreviewSurface({ file, active, onBrowse, backToFiles, revision = 0, leadingHeader, trailingHeader, initialPptxSlideIndex = 0, onPptxSlideIndexChange }: {
+export function FilePreviewSurface({ file, active, onBrowse, backToFiles, revision = 0, leadingHeader, trailingHeader, bodyOverride, initialPptxSlideIndex = 0, onPptxSlideIndexChange }: {
   file: FilePreviewTarget | null;
   active: boolean;
   onBrowse?: () => void;
@@ -18,6 +18,7 @@ export function FilePreviewSurface({ file, active, onBrowse, backToFiles, revisi
   revision?: number;
   leadingHeader?: React.ReactNode;
   trailingHeader?: React.ReactNode;
+  bodyOverride?: React.ReactNode;
   initialPptxSlideIndex?: number;
   onPptxSlideIndexChange?: (index: number) => void;
 }) {
@@ -51,6 +52,7 @@ export function FilePreviewSurface({ file, active, onBrowse, backToFiles, revisi
       singleLineHeader
       mode="preview"
       active={active}
+      bodyOverride={bodyOverride}
       initialPptxSlideIndex={initialPptxSlideIndex}
       onPptxSlideIndexChange={onPptxSlideIndexChange}
       leadingHeader={leadingHeader ?? (backToFiles && <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={onBrowse} title={t('workspace.browseFiles')} aria-label={t('workspace.browseFiles')} data-testid="workspace-back-to-files"><ArrowLeft className="h-4 w-4" /></Button>)}

@@ -14,14 +14,30 @@ describe('native assistant workspace', () => {
     expect(agentInstructionsSummary('# Heading only')).toBe('');
     expect(agentInstructionsSummary('# Working style\nUse primary sources.')).toBe('Use primary sources.');
   });
-  it('lists native files and the latest memory note without reading memory contents', async () => {
+  it('indexes all dated memory notes newest first without reading their contents', async () => {
     vi.mocked(listDir).mockResolvedValueOnce({ ok: true, entries: [entry('SOUL.md'), entry('AGENTS.md'), entry('MEMORY.md'), entry('auth-profiles.json'), entry('memory', true)] });
-    vi.mocked(listDir).mockResolvedValueOnce({ ok: true, entries: [entry('2026-09-02.md'), entry('2026-10-03.md'), entry('other.txt')] });
+    const notes = Array.from({ length: 60 }, (_, index) => {
+      const name = `${new Date(Date.UTC(2026, 8, index + 1)).toISOString().slice(0, 10)}.md`;
+      return { ...entry(name), path: `/workspace/memory/${name}` };
+    });
+    vi.mocked(listDir).mockResolvedValueOnce({ ok: true, entries: [...notes, entry('2026-09-02-extra.md'), entry('2026-09-02-folder.md', true), entry('other.txt')] });
     vi.mocked(readTextFile).mockResolvedValue({ ok: true, content: 'Work style', readOnly: false });
     const snapshot = await loadAgentWorkspace('/workspace');
     expect(snapshot).toMatchObject({ workspace: '/workspace', instructions: 'Work style', readOnly: false, error: null });
-    expect(snapshot.files.map(file => file.fileName)).toEqual(['SOUL.md', 'AGENTS.md', 'MEMORY.md', '2026-10-03.md']);
+    expect(snapshot.files.map(file => file.fileName)).toEqual(['SOUL.md', 'AGENTS.md', 'MEMORY.md', ...[...notes.map(note => note.name), '2026-09-02-extra.md'].sort((a, b) => b.localeCompare(a))]);
+    expect(snapshot.files.find(file => file.fileName === notes[0].name)?.filePath).toBe(notes[0].path);
     expect(readTextFile).toHaveBeenCalledExactlyOnceWith('/workspace/SOUL.md');
+  });
+  it('keeps readable context files when listing memory fails', async () => {
+    for (const failure of ['result', 'exception']) {
+      vi.mocked(listDir).mockResolvedValueOnce({ ok: true, entries: [entry('SOUL.md'), entry('AGENTS.md'), entry('memory', true)] });
+      if (failure === 'result') vi.mocked(listDir).mockResolvedValueOnce({ ok: false, error: 'permission' });
+      else vi.mocked(listDir).mockRejectedValueOnce(new Error('unavailable'));
+      vi.mocked(readTextFile).mockResolvedValueOnce({ ok: true, content: 'Work style', readOnly: false });
+      const snapshot = await loadAgentWorkspace('/workspace');
+      expect(snapshot).toMatchObject({ error: null, memoryError: failure === 'result' ? 'permission' : 'unavailable', instructions: 'Work style', readOnly: false });
+      expect(snapshot.files.map(file => file.fileName)).toEqual(['SOUL.md', 'AGENTS.md']);
+    }
   });
   it('keeps missing, unavailable and read-only instructions distinct', async () => {
     vi.mocked(listDir).mockResolvedValueOnce({ ok: true, entries: [entry('AGENTS.md')] });

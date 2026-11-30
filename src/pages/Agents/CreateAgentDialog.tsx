@@ -50,7 +50,6 @@ export function CreateAgentDialog({ open, onClose, onCreate }: {
     <ConfigDialogContent
       data-testid="add-agent-dialog"
       title={t('createDialog.title')}
-      description={t('createDialog.description')}
       closeLabel={t('profile.close')}
       closeDisabled={saving}
       onClose={onClose}
@@ -65,11 +64,10 @@ export function CreateAgentDialog({ open, onClose, onCreate }: {
               title={t('settingsDialog.modelLabel')} providerLabel={t('settingsDialog.modelProviderLabel')} labelledBy="agent-create-model-label" testIdPrefix="agent-create-model-picker"
               onValueChange={setModelChoice} disabled={saving} side="bottom" align="start"
               className="h-9 w-full max-w-none border border-input bg-surface-modal px-3 text-sm font-normal text-foreground sm:max-w-none" />
-            <p className="text-sm leading-relaxed text-muted-foreground">{t('profile.modelHint')}</p>
             {!modelOptions.length && <div className="space-y-1 text-sm text-muted-foreground"><p>{t('settingsDialog.modelProviderEmpty')}</p><Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={() => { onClose(); navigate('/models'); }}>{t('profile.manageModels')}</Button></div>}
           </div>
           <div className="space-y-2"><Label htmlFor="agent-instructions" className="text-sm font-medium">{t('profile.workStyle')} <span className="font-normal text-muted-foreground">{t('createDialog.optional')}</span></Label><Textarea id="agent-instructions" data-testid="agent-create-instructions" value={instructions} onChange={event => setInstructions(event.target.value)} placeholder={t('createDialog.instructionsPlaceholder')} rows={4} maxLength={4000} className="resize-y text-sm leading-relaxed" disabled={saving} /></div>
-          <div className="flex items-start justify-between gap-4"><div className="space-y-1"><Label htmlFor="inherit-workspace" className="text-sm font-medium">{t('createDialog.inheritWorkspaceLabel')}</Label><p className="text-sm leading-relaxed text-muted-foreground">{t('createDialog.inheritWorkspaceDescription')}</p></div><Switch id="inherit-workspace" checked={inheritWorkspace} onCheckedChange={setInheritWorkspace} disabled={saving} className="mt-0.5 shrink-0" /></div>
+          <div className="flex items-center justify-between gap-4"><Label htmlFor="inherit-workspace" className="text-sm font-medium">{t('createDialog.inheritWorkspaceLabel')}</Label><Switch id="inherit-workspace" checked={inheritWorkspace} onCheckedChange={setInheritWorkspace} disabled={saving} className="shrink-0" /></div>
         </div>
       </form>
     </ConfigDialogContent>

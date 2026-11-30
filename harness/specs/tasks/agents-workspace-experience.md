@@ -29,7 +29,7 @@ expectedUserBehavior:
   - Standard management headers remain aligned; compact assistant cards expose native work-style summaries, workspace and a start-task action.
   - Starting a task selects the exact configured agent and its workspace, preserves an unsent draft and does not send a prompt automatically.
   - A single centered detail dialog provides editable names, native SOUL.md instructions, same-layer model selection and read-only workspace/memory file entries.
-  - Files open in the shared Workspace reader's right drawer and restore focus and detail scroll on close.
+  - Files select the shared Workspace reader beside the file tree in assistant details, retaining tree scroll and returning to the tree on narrow windows.
   - Optional creation instructions seed SOUL.md in the new managed workspace; copying initial settings remains a one-time copy without copying conversations or long-term memory.
 requiredProfiles:
   - fast

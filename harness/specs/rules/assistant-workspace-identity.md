@@ -22,7 +22,9 @@ Creation instructions seed only the newly provisioned workspace and participate 
 the existing provisioning rollback. A copy of initial settings is not live inheritance
 of the workspace, conversation history or durable memory.
 
-Use the shared Workspace reader in a thin right drawer for all file previews.
+Embed the shared Workspace reader beside the file tree in assistant details.
+Reuse service configuration's SplitPanelLayout rather than adding a drawer,
+another modal or a second file reader.
 Keep one centered settings dialog with model controls in the same layer; expose
 important actions to keyboard users, retain destructive confirmation and use all locales.
 
@@ -35,6 +37,20 @@ Assistant model selectors display the selected provider alongside the model name
 including when different providers offer identically named models.
 Keep the overview focused on editable identity and model, workspace and messaging;
 show native working-style content in the files/memory tab instead of duplicating an excerpt.
+The files/memory tab uses a compact tree of standard context files and a collapsible
+memory directory containing the complete newest-first index of dated notes.
+Select SOUL.md initially when available and render selected files in the shared
+reader on the right. Narrow windows switch between tree and preview using a back
+action that restores the selected file's focus. Adding notes must not grow the
+dialog or introduce nested scrollbars. Load note metadata through the existing
+file client and read bodies on selection. Keep tree scroll, expansion and pending
+instruction drafts across file and tab changes. Keep an unreadable memory directory
+distinct from an empty list without hiding readable context files.
+Section tabs belong above the tree, allowing the reader to start directly below
+the dialog header. Refresh on entering files/memory and after saves, without a
+dedicated refresh button. SOUL.md editing replaces only the shared reader body:
+keep the same title/path header and content insets, and show Cancel/Save in its
+header instead of Edit. Retain existing instruction conflict and read-only checks.
 Select assistant models from configured provider options. Preserve and display an existing
 external model reference in full even when it is absent from the list; opening or closing
 the dialog must not rewrite it. Only an explicit configured-model selection changes it.

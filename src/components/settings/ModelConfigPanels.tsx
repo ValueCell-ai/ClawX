@@ -2,6 +2,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { Loader2, Plug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { SplitPanelLayout } from '@/components/ui/split-panel-layout';
 import { getProviderIconUrl, shouldInvertInDark } from '@/lib/providers';
 import { cn } from '@/lib/utils';
 
@@ -25,17 +26,10 @@ export function ModelConfigPanels({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(8rem,30%)_minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)]">
-      <div role="group" aria-label={label} data-testid={navigationTestId} className="flex min-h-0 min-w-0 flex-col border-r border-border">
-        <div data-testid={listTestId} className="clawx-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-2 sm:px-3">
-          {options}
-        </div>
-        {trailingOption && <div className="shrink-0 border-t border-border p-2 sm:px-3">{trailingOption}</div>}
-      </div>
-      <div key={detailKey} data-testid={detailTestId} className="clawx-scroll-fade min-w-0 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
-        {children}
-      </div>
-    </div>
+    <SplitPanelLayout label={label} navigation={options} navigationFooter={trailingOption}
+      navigationTestId={navigationTestId} listTestId={listTestId} detailTestId={detailTestId} detailKey={detailKey}>
+      {children}
+    </SplitPanelLayout>
   );
 }
 

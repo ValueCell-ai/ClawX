@@ -10,6 +10,8 @@ export interface AgentWorkspaceSnapshot {
   readOnly: boolean;
   files: FilePreviewTarget[];
   error: string | null;
+  memoryError?: string | null;
+  memoryDirectory?: string;
 }
 
 /** A bounded excerpt of the real SOUL.md, not a second stored assistant profile. */
@@ -29,16 +31,23 @@ export async function loadAgentWorkspace(workspace: string): Promise<AgentWorksp
     const entry = result.entries?.find(entry => entry.name === name && !entry.isDir);
     return entry ? [{ filePath: entry.path, fileName: name, ext: '.md', mimeType: 'text/markdown', contentType: 'document' as const, size: entry.size }] : [];
   });
+  let memoryError: string | null = null;
   const memoryDirectory = result.entries?.find(entry => entry.name === 'memory' && entry.isDir);
   if (memoryDirectory) {
-    const memory = await listDir(memoryDirectory.path);
-    for (const entry of (memory.entries ?? []).filter(entry => !entry.isDir && /^\d{4}-\d{2}-\d{2}.*\.md$/.test(entry.name)).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 1)) {
-      files.push({ filePath: entry.path, fileName: entry.name, ext: '.md', mimeType: 'text/markdown', contentType: 'document', size: entry.size });
+    try {
+      const memory = await listDir(memoryDirectory.path);
+      if (!memory.ok) memoryError = memory.error ?? 'unavailable';
+      else for (const entry of (memory.entries ?? []).filter(entry => !entry.isDir && /^\d{4}-\d{2}-\d{2}.*\.md$/.test(entry.name)).sort((a, b) => b.name.localeCompare(a.name))) {
+        files.push({ filePath: entry.path, fileName: entry.name, ext: '.md', mimeType: 'text/markdown', contentType: 'document', size: entry.size });
+      }
+    } catch {
+      memoryError = 'unavailable';
     }
   }
   const soul = files.find(file => file.fileName === 'SOUL.md');
-  if (!soul) return { workspace, instructions: null, readOnly: true, files, error: null };
+  const memoryDirectoryPath = memoryDirectory?.path;
+  if (!soul) return { workspace, instructions: null, readOnly: true, files, error: null, memoryError, memoryDirectory: memoryDirectoryPath };
   const content = await readTextFile(soul.filePath);
-  if (!content.ok) return { workspace, instructions: null, readOnly: true, files, error: content.error ?? 'unavailable' };
-  return { workspace, instructions: content.content ?? '', readOnly: !!content.readOnly, files, error: null };
+  if (!content.ok) return { workspace, instructions: null, readOnly: true, files, error: content.error ?? 'unavailable', memoryError, memoryDirectory: memoryDirectoryPath };
+  return { workspace, instructions: content.content ?? '', readOnly: !!content.readOnly, files, error: null, memoryError, memoryDirectory: memoryDirectoryPath };
 }

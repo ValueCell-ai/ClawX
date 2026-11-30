@@ -73,6 +73,8 @@ export interface FilePreviewBodyProps {
   leadingHeader?: React.ReactNode;
   /** Optional slot rendered to the RIGHT of the header (extra actions). */
   trailingHeader?: React.ReactNode;
+  /** Caller-owned draft editor in the same content viewport and file header. */
+  bodyOverride?: React.ReactNode;
   /** Optional left padding override for headers rendered beneath native window chrome. */
   headerLeftInset?: number;
   /** Control whether the surface is editable. Default: 'full'. */
@@ -128,6 +130,7 @@ export function FilePreviewBody({
   singleLineHeader = false,
   leadingHeader,
   trailingHeader,
+  bodyOverride,
   headerLeftInset,
   mode = 'full',
   hideHeader = false,
@@ -679,7 +682,7 @@ export function FilePreviewBody({
         </div>
       </header>
       )}
-      <div className="min-h-0 flex-1">{renderBody()}</div>
+      <div data-testid="file-preview-content" className="min-h-0 flex-1">{bodyOverride ?? renderBody()}</div>
     </Tabs>
   );
 }

@@ -118,6 +118,10 @@ vi.mock('sonner', () => ({
   },
 }));
 
+vi.mock('@/components/file-preview/FilePreviewSurface', () => ({
+  FilePreviewSurface: ({ file, leadingHeader, trailingHeader, bodyOverride }: { file: { fileName: string } | null; leadingHeader?: React.ReactNode; trailingHeader?: React.ReactNode; bodyOverride?: React.ReactNode }) => <div>{leadingHeader}<span>{file?.fileName}</span>{trailingHeader}{bodyOverride}</div>,
+}));
+
 describe('Agents page status refresh', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -409,6 +413,32 @@ describe('Agents page status refresh', () => {
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('My draft');
     fireEvent.click(screen.getByRole('button', { name: 'profile.reloadStyle' }));
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('External update');
+  });
+
+  it('keeps an instruction draft when selecting another file and returning', async () => {
+    agentsState.agents = [mainAgent];
+    loadWorkspaceMock.mockResolvedValue({ workspace: '/workspace', instructions: 'Original style', readOnly: false, error: null, files: [
+      { fileName: 'SOUL.md', filePath: '/workspace/SOUL.md' },
+      { fileName: 'AGENTS.md', filePath: '/workspace/AGENTS.md' },
+    ] });
+    render(<AgentsWithRouter />);
+    fireEvent.click(screen.getByTestId('agent-manage-main'));
+    fireEvent.mouseDown(screen.getByTestId('agent-tab-profile'), { button: 0 });
+    fireEvent.click(await screen.findByRole('button', { name: 'profile.editStyle' }));
+    fireEvent.change(screen.getByTestId('agent-style-editor'), { target: { value: 'Unfinished draft' } });
+    const tree = screen.getByRole('tree');
+    const rules = within(tree).getByText('AGENTS.md').closest('button')!;
+    act(() => rules.focus());
+    fireEvent.click(rules);
+    expect(screen.queryByTestId('agent-style-editor')).not.toBeInTheDocument();
+    const soul = within(tree).getByText('SOUL.md').closest('button')!;
+    act(() => soul.focus());
+    fireEvent.click(soul);
+    expect(screen.getByTestId('agent-style-editor')).toHaveValue('Unfinished draft');
+    expect(screen.getByTestId('agent-tab-profile')).toHaveAttribute('data-state', 'active');
+    expect(writeTextMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.close' }));
+    expect(screen.getByText('settingsDialog.unsavedChangesTitle')).toBeVisible();
   });
 
   it('does not offer editing when Main marks the instruction file read-only', async () => {

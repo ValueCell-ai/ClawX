@@ -8,12 +8,21 @@ appliesTo:
 ---
 
 Skill files, assistant workspace files and conversation workspace files use the same FilePreviewSurface and read-only
-renderers, header and authorized file actions. Files opened from skill or assistant details use a right Sheet
-that only wraps FilePreviewSurface; do not duplicate file headers, loaders or
-format viewers, open another centered modal or navigate to Chat. The underlying
-detail dialog keeps its scroll position. Escape dismisses an open menu
-before closing the drawer and returning focus to the originating file. Keep the
-closing reader mounted through the shared Sheet exit animation.
+renderers, header and authorized file actions. Skill-detail files use a right Sheet
+that only wraps FilePreviewSurface. Assistant details embed FilePreviewSurface
+beside a file tree in the same SplitPanelLayout used by service configuration;
+do not open another drawer or dialog. Neither caller may duplicate file headers,
+loaders or format viewers, or navigate to Chat. Keep the skill detail scroll
+position when its drawer closes; Escape dismisses an open menu before the drawer
+and returns focus to the originating file. Preserve its shared Sheet exit animation.
+Assistant file selection keeps the tree scroll position. Narrow layouts offer a
+back action from preview to tree and restore focus to the selected file. Pending
+SOUL.md drafts survive file and tab changes, and file refresh reloads the shared
+preview without resetting tree expansion or selection.
+Caller-owned SOUL.md drafts use the reader body's override slot. The shared
+title/path header remains mounted with the same geometry while its actions switch
+from Edit to Cancel/Save. Keep the plain-text editor aligned with Markdown content
+insets instead of building a separate title bar or an inset textarea card.
 
 Markdown frontmatter uses the shared MarkdownPreview disclosure in every reader. Keep it expanded by default and allow manual collapse, expose complete literal YAML/TOML content, preserve indentation and multiline values, and omit the disclosure when no frontmatter is present.
 

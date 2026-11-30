@@ -574,8 +574,21 @@ throughout the app, including reopened conversations.
 - Configuration dialogs use the shared bounded header/body/footer layout, with
   the standard `max-w-xl` width. Content-heavy readers may need more room;
   choose a purposeful shared variant rather than per-provider layouts.
-- Avoid stacking modal dialogs. File reading from a detail dialog uses the
-  existing right drawer and shared reader, with focus returning to its opener.
+- Avoid stacking modal dialogs. Skill-detail files use the existing right drawer
+  and shared reader, with focus returning to their opener. Assistant files embed
+  that same reader beside their file tree without opening another overlay.
+- Assistant files/memory reuses the add-service `SplitPanelLayout` inside the
+  shared split dialog. The left tree shows standard context files and the full,
+  newest-first memory index in a collapsible directory; the right side embeds
+  `FilePreviewSurface`, initially selecting SOUL.md when available. Narrow
+  windows switch between the tree and reader with a back action. Keep section
+  tabs above the tree so the reader starts directly below the dialog header.
+  Refresh files on entry and after saves, without a separate refresh button.
+  SOUL.md editing replaces only the reader body with a plain-text textarea using
+  the same content insets; preserve the shared file title/path header and place
+  Cancel/Save there in place of Edit. The unboxed editor uses the reader's quiet
+  focus boundary rather than adding a padded input card. Preserve pending drafts
+  across selections and tabs. The tree and reader own their scrolling.
 - Maximize the chat workspace panel from its header to fill
   the chat area beside the navigation sidebar. Restoring returns to the width
   used before maximizing. Reopen at the default split width. Use a brief size
