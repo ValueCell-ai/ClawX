@@ -6,6 +6,7 @@
  * stale plugins) and when a user configures a channel.
  */
 import { app } from 'electron';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { existsSync, cpSync, copyFileSync, statSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, writeFileSync, readdirSync, realpathSync, symlinkSync, unlinkSync, type Dirent } from 'node:fs';
@@ -83,6 +84,26 @@ function _copyDirSyncRecursive(src: string, dest: string): void {
 }
 
 const PLUGIN_STAGING_DIR = '.clawx-plugin-staging';
+const WINDOWS_RENAME_DELAYS_MS = [100, 250, 500, 1000, 2000];
+
+async function renamePluginDirectory(source: string, destination: string): Promise<void> {
+  const from = fsPath(source);
+  const to = fsPath(destination);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const code = asErrnoException(error)?.code;
+      const delay = WINDOWS_RENAME_DELAYS_MS[attempt];
+      if (process.platform !== 'win32' || delay === undefined
+        || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw error;
+      // A read handle on a newly written child can pin the whole directory.
+      // Recopying it here would restart the same watcher/scanner activity.
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
 
 /**
  * Replace the plugin mirror at `targetDir` without ever leaving a partial
@@ -91,13 +112,13 @@ const PLUGIN_STAGING_DIR = '.clawx-plugin-staging';
  * only once it holds a manifest, and the previous mirror is restored if the
  * swap fails.
  */
-export function replacePluginMirror(targetDir: string, populate: (stagedDir: string) => void,
-  retainPrevious = false): { commit: () => void; rollback: () => void } | undefined {
+export async function replacePluginMirror(targetDir: string, populate: (stagedDir: string) => void,
+  retainPrevious = false): Promise<{ commit: () => void; rollback: () => Promise<void> } | undefined> {
   const extensionsRoot = path.dirname(targetDir);
   const stagingDir = join(
     path.dirname(extensionsRoot),
     PLUGIN_STAGING_DIR,
-    `${path.basename(targetDir)}-${process.pid}-${Date.now()}`,
+    `${path.basename(targetDir)}-${randomUUID()}`,
   );
   const stagedDir = join(stagingDir, 'next');
   const previousDir = join(stagingDir, 'previous');
@@ -116,31 +137,32 @@ export function replacePluginMirror(targetDir: string, populate: (stagedDir: str
     }
     mkdirSync(fsPath(extensionsRoot), { recursive: true });
     try {
-      renameSync(fsPath(targetDir), fsPath(previousDir));
+      await renamePluginDirectory(targetDir, previousDir);
       movedPrevious = true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     try {
-      renameSync(fsPath(stagedDir), fsPath(targetDir));
+      await renamePluginDirectory(stagedDir, targetDir);
       published = true;
     } catch (error) {
       if (movedPrevious) {
         try {
-          renameSync(fsPath(previousDir), fsPath(targetDir));
-        } catch {
+          await renamePluginDirectory(previousDir, targetDir);
+        } catch (restoreError) {
           previousRestored = false;
+          throw new AggregateError([error, restoreError], `Plugin recovery required: ${previousDir}`, { cause: restoreError });
         }
       }
       throw error;
     }
     if (retainPrevious) return {
       commit: cleanup,
-      rollback: () => {
+      rollback: async () => {
         // Keep the rejected payload outside discovery until the old mirror is
         // back. If restoration fails, retain both copies for offline recovery.
-        renameSync(fsPath(targetDir), fsPath(stagedDir));
-        if (movedPrevious) renameSync(fsPath(previousDir), fsPath(targetDir));
+        await renamePluginDirectory(targetDir, stagedDir);
+        if (movedPrevious) await renamePluginDirectory(previousDir, targetDir);
         cleanup();
       },
     };
@@ -1083,12 +1105,30 @@ export type PluginInstallResult = {
   peerLinkOk?: boolean;
 };
 
+const pendingPluginInstalls = new Map<string, Promise<PluginInstallResult>>();
+
 export async function ensurePluginInstalled(
   pluginDirName: string,
   candidateSources: string[],
   pluginLabel: string,
 ): Promise<PluginInstallResult> {
   const targetDir = join(homedir(), '.openclaw', 'extensions', pluginDirName);
+  // Startup and channel save may request the same target while a rename or
+  // metadata commit is pending. Recheck the installed version after it settles.
+  const previous = pendingPluginInstalls.get(targetDir);
+  const install = () => installPluginMirror(targetDir, pluginDirName, candidateSources, pluginLabel);
+  const pending = previous ? previous.then(install, install) : install();
+  pendingPluginInstalls.set(targetDir, pending);
+  try {
+    return await pending;
+  } finally {
+    if (pendingPluginInstalls.get(targetDir) === pending) pendingPluginInstalls.delete(targetDir);
+  }
+}
+
+async function installPluginMirror(
+  targetDir: string, pluginDirName: string, candidateSources: string[], pluginLabel: string,
+): Promise<PluginInstallResult> {
   const targetManifest = join(targetDir, 'openclaw.plugin.json');
   const targetPkgJson = join(targetDir, 'package.json');
 
@@ -1104,20 +1144,20 @@ export async function ensurePluginInstalled(
   }
 
   async function publish(populate: (stagedDir: string) => void): Promise<PluginInstallResult> {
-    const transaction = replacePluginMirror(targetDir, (stagedDir) => {
+    const transaction = (await replacePluginMirror(targetDir, (stagedDir) => {
       populate(stagedDir);
       fixupPluginManifest(stagedDir, pluginDirName);
       if (TRUSTED_OFFICIAL_EXTENSION_PLUGINS[pluginDirName]
         && !buildTrustedOfficialPluginInstallRecord(pluginDirName, stagedDir)) {
         throw new Error(`Invalid bundled ${pluginLabel} identity`);
       }
-    }, true)!;
+    }, true))!;
     try {
       const result = await finalizeInstalledMirror();
       transaction.commit();
       return result;
     } catch (error) {
-      try { transaction.rollback(); }
+      try { await transaction.rollback(); }
       catch (restoreError) { throw new AggregateError([error, restoreError], `Plugin recovery required: ${targetDir}`, { cause: restoreError }); }
       throw error;
     }
@@ -1157,6 +1197,9 @@ export async function ensurePluginInstalled(
       } catch (error) {
         const diagnostic = toErrorDiagnostic(error);
         attempts.push({ attempt, ...diagnostic });
+        // Renames already retried the prepared payload. A failed rollback
+        // also needs its recovery directory to survive this request.
+        if (asErrnoException(error)?.syscall === 'rename' || error instanceof AggregateError) break;
       }
     }
 
