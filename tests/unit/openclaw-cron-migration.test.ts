@@ -36,13 +36,15 @@ async function fixture(agentId = 'main') {
   const authority = { assertCurrent: vi.fn(), dispose: vi.fn() };
   const binding = { version: 1, provider: credential.provider, profileId: entry.profileId, authorizationId: 'b'.repeat(64), authRequirement: 'api-key', source: 'user' };
   const beforeCommit = { fn: undefined as (() => void) | undefined };
+  const jobs = new Map<string, Json>([[job.id, job]]);
   const cron = {
-    readJob: vi.fn(async () => structuredClone(job)),
-    updateWithPrecondition: vi.fn(async (_id: string, patch: Json, precondition: (job: Json) => void, options: Json) => {
+    readJob: vi.fn(async (id: string) => structuredClone(jobs.get(id))),
+    updateWithPrecondition: vi.fn(async (id: string, patch: Json, precondition: (job: Json) => void, options: Json) => {
+      const current = jobs.get(id)!;
       beforeCommit.fn?.();
-      precondition(structuredClone(job));
+      precondition(structuredClone(current));
       options.commitGuard();
-      Object.assign(job, patch, { inferenceBinding: options.inferenceBinding });
+      Object.assign(current, patch, { inferenceBinding: options.inferenceBinding });
     }),
   };
   const adapters = {
@@ -58,7 +60,9 @@ async function fixture(agentId = 'main') {
     capture: vi.fn(async (args: Json) => { args.retainAuthorization(authority); return binding; }),
   };
   const log = { warn: vi.fn(), info: vi.fn() };
-  const run = () => runtime.migrateClawxCronInference({ cron, getConfig: () => cfg, env: { CLAWX_CRON_MIGRATION_MANIFEST: manifestPath }, log }, adapters);
+  const getConfig = vi.fn(() => cfg);
+  const run = (waitForAgentPreparation?: (id: string) => Promise<void> | undefined) =>
+    runtime.migrateClawxCronInference({ cron, getConfig, env: { CLAWX_CRON_MIGRATION_MANIFEST: manifestPath }, log, waitForAgentPreparation }, adapters);
   const continuity = async (source = 'user') => {
     const previous = { ...binding, source, authorizationId: 'a'.repeat(64) };
     job.inferenceBinding = previous;
@@ -66,7 +70,7 @@ async function fixture(agentId = 'main') {
     entry.expectedPreviousBinding = previous;
     await save();
   };
-  return { job, entry, credential, cfg, session, authority, binding, cron, adapters, log, run, save, beforeCommit, continuity };
+  return { job, jobs, entry, credential, cfg, getConfig, session, authority, binding, cron, adapters, log, run, save, beforeCommit, continuity };
 }
 
 describe('pinned OpenClaw legacy cron account migration', () => {
@@ -103,6 +107,65 @@ describe('pinned OpenClaw legacy cron account migration', () => {
     finishPreparation();
     expect(await migration).toEqual({ migrated: 1, skipped: 0 });
     expect(f.adapters.waitForStartup).toHaveBeenCalledOnce();
+  });
+
+  it.each(['ready', 'failed'] as const)('migrates a ready owner while secondary preparation is pending and then %s', async (outcome) => {
+    const f = await fixture('secondary');
+    const mainJob: Json = { ...structuredClone(f.job), id: 'ready-main', agentId: 'main' };
+    f.jobs.set(mainJob.id, mainJob);
+    await f.save([f.entry, { ...f.entry, jobId: mainJob.id, definition: structuredClone(mainJob) }]);
+    const pending = Promise.withResolvers<void>();
+    f.adapters.waitForStartup.mockImplementation(() => pending.promise);
+    const waitForAgent = vi.fn((id: string) => id === 'secondary' ? pending.promise : undefined);
+    const migration = f.run(waitForAgent);
+    try {
+      await vi.waitFor(() => expect(mainJob.inferenceBinding).toEqual(f.binding));
+      expect(waitForAgent).toHaveBeenCalledWith('secondary');
+      expect(f.job.inferenceBinding).toBeUndefined();
+      expect(f.adapters.capture.mock.calls.map(([params]) => params.agentId)).toEqual(['main']);
+      expect(f.cron.updateWithPrecondition.mock.calls.map(([id]) => id)).toEqual([mainJob.id]);
+      // The account's model and the job's runtime state may change during preparation.
+      f.getConfig.mockReturnValue({ ...f.cfg, model: 'custom-enterpri/after-preparation' });
+      f.job.state = { nextRunAtMs: 2000 };
+    } catch (error) {
+      pending.resolve();
+      await migration;
+      throw error;
+    }
+    if (outcome === 'ready') pending.resolve();
+    else pending.reject(new Error('owner preparation failed'));
+    expect(await migration).toEqual(outcome === 'ready' ? { migrated: 2, skipped: 0 } : { migrated: 1, skipped: 1 });
+    if (outcome === 'ready') {
+      expect(f.job.inferenceBinding).toEqual(f.binding);
+      expect(f.adapters.capture).toHaveBeenCalledWith(expect.objectContaining({
+        agentId: 'secondary', model: 'custom-enterpri/after-preparation@custom-enterpri:default',
+      }));
+    } else {
+      expect(f.job.inferenceBinding).toBeUndefined();
+      expect(f.adapters.capture).toHaveBeenCalledOnce();
+    }
+  });
+
+  it.each(['edited definition', 'revoked credential'] as const)('preserves the previous binding after owner preparation detects a change (%s)', async (change) => {
+    const f = await fixture('secondary');
+    await f.continuity();
+    const previous = structuredClone(f.job.inferenceBinding);
+    const pending = Promise.withResolvers<void>();
+    const waitForAgent = vi.fn(() => pending.promise);
+    const migration = f.run(waitForAgent);
+    try {
+      await vi.waitFor(() => expect(waitForAgent).toHaveBeenCalledWith('secondary'));
+      expect(f.adapters.readStore).not.toHaveBeenCalled();
+      expect(f.adapters.capture).not.toHaveBeenCalled();
+      if (change === 'edited definition') f.job.payload.message = 'Edited while preparing';
+      else f.adapters.readStore.mockResolvedValue({ profiles: {} });
+    } finally {
+      pending.resolve();
+    }
+    expect(await migration).toEqual({ migrated: 0, skipped: 1 });
+    expect(f.job.inferenceBinding).toEqual(previous);
+    expect(f.adapters.capture).not.toHaveBeenCalled();
+    expect(f.cron.updateWithPrecondition).not.toHaveBeenCalled();
   });
 
   it.each(['main', 'secondary'])('binds %s once with its updated model and preserves inheritance/run state', async (agentId) => {
@@ -264,6 +327,38 @@ describe('pinned OpenClaw legacy cron account migration', () => {
     await facade.startOnce.call(context, 1);
     expect(calls).toEqual(['owned', 'migrate', 'stop']);
     expect(context.startInProgress).toBe(0);
+  });
+
+  it('bounds all pending owners by one Gateway admission deadline in the installed migration hook', async () => {
+    const source = await readFile(path.join(runtimeDir, 'server-cron-BOAcxlHX.mjs'), 'utf8');
+    const start = source.indexOf('\n\t\tbeforeStart: async () => {');
+    const end = source.indexOf('\n\t\tscheduler: params.scheduler,', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const migrate = vi.fn<(params: Json) => Promise<void>>(async () => {});
+    const deadline = new AbortController();
+    const timeout = vi.fn(() => deadline.signal);
+    const waitForAgentPreparation = vi.fn((owner: string, { signal }: { signal: AbortSignal }) => {
+      if (owner === 'secondary') return new Promise<void>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    const beforeStart = runInNewContext(`({ ${source.slice(start, end).replaceAll('import(', 'loadModule(')} }).beforeStart`, {
+      cron: {}, readRuntimeConfig: () => ({}), cronLogger: {}, env: { CLAWX_CRON_MIGRATION_MANIFEST: 'fixture' },
+      loadModule: async () => ({ migrateClawxCronInference: migrate }),
+      scheduledGatewayContextResolver: () => ({ agentDatabaseStartup: { waitForAgentPreparation } }),
+      AbortSignal: { timeout },
+    });
+    await beforeStart();
+    expect(migrate).toHaveBeenCalledOnce();
+    const wait = migrate.mock.calls[0][0].waitForAgentPreparation;
+    const pending = wait('secondary');
+    expect(wait('main')).toBeUndefined();
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(50_000);
+    expect(waitForAgentPreparation.mock.calls.map(([owner]) => owner)).toEqual(['secondary', 'main']);
+    for (const [, { signal }] of waitForAgentPreparation.mock.calls) expect(signal).toBe(deadline.signal);
+    deadline.abort(new Error('fixture deadline'));
+    await expect(pending).rejects.toThrow('fixture deadline');
   });
 });
 
