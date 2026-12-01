@@ -96,7 +96,6 @@
         "close": "Close details",
         "workStyle": "Working style",
         "editStyle": "Edit",
-        "saveStyle": "Save working style",
         "loadingFiles": "Reading assistant files…",
         "filesUnavailable": "Could not read assistant files. Refresh to try again.",
         "noStyle": "No working style file yet. OpenClaw creates it on first use, or add SOUL.md in the assistant folder.",

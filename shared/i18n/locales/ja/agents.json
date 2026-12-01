@@ -96,7 +96,6 @@
         "close": "詳細を閉じる",
         "workStyle": "作業方針",
         "editStyle": "編集",
-        "saveStyle": "作業方針を保存",
         "loadingFiles": "資料を読み込み中…",
         "filesUnavailable": "資料を読み取れません。更新して再試行してください。",
         "noStyle": "作業方針ファイルはまだありません。初回実行時に生成されます。資料フォルダーに SOUL.md を追加することもできます。",

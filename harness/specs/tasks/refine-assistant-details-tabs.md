@@ -38,6 +38,7 @@ expectedUserBehavior:
   - The tree includes standard context files and a collapsible memory directory with the complete newest-first daily-memory index.
   - SOUL.md is selected initially when available. Narrow windows switch between the file tree and preview using an accessible back action.
   - Profile navigation stays above the file tree, letting the preview begin immediately below the dialog header; there is no dedicated refresh button.
+  - Overview and profile tabs retain the same positions when switching views, including with longer localized labels.
   - Files refresh on entering the profile tab and after saving. SOUL.md editing replaces only the reader body, preserving the shared title/path header and body insets.
   - Cancel and Save replace Edit in the same reader header; file changes and tab changes preserve unsaved instruction drafts.
 requiredProfiles:

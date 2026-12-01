@@ -130,7 +130,7 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
         {tab === 'overview' && <Button size="sm" data-testid="agent-overview-save" disabled={busy || !name.trim() || (!nameChanged && !modelChanged)} onClick={() => void saveOverview()}>{savingOverview && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>}
       </>}>
       <Tabs value={tab} onValueChange={changeTab} className="flex min-h-0 flex-1 flex-col">
-        {tab === 'overview' && <div className="mx-5 mb-3 mt-3 shrink-0">{tabControls}</div>}
+        {tab === 'overview' && <div className="w-full shrink-0 p-2 sm:w-52 sm:px-3">{tabControls}</div>}
         <div data-testid="agent-detail-content" className={cn('min-h-0 flex-1', tab === 'profile' ? 'overflow-hidden' : 'clawx-scroll-fade overflow-y-auto px-5 pb-5 pt-4')}>
           <TabsContent value="overview" className="m-0">
             <div className="space-y-4">
@@ -165,7 +165,7 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
               onEdit={() => { styleBaseRef.current = workspace?.instructions ?? ''; setStyleDraft(styleBaseRef.current); setStyleConflict(false); setEditingStyle(true); }}
               editorActions={<>
                 <Button variant="outline" size="sm" onClick={() => setEditingStyle(false)} disabled={savingStyle}>{t('common:actions.cancel')}</Button>
-                <Button size="sm" onClick={() => void saveStyle()} disabled={busy || !styleChanged}>{savingStyle && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('profile.saveStyle')}</Button>
+                <Button size="sm" onClick={() => void saveStyle()} disabled={busy || !styleChanged}>{savingStyle && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>
               </>}
               editor={<div data-testid="agent-style-content" className="flex h-full min-h-0 flex-col gap-3 px-6 py-4 focus-within:ring-1 focus-within:ring-inset focus-within:ring-foreground/10">
                 <Label htmlFor="agent-style-editor" className="sr-only">{t('profile.workStyle')} · SOUL.md</Label>

@@ -583,6 +583,8 @@ throughout the app, including reopened conversations.
   `FilePreviewSurface`, initially selecting SOUL.md when available. Narrow
   windows switch between the tree and reader with a back action. Keep section
   tabs above the tree so the reader starts directly below the dialog header.
+  Match the tabs' container width and insets in Overview so switching views
+  preserves both tabs' positions, including when localized labels wrap.
   Refresh files on entry and after saves, without a separate refresh button.
   SOUL.md editing replaces only the reader body with a plain-text textarea using
   the same content insets; preserve the shared file title/path header and place

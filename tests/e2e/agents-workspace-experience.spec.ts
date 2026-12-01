@@ -129,12 +129,16 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(dialog.getByTestId('agent-model-legacy-hint')).toBeVisible();
       await expect(dialog.getByTestId('agent-tab-overview')).toHaveAttribute('data-state', 'active');
       await expect(dialog.getByTestId('agent-tab-profile')).toBeVisible();
+      const tabBounds = await Promise.all(['overview', 'profile'].map(tab => dialog.getByTestId(`agent-tab-${tab}`).boundingBox()));
       await expect(dialog.getByText('Use primary sources.', { exact: true })).not.toBeVisible();
       await expect(dialog.getByRole('heading', { name: text.profile.channelsTitle })).toBeVisible();
       await expect(dialog.getByText('Telegram · First')).toBeVisible();
       await expect(dialog.getByText('Telegram · Second')).toBeVisible();
       expect((await getRecordedHostInvocations(app)).filter(call => call.module === 'agents' && ['create', 'updateModel'].includes(call.action))).toHaveLength(0);
       await dialog.getByTestId('agent-tab-profile').click();
+      for (const [index, tab] of ['overview', 'profile'].entries()) {
+        expect(await dialog.getByTestId(`agent-tab-${tab}`).boundingBox()).toEqual(tabBounds[index]);
+      }
       const files = dialog.getByRole('tree', { name: text.detailTabs.profile });
       const fileList = dialog.getByTestId('agent-file-list');
       const preview = dialog.getByTestId('agent-file-preview');
@@ -159,6 +163,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await dialog.getByTestId('agent-tab-overview').click();
       await dialog.getByTestId('agent-tab-profile').click();
       const folder = dialog.getByTestId('agent-memory-folder');
+      await expect(folder.getByText('memory', { exact: true })).toBeVisible();
       await expect(dialog.getByTestId('agent-memory-count')).toHaveText(String(noteNames.length));
       await expect(folder).toHaveAttribute('aria-expanded', 'false');
       await folder.focus();
@@ -226,6 +231,9 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(preview.getByTestId('file-preview-filename')).toHaveText('MEMORY.md');
       await page.screenshot({ path: testInfo.outputPath(`assistant-file-tree-${language}.png`), animations: 'disabled' });
       await dialog.getByTestId('agent-tab-overview').click();
+      for (const [index, tab] of ['overview', 'profile'].entries()) {
+        expect(await dialog.getByTestId(`agent-tab-${tab}`).boundingBox()).toEqual(tabBounds[index]);
+      }
       const modelSelect = dialog.getByTestId('agent-model-picker-button');
       await modelSelect.click();
       const modelMenu = page.getByTestId('agent-model-picker-menu');
@@ -291,7 +299,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(editor).toHaveValue(updatedStyle);
       if (language === 'en') {
         await writeFile(join(main.workspace, 'SOUL.md'), 'Changed by another editor');
-        await dialog.getByRole('button', { name: text.profile.saveStyle, exact: true }).click();
+        await dialog.getByRole('button', { name: I18N_RESOURCES[language].common.actions.save, exact: true }).click();
         await expect(editor).toHaveValue(updatedStyle);
         await expect(dialog.getByRole('button', { name: text.profile.reloadStyle, exact: true })).toBeVisible();
         expect(await readFile(join(main.workspace, 'SOUL.md'), 'utf8')).toBe('Changed by another editor');
@@ -299,7 +307,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
         await expect(editor).toHaveValue('Changed by another editor');
         await editor.fill(updatedStyle);
       }
-      await dialog.getByRole('button', { name: text.profile.saveStyle, exact: true }).click();
+      await dialog.getByRole('button', { name: I18N_RESOURCES[language].common.actions.save, exact: true }).click();
       await expect(editor).toHaveCount(0);
       expect(await readFile(join(main.workspace, 'SOUL.md'), 'utf8')).toBe(updatedStyle);
       await expect(preview).toContainText('Investigate carefully.');

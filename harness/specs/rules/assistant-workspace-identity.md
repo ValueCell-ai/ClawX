@@ -47,7 +47,8 @@ file client and read bodies on selection. Keep tree scroll, expansion and pendin
 instruction drafts across file and tab changes. Keep an unreadable memory directory
 distinct from an empty list without hiding readable context files.
 Section tabs belong above the tree, allowing the reader to start directly below
-the dialog header. Refresh on entering files/memory and after saves, without a
+the dialog header. Overview uses the same tab container width and insets so both
+tabs remain in the same positions when switching views. Refresh on entering files/memory and after saves, without a
 dedicated refresh button. SOUL.md editing replaces only the shared reader body:
 keep the same title/path header and content insets, and show Cancel/Save in its
 header instead of Edit. Retain existing instruction conflict and read-only checks.

@@ -395,7 +395,7 @@ describe('Agents page status refresh', () => {
     const editor = screen.getByTestId('agent-style-editor');
     expect(editor).toHaveValue('Use primary sources.\n\nPreserve all existing rules.');
     fireEvent.change(editor, { target: { value: 'New role.\n\nPreserve all existing rules.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'profile.saveStyle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith('/workspace/SOUL.md', 'New role.\n\nPreserve all existing rules.'));
   });
 
@@ -407,7 +407,7 @@ describe('Agents page status refresh', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'profile.editStyle' }));
     fireEvent.change(screen.getByTestId('agent-style-editor'), { target: { value: 'My draft' } });
     readTextMock.mockResolvedValue({ ok: true, content: 'External update', readOnly: false });
-    fireEvent.click(screen.getByRole('button', { name: 'profile.saveStyle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
     await screen.findByRole('button', { name: 'profile.reloadStyle' });
     expect(writeTextMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('My draft');

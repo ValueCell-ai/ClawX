@@ -97,7 +97,7 @@ export function AgentFilesPanel({ workspace, active, revision, editingStyle, onE
           onFocus={() => setFocusedPath('memory')} onClick={() => setMemoryExpanded(value => !value)}>
           {memoryExpanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
           {memoryExpanded ? <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" /> : <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />}
-          <span className="truncate">memory/</span>{!workspace?.memoryError && <span data-testid="agent-memory-count" className="ml-auto text-meta tabular-nums text-muted-foreground">{memoryFiles.length}</span>}
+          <span className="truncate">memory</span>{!workspace?.memoryError && <span data-testid="agent-memory-count" className="ml-auto text-meta tabular-nums text-muted-foreground">{memoryFiles.length}</span>}
         </Button>
         {memoryExpanded && <div id={memoryId} role="group" className="space-y-1" data-testid="agent-memory-list">
           {memoryFiles.map(file => renderFile(file, true))}
