@@ -33,7 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { rendererExtensionRegistry } from '@/extensions/registry';
-import { collectDroppedFiles } from '@/lib/collect-dropped-files';
+import { clipboardPathsMatchPaste, collectDroppedFiles, collectPastedFileNames } from '@/lib/collect-dropped-files';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
 import { DEFAULT_WORKSPACE_CWD, isDefaultWorkspacePath, normalizeWorkspacePath } from '@/lib/workspace-context';
 import type { AcpCurrentPlan } from '@/lib/acp/current-plan';
@@ -1044,26 +1044,55 @@ export function ChatInput({
     [handleSend, input, moveCaretTo, selectedSkill, setInput, skillTokenRanges],
   );
 
-  // Handle paste (Ctrl/Cmd+V with files)
+  // Handle paste (Ctrl/Cmd+V with files).
+  // A copied folder arrives as a cloned File with no native path. Reading it as
+  // bytes fails, which is the composer "Error" chip. Drop already stages the
+  // real path; paste recovers that path from the OS clipboard.
   const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-
-      const pastedFiles: globalThis.File[] = [];
-      for (const item of Array.from(items)) {
-        if (item.kind === 'file') {
-          const file = item.getAsFile();
-          if (file) pastedFiles.push(file);
-        }
-      }
-      if (pastedFiles.length > 0) {
-        if (attachmentsLocked) return;
+      const data = e.clipboardData;
+      if (!data) return;
+      const items = data.items ? Array.from(data.items) : [];
+      const fileItemCount = items.filter((item) => item.kind === 'file').length;
+      const fileListCount = data.files?.length ?? 0;
+      if (fileItemCount === 0 && fileListCount === 0) return;
+      if (attachmentsLocked) {
         e.preventDefault();
-        stageBufferFiles(pastedFiles);
+        return;
       }
+      e.preventDefault();
+
+      const { pathFiles, bufferFiles } = collectDroppedFiles(data);
+      if (pathFiles.length > 0) {
+        void stagePathFiles(pathFiles);
+        if (bufferFiles.length > 0) void stageBufferFiles(bufferFiles);
+        return;
+      }
+
+      const pastedNames = collectPastedFileNames(data);
+      const expectedCount = Math.max(fileItemCount, fileListCount, bufferFiles.length, pastedNames.length);
+      void (async () => {
+        let clipboardPaths: string[] = [];
+        try {
+          const result = await hostApi.files.readClipboardPaths({ expectedCount });
+          clipboardPaths = Array.isArray(result?.filePaths)
+            ? result.filePaths.filter((value): value is string => typeof value === 'string' && value.length > 0)
+            : [];
+        } catch (error) {
+          console.error('[handlePaste] Failed to read clipboard file paths:', error);
+        }
+        if (clipboardPathsMatchPaste(clipboardPaths, pastedNames, window.electron?.platform)) {
+          await stagePathFiles(clipboardPaths);
+          return;
+        }
+        if (bufferFiles.length > 0) {
+          await stageBufferFiles(bufferFiles);
+          return;
+        }
+        toast.error(t('composer.folderDropUnsupported'));
+      })();
     },
-    [attachmentsLocked, stageBufferFiles],
+    [attachmentsLocked, stageBufferFiles, stagePathFiles, t],
   );
 
   // Handle drag & drop

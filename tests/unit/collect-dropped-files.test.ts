@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clipboardPathsMatchPaste,
   collectDroppedFiles,
+  collectPastedFileNames,
   getElectronFilePath,
   inferExpandedFolderDropRoot,
 } from '@/lib/collect-dropped-files';
@@ -179,5 +181,35 @@ describe('inferExpandedFolderDropRoot', () => {
     vi.mocked(window.electron.getPathForFile).mockReturnValueOnce('/preferred/path');
 
     expect(getElectronFilePath(file)).toBe('/preferred/path');
+  });
+});
+
+describe('clipboard paste path matching', () => {
+  it('collects pasted file names, including a copied folder', () => {
+    const folder = makeFile('chippo');
+    expect(collectPastedFileNames({
+      items: [{ kind: 'file', getAsFile: () => folder }],
+      files: [folder],
+    } as unknown as DataTransfer)).toEqual(['chippo']);
+  });
+
+  it('accepts the same names in any order and rejects a longer clipboard list', () => {
+    expect(clipboardPathsMatchPaste(
+      ['C:\\Users\\me\\b.txt', 'C:\\Users\\me\\a.txt'],
+      ['a.txt', 'b.txt'],
+      'win32',
+    )).toBe(true);
+    expect(clipboardPathsMatchPaste(
+      ['C:\\Users\\me\\a.txt', 'C:\\Users\\me\\extra.txt'],
+      ['a.txt'],
+      'win32',
+    )).toBe(false);
+    expect(clipboardPathsMatchPaste(['C:\\Users\\me\\other.txt'], ['a.txt'], 'win32')).toBe(false);
+    expect(clipboardPathsMatchPaste([], [])).toBe(false);
+  });
+
+  it('compares Windows names without case and keeps macOS case', () => {
+    expect(clipboardPathsMatchPaste(['C:\\Users\\me\\Chippo'], ['chippo'], 'win32')).toBe(true);
+    expect(clipboardPathsMatchPaste(['/Users/me/Chippo'], ['chippo'], 'darwin')).toBe(false);
   });
 });
