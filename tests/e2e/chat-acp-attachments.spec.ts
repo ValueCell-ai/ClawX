@@ -1144,21 +1144,38 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
         return;
       }
       if (process.platform === 'darwin') {
-        const assignment = target ? `const url = $.NSURL.fileURLWithPath(${JSON.stringify(target)});` : '';
-        const write = target
-          ? 'return pasteboard.writeObjects($.NSArray.arrayWithObject(url)) ? "ok" : "fail";'
-          : 'return "ok";';
+        const body = target
+          ? [
+              `  const url = $.NSURL.fileURLWithPath(${JSON.stringify(target)});`,
+              '  const classes = $.NSArray.arrayWithObject($.NSURL);',
+              '  for (let attempt = 0; attempt < 5; attempt += 1) {',
+              '    pasteboard.clearContents;',
+              '    const wrote = pasteboard.writeObjects($.NSArray.arrayWithObject(url));',
+              '    const urls = pasteboard.readObjectsForClassesOptions(classes, null);',
+              '    if (wrote && urls && Number(urls.count) > 0) return "ok";',
+              '    $.NSThread.sleepForTimeInterval(0.2);',
+              '  }',
+              '  return "fail";',
+            ].join('\n')
+          : [
+              '  pasteboard.clearContents;',
+              '  return "ok";',
+            ].join('\n');
         const script = [
           "ObjC.import('Foundation');",
           "ObjC.import('AppKit');",
           'function run() {',
           '  const pasteboard = $.NSPasteboard.generalPasteboard;',
-          '  pasteboard.clearContents;',
-          `  ${assignment}`,
-          `  ${write}`,
+          body,
           '}',
         ].join('\n');
-        execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script], { timeout: 8000 });
+        const stdout = execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script], {
+          timeout: 8000,
+          encoding: 'utf8',
+        });
+        if (!String(stdout).includes('ok')) {
+          throw new Error('Could not publish the macOS file clipboard.');
+        }
         return;
       }
       if (!target) return;
