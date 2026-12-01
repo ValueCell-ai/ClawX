@@ -80,6 +80,10 @@ vi.mock('@/lib/host-api', () => ({
         method: 'POST',
         body: JSON.stringify(input),
       }),
+      readClipboardPaths: (input: unknown) => hostApiFetchMock('/api/files/read-clipboard-paths', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
     },
     skills: {
       quickAccess: (input: unknown) => hostApiFetchMock('/api/skills/quick-access', {
@@ -1913,5 +1917,237 @@ describe('ChatInput agent targeting', () => {
       });
     });
     expect(await screen.findByText('Archive')).toBeInTheDocument();
+  });
+
+  it('stages a pasted folder from the OS clipboard path instead of reading it as a blob', async () => {
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') {
+        return { filePaths: ['C:\\Users\\me\\chippo'] };
+      }
+      if (url === '/api/files/stage-paths') {
+        return [{
+          id: 'folder-id',
+          fileName: 'chippo',
+          mimeType: 'application/x-directory',
+          fileSize: 0,
+          stagedPath: 'C:\\Users\\me\\chippo',
+          preview: null,
+          sourceKind: 'path',
+        }];
+      }
+      return { success: true, skills: [] };
+    });
+
+    const folder = new File([], 'chippo');
+    renderChatInput();
+    fireEvent.paste(screen.getByTestId('chat-composer-input'), {
+      clipboardData: {
+        items: [{
+          kind: 'file',
+          getAsFile: () => folder,
+          webkitGetAsEntry: () => null,
+        }],
+        files: [folder],
+      },
+    });
+
+    await waitFor(() => {
+      expect(hostApiFetchMock).toHaveBeenCalledWith('/api/files/stage-paths', {
+        method: 'POST',
+        body: JSON.stringify({ filePaths: ['C:\\Users\\me\\chippo'] }),
+      });
+    });
+    expect(hostApiFetchMock).toHaveBeenCalledWith('/api/files/read-clipboard-paths', {
+      method: 'POST',
+      body: JSON.stringify({ expectedCount: 1 }),
+    });
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-buffer', expect.anything());
+    expect(await screen.findByText('chippo')).toBeInTheDocument();
+    expect(screen.queryByText('Error')).not.toBeInTheDocument();
+  });
+
+  it('keeps a pasted screenshot on the buffer path when the clipboard has no file paths', async () => {
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') return { filePaths: [] };
+      if (url === '/api/files/stage-buffer') {
+        return {
+          id: 'image-id',
+          fileName: 'image.png',
+          mimeType: 'image/png',
+          fileSize: 3,
+          stagedPath: '/tmp/image.png',
+          preview: null,
+          sourceKind: 'buffer',
+        };
+      }
+      return { success: true, skills: [] };
+    });
+
+    const image = new File([Uint8Array.from([1, 2, 3])], 'image.png', { type: 'image/png' });
+    renderChatInput();
+    fireEvent.paste(screen.getByTestId('chat-composer-input'), {
+      clipboardData: {
+        items: [{
+          kind: 'file',
+          getAsFile: () => image,
+          webkitGetAsEntry: () => null,
+        }],
+        files: [image],
+      },
+    });
+
+    await waitFor(() => {
+      expect(hostApiFetchMock).toHaveBeenCalledWith('/api/files/stage-buffer', expect.objectContaining({
+        method: 'POST',
+      }));
+    });
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
+  });
+
+  it('does not replace a multi-file paste with a single clipboard path', async () => {
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') {
+        return { filePaths: ['C:\\Users\\me\\a.txt'] };
+      }
+      if (url === '/api/files/stage-buffer') {
+        return {
+          id: 'file-id',
+          fileName: 'a.txt',
+          mimeType: 'text/plain',
+          fileSize: 1,
+          stagedPath: '/tmp/a.txt',
+          preview: null,
+          sourceKind: 'buffer',
+        };
+      }
+      return { success: true, skills: [] };
+    });
+
+    const files = [
+      new File([Uint8Array.from([1])], 'a.txt', { type: 'text/plain' }),
+      new File([Uint8Array.from([2])], 'b.txt', { type: 'text/plain' }),
+    ];
+    renderChatInput();
+    fireEvent.paste(screen.getByTestId('chat-composer-input'), {
+      clipboardData: {
+        items: files.map((file) => ({
+          kind: 'file',
+          getAsFile: () => file,
+          webkitGetAsEntry: () => null,
+        })),
+        files,
+      },
+    });
+
+    await waitFor(() => {
+      expect(hostApiFetchMock).toHaveBeenCalledWith('/api/files/stage-buffer', expect.objectContaining({
+        method: 'POST',
+      }));
+    });
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
+  });
+
+  it('does not stage a longer clipboard list than the pasted files', async () => {
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') {
+        return { filePaths: ['C:\\Users\\me\\a.txt', 'C:\\Users\\me\\extra.txt'] };
+      }
+      if (url === '/api/files/stage-buffer') {
+        return {
+          id: 'file-id',
+          fileName: 'a.txt',
+          mimeType: 'text/plain',
+          fileSize: 1,
+          stagedPath: '/tmp/a.txt',
+          preview: null,
+          sourceKind: 'buffer',
+        };
+      }
+      return { success: true, skills: [] };
+    });
+
+    const file = new File([Uint8Array.from([1])], 'a.txt', { type: 'text/plain' });
+    renderChatInput();
+    fireEvent.paste(screen.getByTestId('chat-composer-input'), {
+      clipboardData: {
+        items: [{
+          kind: 'file',
+          getAsFile: () => file,
+          webkitGetAsEntry: () => null,
+        }],
+        files: [file],
+      },
+    });
+
+    await waitFor(() => {
+      expect(hostApiFetchMock).toHaveBeenCalledWith('/api/files/stage-buffer', expect.objectContaining({
+        method: 'POST',
+      }));
+    });
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
+  });
+
+  it('does not send a pasted folder until its clipboard path is recovered', async () => {
+    let resolveClipboard: (value: { filePaths: string[] }) => void = () => {};
+    const clipboardResult = new Promise<{ filePaths: string[] }>((resolve) => {
+      resolveClipboard = resolve;
+    });
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') return clipboardResult;
+      if (url === '/api/files/stage-paths') {
+        return [{
+          id: 'folder-id',
+          fileName: 'chippo',
+          mimeType: 'application/x-directory',
+          fileSize: 0,
+          stagedPath: 'C:\\Users\\me\\chippo',
+          preview: null,
+          sourceKind: 'path',
+        }];
+      }
+      return { success: true, skills: [] };
+    });
+
+    const onSend = vi.fn(() => true);
+    renderChatInput(onSend);
+    const textbox = screen.getByTestId('chat-composer-input');
+    fireEvent.change(textbox, { target: { value: 'hello' } });
+    const folder = new File([], 'chippo');
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        items: [{
+          kind: 'file',
+          getAsFile: () => folder,
+          webkitGetAsEntry: () => null,
+        }],
+        files: [folder],
+      },
+    });
+
+    expect(screen.getByText('chippo')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-composer-send')).toBeDisabled();
+    fireEvent.keyDown(textbox, { key: 'Enter' });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
+
+    resolveClipboard({ filePaths: ['C:\\Users\\me\\chippo'] });
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-composer-send')).toBeEnabled();
+    });
+    expect(screen.getAllByText('chippo')).toHaveLength(1);
+    expect(screen.queryByText('Error')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('chat-composer-send'));
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledWith(
+        'hello',
+        [expect.objectContaining({
+          fileName: 'chippo',
+          status: 'ready',
+          stagedPath: 'C:\\Users\\me\\chippo',
+        })],
+        null,
+      );
+    });
   });
 });

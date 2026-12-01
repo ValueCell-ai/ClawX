@@ -523,6 +523,8 @@ export type StagedFileResult = {
 };
 export type StagePathsPayload = { filePaths: string[] };
 export type StageBufferPayload = { base64: string; fileName: string; mimeType?: string };
+export type ReadClipboardPathsPayload = { expectedCount?: number };
+export type ClipboardFilePathsResult = { filePaths: string[] };
 export type FilePathPayload = { path: string };
 export type WorkspaceFileRef = {
   workspaceRoot: string;
@@ -1080,6 +1082,7 @@ export type HostApiContract = {
   files: {
     stagePaths: (payload: StagePathsPayload) => StagedFileResult[];
     stageBuffer: (payload: StageBufferPayload) => StagedFileResult;
+    readClipboardPaths: (payload: ReadClipboardPathsPayload) => ClipboardFilePathsResult;
     readText: (payload: FilePathPayload) => ReadTextFileResult;
     readBinary: (payload: FileReadBinaryPayload) => ReadBinaryFileResult;
     writeText: (payload: FileWriteTextPayload) => WriteTextFileResult;

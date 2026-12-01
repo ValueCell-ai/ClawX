@@ -350,6 +350,9 @@ export const hostApi = {
     stageBuffer: (input: { base64: string; fileName: string; mimeType?: string }) => (
       invokeHost('files', 'stageBuffer', input)
     ),
+    readClipboardPaths: (input: { expectedCount?: number }) => (
+      invokeHost('files', 'readClipboardPaths', input)
+    ),
     readText: (path: string) => invokeHost('files', 'readText', { path }),
     readBinary: (path: string, opts?: FileReadBinaryOptions) => (
       invokeHost('files', 'readBinary', { path, opts })

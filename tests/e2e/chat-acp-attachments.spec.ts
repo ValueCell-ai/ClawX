@@ -10,6 +10,7 @@ import {
   test,
   type RecordedHostInvocation,
 } from './fixtures/electron';
+import { E2E_EXCLUSIVE_TAG } from './parallel-policy';
 import {
   executeInWebBrowserGuest,
   getWebBrowserMainSnapshot,
@@ -1106,6 +1107,157 @@ test.describe('ACP media attachments', () => {
         Boolean(node.compareDocumentPosition(summary as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
       ), activityHandle)).toBe(true);
     } finally {
+      await closeElectronApp(app);
+    }
+  });
+});
+
+test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
+  const pastedImage = Uint8Array.from(Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  ));
+
+  async function publishClipboardFile(app: ElectronApplication, targetPath: string | null): Promise<void> {
+    await app.evaluate(async ({ app: _app }, target: string | null) => {
+      const { execFileSync } = process.mainModule!.require('node:child_process') as typeof import('node:child_process');
+      const { clipboard } = process.mainModule!.require('electron') as typeof import('electron');
+      clipboard.clear();
+      if (process.platform === 'win32') {
+        const systemRoot = process.env.SystemRoot || 'C:\\Windows';
+        const powershell = `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+        const script = target
+          ? [
+              'Add-Type -AssemblyName System.Windows.Forms',
+              '$list = New-Object System.Collections.Specialized.StringCollection',
+              `[void]$list.Add('${target.replace(/'/g, "''")}')`,
+              '[System.Windows.Forms.Clipboard]::SetFileDropList($list)',
+            ].join('; ')
+          : [
+              'Add-Type -AssemblyName System.Windows.Forms',
+              '[System.Windows.Forms.Clipboard]::Clear()',
+            ].join('; ');
+        execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-STA', '-Command', script], {
+          windowsHide: true,
+          timeout: 8000,
+        });
+        return;
+      }
+      if (process.platform === 'darwin') {
+        const body = target
+          ? [
+              `  const url = $.NSURL.fileURLWithPath(${JSON.stringify(target)});`,
+              '  for (let attempt = 0; attempt < 5; attempt += 1) {',
+              '    pasteboard.clearContents;',
+              '    if (pasteboard.writeObjects($.NSArray.arrayWithObject(url))) return "ok";',
+              '    $.NSThread.sleepForTimeInterval(0.2);',
+              '  }',
+              '  return "fail";',
+            ].join('\n')
+          : [
+              '  pasteboard.clearContents;',
+              '  return "ok";',
+            ].join('\n');
+        const script = [
+          "ObjC.import('Foundation');",
+          "ObjC.import('AppKit');",
+          'function run() {',
+          '  const pasteboard = $.NSPasteboard.generalPasteboard;',
+          body,
+          '}',
+        ].join('\n');
+        const stdout = execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script], {
+          timeout: 8000,
+          encoding: 'utf8',
+        });
+        if (!String(stdout).includes('ok')) {
+          throw new Error('Could not publish the macOS file clipboard.');
+        }
+        return;
+      }
+      if (!target) return;
+      const { pathToFileURL } = process.mainModule!.require('node:url') as typeof import('node:url');
+      clipboard.writeBuffer('text/uri-list', Buffer.from(`${pathToFileURL(target).href}\n`));
+    }, targetPath);
+  }
+
+  async function pasteComposerFile(
+    page: Page,
+    name: string,
+    bytes: Uint8Array,
+    mimeType: string,
+  ): Promise<void> {
+    await page.evaluate(({ fileName, fileBytes, fileType }) => {
+      const target = document.querySelector('[data-testid="chat-composer-input"]');
+      if (!(target instanceof HTMLElement)) throw new Error('Missing chat composer input');
+      const file = new File([new Uint8Array(fileBytes)], fileName, { type: fileType });
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: dataTransfer });
+      target.dispatchEvent(event);
+    }, { fileName: name, fileBytes: Array.from(bytes), fileType: mimeType });
+  }
+
+  test('recovers a pasted folder from the OS clipboard path', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+
+    try {
+      const fixture = await installAttachmentHostFixture(app, {
+        sessions: [{ key: MAIN_SESSION_KEY, title: 'Main session' }],
+      });
+      const directoryPath = await fixture.createWorkspaceDirectory('pasted-folder');
+      await fixture.setSessionReplay(MAIN_SESSION_KEY, []);
+      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
+      await publishClipboardFile(app, directoryPath);
+
+      const page = await openChat(app);
+      await pasteComposerFile(page, 'pasted-folder', new Uint8Array(), '');
+
+      await expect(page.getByText('pasted-folder', { exact: true })).toBeVisible();
+      await expect(page.getByText('Error', { exact: true })).toHaveCount(0);
+      await expect.poll(async () => {
+        const calls = await fixture.getHostInvocations();
+        return calls.some((entry) => {
+          const paths = entry.payload?.filePaths;
+          return entry.module === 'files'
+            && entry.action === 'stagePaths'
+            && Array.isArray(paths)
+            && paths.includes(directoryPath);
+        });
+      }).toBe(true);
+      const calls = await fixture.getHostInvocations();
+      expect(calls.some((entry) => entry.module === 'files' && entry.action === 'readClipboardPaths')).toBe(true);
+      expect(calls.some((entry) => entry.module === 'files' && entry.action === 'stageBuffer')).toBe(false);
+    } finally {
+      await publishClipboardFile(app, null).catch(() => undefined);
+      await closeElectronApp(app);
+    }
+  });
+
+  test('stages a pasted screenshot when the clipboard has no file path', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+
+    try {
+      const fixture = await installAttachmentHostFixture(app, {
+        sessions: [{ key: MAIN_SESSION_KEY, title: 'Main session' }],
+      });
+      await fixture.setSessionReplay(MAIN_SESSION_KEY, []);
+      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
+      await publishClipboardFile(app, null);
+
+      const page = await openChat(app);
+      await pasteComposerFile(page, 'image.png', pastedImage, 'image/png');
+
+      await expect(page.getByText('image.png', { exact: true }).or(page.getByAltText('image.png', { exact: true }))).toBeVisible();
+      await expect(page.getByText('Error', { exact: true })).toHaveCount(0);
+      await expect.poll(async () => (
+        await fixture.getHostInvocations()
+      ).some((entry) => entry.module === 'files' && entry.action === 'stageBuffer')).toBe(true);
+      const calls = await fixture.getHostInvocations();
+      expect(calls.some((entry) => entry.module === 'files' && entry.action === 'stagePaths')).toBe(false);
+    } finally {
+      await publishClipboardFile(app, null).catch(() => undefined);
       await closeElectronApp(app);
     }
   });

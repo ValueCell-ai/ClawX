@@ -33,7 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { rendererExtensionRegistry } from '@/extensions/registry';
-import { collectDroppedFiles } from '@/lib/collect-dropped-files';
+import { clipboardPathsMatchPaste, collectDroppedFiles, collectPastedFileNames } from '@/lib/collect-dropped-files';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
 import { DEFAULT_WORKSPACE_CWD, isDefaultWorkspacePath, normalizeWorkspacePath } from '@/lib/workspace-context';
 import type { AcpCurrentPlan } from '@/lib/acp/current-plan';
@@ -351,7 +351,9 @@ export function ChatInput({
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<QuickAccessSkill | null>(null);
   const [admitting, setAdmitting] = useState(false);
+  const [clipboardRecoveryCount, setClipboardRecoveryCount] = useState(0);
   const admissionInFlight = useRef(false);
+  const clipboardRecoveryPending = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const draftSelectionsRef = useRef(new Map<string, {
     start: number;
@@ -762,24 +764,31 @@ export function ChatInput({
 
   // ── File staging via native dialog / Electron drag-drop paths ──
 
-  const stagePathFiles = useCallback(async (filePaths: string[]) => {
+  const stagePathFiles = useCallback(async (filePaths: string[], existingIds?: string[]) => {
     if (attachmentsLocked || filePaths.length === 0) return;
 
+    const reusableIds = existingIds != null && existingIds.length === filePaths.length
+      ? existingIds
+      : null;
     const tempIds: string[] = [];
-    for (const filePath of filePaths) {
-      const tempId = crypto.randomUUID();
-      tempIds.push(tempId);
-      const fileName = filePath.split(/[\\/]/).pop() || 'file';
-      setAttachments(prev => [...prev, {
-        id: tempId,
-        fileName,
-        mimeType: '',
-        fileSize: 0,
-        stagedPath: '',
-        sourceKind: 'path',
-        preview: null,
-        status: 'staging' as const,
-      }]);
+    if (reusableIds) {
+      tempIds.push(...reusableIds);
+    } else {
+      for (const filePath of filePaths) {
+        const tempId = crypto.randomUUID();
+        tempIds.push(tempId);
+        const fileName = filePath.split(/[\\/]/).pop() || 'file';
+        setAttachments(prev => [...prev, {
+          id: tempId,
+          fileName,
+          mimeType: '',
+          fileSize: 0,
+          stagedPath: '',
+          sourceKind: 'path',
+          preview: null,
+          status: 'staging' as const,
+        }]);
+      }
     }
 
     try {
@@ -812,7 +821,7 @@ export function ChatInput({
     } catch (err) {
       console.error('[stagePathFiles] Failed to stage files:', err);
       setAttachments(prev => prev.map(a =>
-        a.status === 'staging'
+        tempIds.includes(a.id) && a.status === 'staging'
           ? { ...a, status: 'error' as const, error: String(err) }
           : a,
       ));
@@ -834,20 +843,26 @@ export function ChatInput({
 
   // ── Stage browser File objects (paste / drag-drop) ─────────────
 
-  const stageBufferFiles = useCallback(async (files: globalThis.File[]) => {
+  const stageBufferFiles = useCallback(async (files: globalThis.File[], existingIds?: string[]) => {
     if (attachmentsLocked) return;
-    for (const file of files) {
-      const tempId = crypto.randomUUID();
-      setAttachments(prev => [...prev, {
-        id: tempId,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        fileSize: file.size,
-        stagedPath: '',
-        sourceKind: 'buffer',
-        preview: null,
-        status: 'staging' as const,
-      }]);
+    const reusableIds = existingIds != null && existingIds.length === files.length
+      ? existingIds
+      : null;
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index]!;
+      const tempId = reusableIds ? reusableIds[index]! : crypto.randomUUID();
+      if (!reusableIds) {
+        setAttachments(prev => [...prev, {
+          id: tempId,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          fileSize: file.size,
+          stagedPath: '',
+          sourceKind: 'buffer',
+          preview: null,
+          status: 'staging' as const,
+        }]);
+      }
 
       try {
         console.log(`[stageBuffer] Reading file: ${file.name} (${file.type}, ${file.size} bytes)`);
@@ -883,10 +898,11 @@ export function ChatInput({
   const allReady = attachments.length === 0 || attachments.every(a => a.status === 'ready');
   const hasFailedAttachments = attachments.some((a) => a.status === 'error');
   const sendEnabled = !inputDisabled && !sessionModel.writing && !submissionPending && !sending && !imageGenerating;
-  const canSend = sendEnabled && allReady && (input.trim() || attachments.length > 0);
+  const canSend = sendEnabled && allReady && clipboardRecoveryCount === 0 && (input.trim() || attachments.length > 0);
   const canStop = sending && !inputDisabled && !!onStop;
 
   const handleSend = useCallback(async (retry?: FailedPrompt) => {
+    if (!retry && clipboardRecoveryPending.current > 0) return;
     if (!(retry ? sendEnabled : canSend) || admissionInFlight.current) return;
     const textToSend = retry?.text ?? input;
     const attachmentsToSend = retry ? retry.attachments : (attachments.length ? attachments : undefined);
@@ -1044,26 +1060,88 @@ export function ChatInput({
     [handleSend, input, moveCaretTo, selectedSkill, setInput, skillTokenRanges],
   );
 
-  // Handle paste (Ctrl/Cmd+V with files)
+  // Handle paste (Ctrl/Cmd+V with files).
+  // A copied folder arrives as a cloned File with no native path. Reading it as
+  // bytes fails, which is the composer "Error" chip. Drop already stages the
+  // real path; paste recovers that path from the OS clipboard.
   const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-
-      const pastedFiles: globalThis.File[] = [];
-      for (const item of Array.from(items)) {
-        if (item.kind === 'file') {
-          const file = item.getAsFile();
-          if (file) pastedFiles.push(file);
-        }
-      }
-      if (pastedFiles.length > 0) {
-        if (attachmentsLocked) return;
+      const data = e.clipboardData;
+      if (!data) return;
+      const items = data.items ? Array.from(data.items) : [];
+      const fileItemCount = items.filter((item) => item.kind === 'file').length;
+      const fileListCount = data.files?.length ?? 0;
+      if (fileItemCount === 0 && fileListCount === 0) return;
+      if (attachmentsLocked) {
         e.preventDefault();
-        stageBufferFiles(pastedFiles);
+        return;
       }
+      e.preventDefault();
+
+      const { pathFiles, bufferFiles } = collectDroppedFiles(data);
+      if (pathFiles.length > 0) {
+        void stagePathFiles(pathFiles);
+        if (bufferFiles.length > 0) void stageBufferFiles(bufferFiles);
+        return;
+      }
+
+      const pastedNames = collectPastedFileNames(data);
+      const recoveryNames = pastedNames.length > 0
+        ? pastedNames
+        : bufferFiles.map((file) => file.name.trim()).filter(Boolean);
+      const expectedCount = Math.max(fileItemCount, fileListCount, bufferFiles.length, recoveryNames.length);
+      const placeholderIds: string[] = recoveryNames.map(() => crypto.randomUUID());
+      if (placeholderIds.length > 0) {
+        setAttachments((prev) => [
+          ...prev,
+          ...recoveryNames.map((fileName, index) => ({
+            id: placeholderIds[index]!,
+            fileName,
+            mimeType: bufferFiles[index]?.type || 'application/octet-stream',
+            fileSize: bufferFiles[index]?.size ?? 0,
+            stagedPath: '',
+            sourceKind: 'buffer' as const,
+            preview: null,
+            status: 'staging' as const,
+          })),
+        ]);
+      }
+      clipboardRecoveryPending.current += 1;
+      setClipboardRecoveryCount((count) => count + 1);
+      void (async () => {
+        try {
+          let clipboardPaths: string[] = [];
+          try {
+            const result = await hostApi.files.readClipboardPaths({ expectedCount });
+            clipboardPaths = Array.isArray(result?.filePaths)
+              ? result.filePaths.filter((value): value is string => typeof value === 'string' && value.length > 0)
+              : [];
+          } catch (error) {
+            console.error('[handlePaste] Failed to read clipboard file paths:', error);
+          }
+          if (clipboardPathsMatchPaste(clipboardPaths, recoveryNames, window.electron?.platform)) {
+            await stagePathFiles(clipboardPaths, placeholderIds);
+            return;
+          }
+          if (bufferFiles.length > 0) {
+            const reuseIds = placeholderIds.length === bufferFiles.length ? placeholderIds : undefined;
+            if (!reuseIds && placeholderIds.length > 0) {
+              setAttachments((prev) => prev.filter((item) => !placeholderIds.includes(item.id)));
+            }
+            await stageBufferFiles(bufferFiles, reuseIds);
+            return;
+          }
+          if (placeholderIds.length > 0) {
+            setAttachments((prev) => prev.filter((item) => !placeholderIds.includes(item.id)));
+          }
+          toast.error(t('composer.folderDropUnsupported'));
+        } finally {
+          clipboardRecoveryPending.current = Math.max(0, clipboardRecoveryPending.current - 1);
+          setClipboardRecoveryCount((count) => Math.max(0, count - 1));
+        }
+      })();
     },
-    [attachmentsLocked, stageBufferFiles],
+    [attachmentsLocked, stageBufferFiles, stagePathFiles, t],
   );
 
   // Handle drag & drop
