@@ -193,6 +193,14 @@ describe('clipboard paste path matching', () => {
     } as unknown as DataTransfer)).toEqual(['chippo']);
   });
 
+  it('keeps the file list name after getAsFile has already been spent', () => {
+    const folder = makeFile('chippo');
+    expect(collectPastedFileNames({
+      items: [{ kind: 'file', getAsFile: () => null }],
+      files: [folder],
+    } as unknown as DataTransfer)).toEqual(['chippo']);
+  });
+
   it('accepts the same names in any order and rejects a longer clipboard list', () => {
     expect(clipboardPathsMatchPaste(
       ['C:\\Users\\me\\b.txt', 'C:\\Users\\me\\a.txt'],

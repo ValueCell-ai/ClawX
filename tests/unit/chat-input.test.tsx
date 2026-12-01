@@ -2086,4 +2086,68 @@ describe('ChatInput agent targeting', () => {
     });
     expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
   });
+
+  it('does not send a pasted folder until its clipboard path is recovered', async () => {
+    let resolveClipboard: (value: { filePaths: string[] }) => void = () => {};
+    const clipboardResult = new Promise<{ filePaths: string[] }>((resolve) => {
+      resolveClipboard = resolve;
+    });
+    vi.mocked(hostApiFetchMock).mockImplementation(async (url: string) => {
+      if (url === '/api/files/read-clipboard-paths') return clipboardResult;
+      if (url === '/api/files/stage-paths') {
+        return [{
+          id: 'folder-id',
+          fileName: 'chippo',
+          mimeType: 'application/x-directory',
+          fileSize: 0,
+          stagedPath: 'C:\\Users\\me\\chippo',
+          preview: null,
+          sourceKind: 'path',
+        }];
+      }
+      return { success: true, skills: [] };
+    });
+
+    const onSend = vi.fn(() => true);
+    renderChatInput(onSend);
+    const textbox = screen.getByTestId('chat-composer-input');
+    fireEvent.change(textbox, { target: { value: 'hello' } });
+    const folder = new File([], 'chippo');
+    fireEvent.paste(textbox, {
+      clipboardData: {
+        items: [{
+          kind: 'file',
+          getAsFile: () => folder,
+          webkitGetAsEntry: () => null,
+        }],
+        files: [folder],
+      },
+    });
+
+    expect(screen.getByText('chippo')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-composer-send')).toBeDisabled();
+    fireEvent.keyDown(textbox, { key: 'Enter' });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(hostApiFetchMock).not.toHaveBeenCalledWith('/api/files/stage-paths', expect.anything());
+
+    resolveClipboard({ filePaths: ['C:\\Users\\me\\chippo'] });
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-composer-send')).toBeEnabled();
+    });
+    expect(screen.getAllByText('chippo')).toHaveLength(1);
+    expect(screen.queryByText('Error')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('chat-composer-send'));
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledWith(
+        'hello',
+        [expect.objectContaining({
+          fileName: 'chippo',
+          status: 'ready',
+          stagedPath: 'C:\\Users\\me\\chippo',
+        })],
+        null,
+      );
+    });
+  });
 });

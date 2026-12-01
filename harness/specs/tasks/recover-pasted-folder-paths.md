@@ -14,7 +14,16 @@ touchedAreas:
   - tests/unit/clipboard-file-paths.test.ts
   - tests/unit/chat-input.test.tsx
   - tests/unit/collect-dropped-files.test.ts
+  - tests/e2e/chat-acp-attachments.spec.ts
+  - README.md
+  - README.zh-CN.md
+  - README.ja-JP.md
+  - harness/specs/scenarios/acp-chat-experience.md
+  - harness/specs/rules/attachment-access-safety.md
+  - harness/reference/acp-attachment-access-control.md
+  - harness/specs/tasks/reference-local-file-attachments.md
   - harness/specs/tasks/recover-pasted-folder-paths.md
+  - .github/workflows/electron-e2e.yml
 requiredProfiles:
   - fast
   - comms
@@ -27,16 +36,26 @@ requiredTests:
   - tests/unit/clipboard-file-paths.test.ts
   - tests/unit/chat-input.test.tsx
   - tests/unit/collect-dropped-files.test.ts
+  - tests/e2e/chat-acp-attachments.spec.ts
 expectedUserBehavior:
   - Pasting a copied folder stages that folder instead of showing an Error chip.
+  - The composer does not send until that pasted folder path has been recovered.
   - Pasting a screenshot still sends the image bytes.
   - A clipboard list with extra or different names is not attached in place of the paste.
 acceptance:
   - The renderer reads clipboard paths only through hostApi.files.readClipboardPaths.
   - Returned paths are absolute and still exist. Windows multi-file copies use the shell file-drop list, macOS uses pasteboard file URLs, and Linux reads text/uri-list and the GNOME copied-files format.
   - A clipboard path list is staged only when its file names match the pasted items.
+  - Paste recovery registers staging placeholders and blocks send until the clipboard read finishes.
 docs:
-  required: false
+  required: true
+  paths:
+    - README.md
+    - README.zh-CN.md
+    - README.ja-JP.md
+    - harness/specs/scenarios/acp-chat-experience.md
+    - harness/specs/rules/attachment-access-safety.md
+    - harness/reference/acp-attachment-access-control.md
 ---
 
 Use this spec when changing how the composer recovers native paths for pasted files and folders.

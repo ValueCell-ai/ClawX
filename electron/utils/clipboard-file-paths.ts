@@ -24,8 +24,9 @@ const WINDOWS_FILE_DROP_SCRIPT = [
   'foreach ($file in [System.Windows.Forms.Clipboard]::GetFileDropList()) { [Console]::Out.WriteLine($file) }',
 ].join('; ');
 
-const MAC_FILE_DROP_SCRIPT = [
+export const MAC_FILE_DROP_SCRIPT = [
   "ObjC.import('Foundation');",
+  "ObjC.import('AppKit');",
   'function run() {',
   '  const pasteboard = $.NSPasteboard.generalPasteboard;',
   '  const classes = $.NSArray.arrayWithObject($.NSURL);',

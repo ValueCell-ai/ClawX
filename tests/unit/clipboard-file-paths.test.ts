@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   decodeFileNameW,
   extractBinaryPlistPaths,
+  MAC_FILE_DROP_SCRIPT,
   parseFileUriList,
   parseGnomeCopiedFiles,
   parseMacFilenameList,
@@ -25,6 +26,15 @@ function clipboard(overrides: Partial<ClipboardFileSource> & { formats?: string[
 }
 
 describe('clipboard file paths', () => {
+  it('imports AppKit before using NSPasteboard', () => {
+    const foundation = MAC_FILE_DROP_SCRIPT.indexOf("ObjC.import('Foundation')");
+    const appKit = MAC_FILE_DROP_SCRIPT.indexOf("ObjC.import('AppKit')");
+    const pasteboard = MAC_FILE_DROP_SCRIPT.indexOf('NSPasteboard');
+    expect(foundation).toBeGreaterThanOrEqual(0);
+    expect(appKit).toBeGreaterThan(foundation);
+    expect(pasteboard).toBeGreaterThan(appKit);
+  });
+
   it('decodes a Windows FileNameW path', () => {
     const filePath = 'C:\\Users\\me\\芯片';
     expect(decodeFileNameW(Buffer.from(`${filePath}\0`, 'utf16le'))).toEqual([filePath]);

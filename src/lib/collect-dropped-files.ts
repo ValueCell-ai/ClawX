@@ -135,6 +135,12 @@ export function collectDroppedFiles(dataTransfer: DataTransfer): {
 
 /** Names of file-manager items in a paste, including a copied folder. */
 export function collectPastedFileNames(data: DataTransfer): string[] {
+  // FileList survives after getAsFile() is spent by path collection.
+  const fromFiles = Array.from(data.files ?? [])
+    .map((file) => file.name.trim())
+    .filter(Boolean);
+  if (fromFiles.length > 0) return fromFiles;
+
   const names: string[] = [];
   const items = data.items ? Array.from(data.items) : [];
   for (const item of items) {
@@ -142,10 +148,7 @@ export function collectPastedFileNames(data: DataTransfer): string[] {
     const name = item.getAsFile()?.name?.trim();
     if (name) names.push(name);
   }
-  if (names.length > 0) return names;
-  return Array.from(data.files ?? [])
-    .map((file) => file.name.trim())
-    .filter(Boolean);
+  return names;
 }
 
 function pasteNameKey(value: string, platform: string | undefined): string {
