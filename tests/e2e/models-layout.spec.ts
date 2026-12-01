@@ -60,7 +60,7 @@ test('keeps chart controls independent from usage details and fits the table in 
       sessionId: `usage-${index}`,
       timestamp: new Date(now - (index === 11 ? 3 * 24 * 60 * 60_000 : index * 60_000)).toISOString(),
       model: index === 0 ? 'glm-5.3-flash' : 'gpt-test-shared',
-      provider: index === 11 ? 'Other API' : 'Work API',
+      provider: index === 0 ? 'zai' : index === 11 ? 'custom-otherapi' : 'Work API',
       agentId: 'main',
       inputTokens: totalTokens - 25,
       outputTokens: 10,
@@ -76,6 +76,8 @@ test('keeps chart controls independent from usage details and fits the table in 
       gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 },
       hostApi: {
         [key('settings', 'getAll')]: { language: 'en', setupComplete: true, devModeUnlocked: true, theme: 'light' },
+        [key('providers', 'accounts')]: [{ id: 'custom-otherapi', vendorId: 'custom', label: 'Other API', model: 'gpt-test-shared', enabled: true, authMode: 'api_key', updatedAt: '2026-11-01' }],
+        [key('agents', 'list')]: { success: true, agents: [{ id: 'main', name: 'Main Agent', isDefault: true, modelDisplay: '', workspace: '', agentDir: '', mainSessionKey: 'agent:main:main', channelTypes: [] }], defaultAgentId: 'main' },
         [key('usage', 'recentTokenHistory', { limit: undefined })]: entries,
       },
     });
@@ -94,10 +96,16 @@ test('keeps chart controls independent from usage details and fits the table in 
     await expect(firstMode).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('usage-time-chart')).toBeVisible();
     await expect(rows.first().locator('[data-model-icon="zai"]')).toBeVisible();
+    await expect(rows.first().getByTestId('usage-provider-name')).toHaveText('Z.AI (CN)');
+    await expect(rows.first().getByTestId('usage-agent')).toHaveAccessibleName('Agent: Main Agent');
+    await expect(rows.first().getByTestId('usage-agent').locator('svg')).toBeVisible();
     await expect(rows.first().locator('[data-column="output"]')).toHaveText('10');
     await expect(rows.first().locator('[data-column="output"]').getByRole('button')).toHaveCount(0);
     await chart.getByRole('button', { name: labels.groupByModel, exact: true }).click();
     const modelChart = page.getByTestId('usage-model-chart');
+    await expect(modelChart).toContainText('Z.AI (CN)');
+    await expect(modelChart).toContainText('Other API');
+    await expect(modelChart).not.toContainText('custom-otherapi');
     await expect(modelChart.locator('[data-model-icon="zai"]')).toBeVisible();
     await expect(modelChart.getByTitle('1,000,000', { exact: true }).locator('[aria-hidden="true"]')).toHaveText('1 M');
     await expect(modelChart.getByTitle('101', { exact: true }).locator('[aria-hidden="true"]')).toHaveText('< 0.01 M');
@@ -185,6 +193,7 @@ test('keeps chart controls independent from usage details and fits the table in 
     await expect(menu).toHaveCount(0);
     await expect(filter).toBeFocused();
     await filter.click();
+    await expect(menu.getByRole('group', { name: 'Z.AI (CN)', exact: true })).toBeVisible();
     const otherModel = menu.getByRole('group', { name: 'Other API', exact: true })
       .getByRole('menuitemradio', { name: 'gpt-test-shared', exact: true });
     await expect(menu.getByRole('group', { name: 'Work API', exact: true })
@@ -306,8 +315,14 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const rowBox = await card.boundingBox();
       expect(rowBox!.x - groupBox!.x).toBeCloseTo(17, 0);
       expect(groupBox!.x + groupBox!.width - rowBox!.x - rowBox!.width).toBeCloseTo(17, 0);
-      await expect(card).toContainText('work.example');
-      await expect(card).toContainText('model-beta');
+      await expect(card).not.toContainText('work.example');
+      const modelInventory = card.getByTestId(`provider-model-${accountId}`);
+      await expect(modelInventory.getByRole('listitem')).toHaveText(['model-alpha', 'model-beta', '+1']);
+      await expect(modelInventory.locator('[data-model-icon]')).toHaveCount(2);
+      await modelInventory.getByText('+1', { exact: true }).hover();
+      await expect(page.getByRole('tooltip')).toContainText('gpt-5.5');
+      await page.getByTestId('models-page-title').hover();
+      await expect(page.getByRole('tooltip')).toBeHidden();
       expect((await card.boundingBox())!.height).toBeLessThan(110);
       await page.screenshot({ path: testInfo.outputPath(`model-services-${language}.png`), animations: 'disabled' });
 
@@ -398,13 +413,16 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       expect(browsingCalls.filter(call => call.module === 'agents' && ['create', 'updateModel'].includes(call.action))).toHaveLength(0);
       expect(browsingCalls.filter(call => call.module === 'providers' && ['setDefaultModel', 'setDefaultAccount', 'setDefault'].includes(call.action))).toHaveLength(0);
 
+      const primaryActionBackground = await add.evaluate(button => getComputedStyle(button).backgroundColor);
       await page.getByTestId('models-tab-voice').click();
       await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2 })).toHaveCount(0);
       await expect(page.getByTestId('asr-settings-description')).toHaveText(text.settings.modelManagement.voiceDescription);
       await expect(page.getByTestId('asr-summary')).toContainText(text.settings.modelManagement.needsConfiguration);
       await expect(page.getByTestId('asr-model-input')).toHaveCount(0);
-      const voiceConfigure = page.getByTestId('asr-summary').getByTestId('asr-configure');
-      await expect(voiceConfigure).toHaveText(text.settings.modelManagement.configure);
+      const voiceConfigure = page.getByTestId('asr-settings-toolbar').getByTestId('asr-configure');
+      await expect(voiceConfigure).toHaveText(text.common.actions.edit);
+      await expect(voiceConfigure).toHaveCSS('background-color', primaryActionBackground);
+      await expect(page.getByTestId('asr-summary').getByTestId('asr-configure')).toHaveCount(0);
       await voiceConfigure.click();
       const voiceDialog = page.getByTestId('asr-config-dialog');
       await expect(voiceDialog).toBeVisible();
@@ -447,15 +465,17 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2 })).toHaveCount(0);
       await expect(page.getByTestId('image-generation-settings-description')).toHaveText(text.settings.modelManagement.imageDescription);
       await expect(page.getByTestId('image-generation-summary')).toContainText('gpt-image-2');
-      await expect(page.getByTestId('image-generation-model-icon')).toBeVisible();
+      await expect(page.getByTestId('image-generation-service')).toHaveText(text.dashboard.imageGeneration.openAiRelay.title);
+      await expect(page.getByTestId('image-generation-summary')).not.toContainText('images.example');
+      await expect(page.getByTestId('image-generation-model')).toHaveText('gpt-image-2');
+      await expect(page.getByTestId('image-generation-model').locator('[data-model-icon="openai"]')).toBeVisible();
       await expect(page.getByTestId('image-generation-summary')).not.toContainText(text.settings.modelManagement.configured);
-      const imageEdit = page.getByTestId('image-generation-configure');
-      await expect(imageEdit).toHaveAccessibleName(text.settings.modelManagement.editConfiguration);
-      await expect(imageEdit).toHaveText('');
-      await imageEdit.hover();
-      await expect(page.getByRole('tooltip')).toContainText(text.settings.modelManagement.editConfiguration);
+      const imageEdit = page.getByTestId('image-generation-settings-toolbar').getByTestId('image-generation-configure');
+      await expect(imageEdit).toHaveText(text.common.actions.edit);
+      await expect(imageEdit).toHaveCSS('background-color', primaryActionBackground);
+      await expect(page.getByTestId('image-generation-summary').getByTestId('image-generation-configure')).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath(`model-image-summary-${language}.png`), animations: 'disabled' });
-      await page.getByTestId('image-generation-summary').getByTestId('image-generation-configure').click();
+      await imageEdit.click();
       const imageDialog = page.getByTestId('image-generation-config-dialog');
       await expect(imageDialog.getByTestId('image-generation-save')).toBeDisabled();
       await expect(imageDialog.getByTestId('image-generation-endpoint-section')).toHaveAttribute('aria-pressed', 'true');
@@ -511,7 +531,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(dialog).toHaveCount(0);
       await page.getByTestId('models-tab-image-generation').click();
       await expect(page.getByTestId('image-generation-settings-description')).toBeVisible();
-      await expect(page.getByTestId('image-generation-summary').getByTestId('image-generation-configure')).toBeInViewport();
+      await expect(page.getByTestId('image-generation-configure')).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.getByTestId('image-generation-configure').click();
       const bounds = await imageDialog.boundingBox();

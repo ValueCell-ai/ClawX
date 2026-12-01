@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
+import { ModelChip } from '@/components/common/ModelChip';
 import { Label } from '@/components/ui/label';
 import { Select, SelectItem } from '@/components/ui/select';
 import type { ProviderAccount } from '@/stores/providers';
@@ -39,7 +40,7 @@ export function ProviderConnectionFields({ prefix, baseUrl, onBaseUrlChange, mod
         {modelLocked ? <>
           <p id={`${prefix}-model-label`} className={modelFieldLabelClasses}>{t('aiProviders.dialog.configuredModels')}</p>
           {savedModels.length > 0 ? <ul data-testid={modelTestId} aria-labelledby={`${prefix}-model-label`} className="flex flex-wrap gap-1.5 pt-0.5">
-            {savedModels.map(model => <li key={model} className="max-w-full break-all rounded-md bg-black/5 px-2.5 py-1 text-sm text-foreground dark:bg-white/10">{model}</li>)}
+            {savedModels.map(model => <li key={model} className="min-w-0 max-w-full"><ModelChip modelName={model} /></li>)}
           </ul> : <p data-testid={modelTestId} className="text-sm text-muted-foreground">{t('modelManagement.notConfigured')}</p>}
         </> : <>
           <Label htmlFor={`${prefix}-model`} className={modelFieldLabelClasses}>{t('aiProviders.dialog.modelId')}</Label>

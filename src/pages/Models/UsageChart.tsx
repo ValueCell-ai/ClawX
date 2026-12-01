@@ -47,9 +47,10 @@ export function UsageChoice<T extends string>({
 }
 
 export function UsageChart({
-  entries, window, now, groupBy, onGroupChange,
+  entries, providerNames, window, now, groupBy, onGroupChange,
 }: {
   entries: UsageHistoryEntry[];
+  providerNames: ReadonlyMap<string, string>;
   window: UsageWindow;
   now: number;
   groupBy: UsageGroupBy;
@@ -78,14 +79,15 @@ export function UsageChart({
         </div>
       </div>
       {groupBy === 'model'
-        ? <ModelUsageBars entries={entries} locale={locale} number={number} />
+        ? <ModelUsageBars entries={entries} providerNames={providerNames} locale={locale} number={number} />
         : <TimeUsageBars entries={entries} window={window} now={now} locale={locale} number={number} />}
     </section>
   );
 }
 
-function ModelUsageBars({ entries, locale, number }: {
+function ModelUsageBars({ entries, providerNames, locale, number }: {
   entries: UsageHistoryEntry[];
+  providerNames: ReadonlyMap<string, string>;
   locale?: string;
   number: Intl.NumberFormat;
 }) {
@@ -98,6 +100,7 @@ function ModelUsageBars({ entries, locale, number }: {
     <ul data-testid="usage-model-chart" className="space-y-3">
       {groups.map((group) => {
         const exactTokens = number.format(group.totalTokens);
+        const providerName = group.provider ? providerNames.get(group.provider) || group.provider : undefined;
         return (
           <li key={group.key} className="space-y-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
@@ -105,7 +108,7 @@ function ModelUsageBars({ entries, locale, number }: {
                 <ModelIcon modelName={group.model ?? ''} />
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <span className="max-w-full truncate font-medium" title={group.model}>{group.model || t('unknownModel')}</span>
-                  {group.provider && <span className="max-w-full truncate text-meta text-muted-foreground" title={group.provider}>{group.provider}</span>}
+                  {providerName && <span className="max-w-full truncate text-meta text-muted-foreground" title={providerName}>{providerName}</span>}
                 </div>
               </div>
               <span className="tabular-nums text-muted-foreground" title={exactTokens}>

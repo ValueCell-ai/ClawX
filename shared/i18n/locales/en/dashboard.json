@@ -85,6 +85,7 @@
         "details": "Usage details",
         "allModels": "All models",
         "unknownProvider": "Unknown provider",
+        "agent": "Agent: {{name}}",
         "emptyForModel": "No usage for this model and provider in this time range",
         "viewLast30Days": "View last 30 days",
         "viewAllTime": "View all usage",

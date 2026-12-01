@@ -85,6 +85,7 @@
         "details": "使用量の明細",
         "allModels": "すべてのモデル",
         "unknownProvider": "不明な提供元",
+        "agent": "エージェント: {{name}}",
         "emptyForModel": "この期間に選択したモデルと提供元の使用量はありません",
         "viewLast30Days": "過去 30 日間を表示",
         "viewAllTime": "すべての使用量を表示",

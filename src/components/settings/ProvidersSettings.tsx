@@ -17,6 +17,8 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ModelChip } from '@/components/common/ModelChip';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -346,7 +348,7 @@ function ProviderCard({
   devModeUnlocked,
 }: ProviderCardProps) {
   const { t, i18n } = useTranslation('settings');
-  const { account, vendor, status } = item;
+  const { account, status } = item;
   const editTriggerRef = useRef<HTMLButtonElement>(null);
   const [displayName, setDisplayName] = useState(account.label);
   const [newKey, setNewKey] = useState('');
@@ -486,9 +488,6 @@ function ProviderCard({
     || !fallbackProviderIdsEqual(fallbackProviderIds, account.fallbackAccountIds);
   const modelSources = account.metadata?.customModels?.length ? account.metadata.customModels : [account.model];
   const models = [...new Set(modelSources.map(model => normalizeModelIdForRuntimeProvider(model, resolveRuntimeProviderKey(account))).filter(Boolean))];
-  let host = '';
-  try { host = account.baseUrl ? new URL(account.baseUrl).host : ''; } catch { /* Keep invalid saved URLs editable. */ }
-  const modelSummary = models.length ? models.slice(0, 2).join(', ') : t('aiProviders.overview.noModelSelected');
   return (
     <div data-testid={`provider-card-${account.id}`} className="py-3">
       <div className="flex items-center gap-3">
@@ -498,9 +497,19 @@ function ProviderCard({
             : <Key className="h-4 w-4 text-muted-foreground" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium" title={account.label}>{account.label}</p>
-          <p data-testid={`provider-model-${account.id}`} className="mt-0.5 truncate text-meta text-muted-foreground" title={models.join(', ')}>{modelSummary}{models.length > 2 && ` +${models.length - 2}`}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-meta text-muted-foreground"><span className="truncate">{host || vendor?.name || account.vendorId}</span>{!hasConfiguredCredentials(account, status) && <><span aria-hidden="true">·</span><span className="shrink-0">{t('aiProviders.card.noKey')}</span></>}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 truncate text-sm font-medium" title={account.label}>{account.label}</p>
+            {!hasConfiguredCredentials(account, status) && <Badge variant="warning" className="shrink-0">{t('aiProviders.card.noKey')}</Badge>}
+          </div>
+          {models.length ? <ul data-testid={`provider-model-${account.id}`} aria-label={t('aiProviders.dialog.configuredModels')} className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+            {models.slice(0, 2).map(model => <li key={model} className="min-w-0 max-w-full"><ModelChip modelName={model} /></li>)}
+            {models.length > 2 && <li className="shrink-0">
+              <Tooltip>
+                <TooltipTrigger asChild><span tabIndex={0} aria-label={models.slice(2).join(', ')} className="inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Badge variant="secondary" className="px-2 text-sm font-normal">+{models.length - 2}</Badge></span></TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-sm"><ul className="space-y-1">{models.slice(2).map(model => <li key={model} className="break-all">{model}</li>)}</ul></TooltipContent>
+              </Tooltip>
+            </li>}
+          </ul> : <p data-testid={`provider-model-${account.id}`} className="mt-1.5 text-sm text-muted-foreground">{t('aiProviders.overview.noModelSelected')}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip disableHoverableContent>

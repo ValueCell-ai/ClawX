@@ -12,8 +12,17 @@ Assistants and individual tasks. Do not show a global-default summary or default
 service badges. Do not automatically set a global default when adding a service.
 Keep the standard page heading and icon tabs. Tab panels retain a short explanatory
 subtitle, without repeating the tab title or icon as a second heading. Voice/image
-edit actions belong in their saved-summary rows, and provider creation stays next
-to its subtitle. Preserve these subtitles in empty and configured states.
+edit actions use a primary Edit button at the right of their description toolbar,
+matching provider creation's toolbar position. Preserve these subtitles in empty
+and configured states; do not duplicate edit controls inside the summary.
+Provider rows show the saved service name and neutral model chips with shared
+ModelIcon assets. Show two chips and an overflow count with the remaining IDs
+available in a tooltip. Keep endpoint URLs in the configuration form rather than
+repeating them under every service. Custom services use the shared server icon;
+retain credential problems as explicit status labels. The read-only model list
+in the editor reuses the same ModelChip treatment and preserves every model ID.
+Voice and image summaries keep the service name and service icon as their primary
+identity, followed by a ModelChip, without repeating the endpoint hostname.
 Provider rows expose edit and delete directly as compact named icon buttons with
 localized tooltips. Do not hide these two actions in an overflow menu. Editing
 returns focus to its actual opener when the configuration dialog closes.
@@ -58,8 +67,14 @@ determine their API type and display it in the configuration form. Custom
 endpoints use the OpenAI Audio Transcriptions API. Reuse a saved voice key only for the preset it
 was configured for.
 
-The range at the top of Usage scopes the summary, chart and details. Keep the chart
-grouping independent from the detail filter, which identifies a model/provider pair.
+The range at the top of Usage scopes the summary, chart and details. Keep service
+names in charts, detail sources and filter groups consistent: resolve recorded provider
+IDs through saved account/runtime identities and the provider catalog. Display an
+assistant's name in a neutral icon badge, separately from its provider. Unknown
+or deleted identities keep their recorded IDs; an ambiguous runtime key must not
+be attributed to an arbitrary account. Name resolution is presentation only:
+grouping, filtering and totals continue to use the original model/provider keys.
+Keep chart grouping independent from the detail filter, which identifies a model/provider pair.
 Only a range or detail filter change resets pagination. Chart grouping and background
 refresh preserve valid page selection, and invalid pages are clamped when records shrink.
 Usage opens in the time view. Model bars reflect relative totals and show the

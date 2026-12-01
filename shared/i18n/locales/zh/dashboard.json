@@ -85,6 +85,7 @@
         "details": "用量明细",
         "allModels": "全部模型",
         "unknownProvider": "未知服务商",
+        "agent": "助手：{{name}}",
         "emptyForModel": "此模型与服务商在所选时段内暂无用量",
         "viewLast30Days": "查看近 30 天",
         "viewAllTime": "查看全部用量",

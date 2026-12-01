@@ -29,7 +29,7 @@ touchedAreas:
   - README.ja-JP.md
 expectedUserBehavior:
   - The standard management header stays aligned and usage is accessible in a same-level tab.
-  - Service rows expose readable names, hosts and model summaries. Assistant-owned model selection supersedes the original global-default summary; see assistant-owned-models.
+  - Service rows expose readable names and model chips; endpoint URLs remain in configuration forms. Assistant-owned model selection supersedes the original global-default summary; see assistant-owned-models.
   - Editing presents configured models as a read-only list separate from the default summary; creation clearly accepts a single model ID without comma-separated syntax.
   - Add and edit configuration use consistent shared dialog and field patterns with localized labels, clear actions and focus return.
   - Voice and image settings expose current configuration status before editing, with diagnostics in advanced sections.

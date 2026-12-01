@@ -175,7 +175,7 @@ export function AsrSettings() {
 
   return (
     <div data-testid="asr-settings" className="space-y-4">
-      <ModelConfigurationSummary prefix="asr" title={t('settings:asr.title')} description={t('settings:modelManagement.voiceDescription')} model={savedConfig?.model} service={savedConfig ? t(`settings:asr.presets.${savedConfig.preset}`) : undefined} configured={configured} loading={loading} onConfigure={openEditor} triggerRef={triggerRef} />
+      <ModelConfigurationSummary prefix="asr" title={t('settings:asr.title')} description={t('settings:modelManagement.voiceDescription')} model={savedConfig?.model} service={savedConfig ? presetLabel(savedConfig.preset) : undefined} serviceIcon={savedConfig ? <ModelServiceIcon provider={presetIcon(savedConfig.preset)} /> : undefined} configured={configured} loading={loading} onConfigure={openEditor} triggerRef={triggerRef} />
       <ModelConfigDialog
         open={editorOpen}
         onClose={closeEditor}

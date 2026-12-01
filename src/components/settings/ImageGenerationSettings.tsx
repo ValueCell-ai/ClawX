@@ -215,8 +215,6 @@ export function ImageGenerationSettings() {
     setErrors({});
     setEditorOpen(true);
   };
-  let service = '';
-  try { service = snapshot?.openAiRelay.baseUrl ? new URL(snapshot.openAiRelay.baseUrl).host : ''; } catch { /* Preserve editable saved settings. */ }
   const configured = hasConfiguredRelay && Boolean(snapshot?.openAiRelay.apiKeyConfigured || snapshot?.agents.some(agent => agent.configured));
   const busy = saving || clearing;
   const canKeepRelayApiKey = !!snapshot?.openAiRelay.apiKeyConfigured && snapshot.openAiRelay.providerKey !== 'openai';
@@ -227,7 +225,7 @@ export function ImageGenerationSettings() {
 
   return (
     <div data-testid="image-generation-settings" className="space-y-4">
-      <ModelConfigurationSummary prefix="image-generation" title={t('imageGeneration.title')} description={t('settings:modelManagement.imageDescription')} model={hasConfiguredRelay ? snapshot?.openAiRelay.model || snapshot?.config.primary || undefined : undefined} service={service} configured={configured} loading={loading} onConfigure={openEditor} triggerRef={triggerRef} actions={hasConfiguredRelay && !loading ? (
+      <ModelConfigurationSummary prefix="image-generation" title={t('imageGeneration.title')} description={t('settings:modelManagement.imageDescription')} model={hasConfiguredRelay ? snapshot?.openAiRelay.model || snapshot?.config.primary || undefined : undefined} service={hasConfiguredRelay ? endpointTitle : undefined} serviceIcon={<ModelServiceIcon provider="custom" />} configured={configured} loading={loading} onConfigure={openEditor} triggerRef={triggerRef} actions={hasConfiguredRelay && !loading ? (
         <Tooltip disableHoverableContent>
           <TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" disabled={clearing} data-testid="image-generation-clear" aria-label={t('imageGeneration.clear')} onClick={() => setClearConfirmOpen(true)}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></TooltipTrigger>
           <TooltipContent>{t('imageGeneration.clear')}</TooltipContent>

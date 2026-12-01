@@ -281,6 +281,9 @@ spacing:
   bottom edge remains aligned with the subtitle. Place search, filters and
   tabs on the next row, 24px below the heading and actions. Actions specific
   to a tab belong at the right edge of that tab's toolbar.
+  Model tabs share the description/action toolbar: voice transcription and image
+  generation expose one primary Edit action there, without a duplicate edit
+  action inside the configuration summary.
   Place each page-specific illustration in a fixed 48px square to the left
   of the title and subtitle, with a 16px gap and centered vertically against
   the copy. Use the muted gray-blue palette and preserve a recognizable
@@ -509,12 +512,24 @@ modes rather than adding a new color for each page:
   are usually supporting text, not badges. Do not make passive badges look
   clickable with hover effects or focus rings. Filters and actions are buttons,
   tabs or other semantic controls rather than clickable badges.
+- Configured model inventories are a grouping exception: use the shared
+  `ModelChip` with a neutral secondary Badge, control-size text and ModelIcon.
+  Provider summaries show two chips and an overflow count whose tooltip exposes
+  the remaining model IDs; the configuration form uses the same chips for the
+  complete read-only inventory. Keep service names as the primary text and
+  connection URLs in the configuration form. Voice and image configuration
+  summaries use the same hierarchy: service icon and name, then a ModelChip.
+  Custom services use the shared
+  server symbol rather than a settings gear.
 - The shared badge uses `rounded-full`, 12px medium text and 10px horizontal /
   2px vertical padding. A compact in-row badge may use 8px horizontal padding;
   keep this exception consistent within the same list. Do not add a shadow.
 - Prefer a small number of badges per item, concise text and predictable
   padding. Preserve the full meaning for assistive technology and long locales;
   truncate visually only where an alternative way to read the text remains.
+- Usage metadata shows readable service names as supporting text and the
+  associated assistant as a neutral Badge with the assistant icon. Resolve names
+  from the existing catalogs; retain unknown IDs rather than guessing an identity.
 
 ### Conversation replies
 

@@ -1,7 +1,8 @@
-import { ChevronDown, CircleQuestionMark } from 'lucide-react';
+import { Bot, ChevronDown, CircleQuestionMark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModelIcon } from '@/components/common/ModelIcon';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatUsageTimestamp, isHiddenUsageSource, type UsageHistoryEntry } from './usage-history';
@@ -46,8 +47,10 @@ function TokenBreakdown({ label, value, metrics }: {
   );
 }
 
-export function UsageTable({ entries, showContent, onViewContent }: {
+export function UsageTable({ entries, providerNames, agentNames, showContent, onViewContent }: {
   entries: UsageHistoryEntry[];
+  providerNames: ReadonlyMap<string, string>;
+  agentNames: ReadonlyMap<string, string>;
   showContent: boolean;
   onViewContent: (entry: UsageHistoryEntry, trigger: HTMLButtonElement) => void;
 }) {
@@ -98,16 +101,23 @@ export function UsageTable({ entries, showContent, onViewContent }: {
               ? t('usageParseError') : entry.usageStatus === 'missing' ? t('noUsage') : undefined;
             const total = hasUsage ? number.format(entry.totalTokens) : entry.usageStatus === 'error' ? '✕' : '—';
             const metrics = tokenColumns.map(([name, field]) => [t(`columns.${name}`), number.format(entry[field])] as const);
-            const source = [entry.provider, entry.agentId].filter((value) => value && !isHiddenUsageSource(value)).join(' · ');
+            const providerName = entry.provider && !isHiddenUsageSource(entry.provider) ? providerNames.get(entry.provider) || entry.provider : undefined;
+            const agentName = entry.agentId && !isHiddenUsageSource(entry.agentId) ? agentNames.get(entry.agentId) || entry.agentId : undefined;
 
             return (
               <tr key={`${entry.sessionId}-${entry.timestamp}-${index}`} data-testid="token-usage-entry">
                 <td data-column="model" className="px-2 py-2.5">
                   <div className="flex min-w-0 gap-2">
                     <ModelIcon modelName={entry.model ?? ''} className="mt-0.5" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-medium" title={entry.model}>{entry.model || t('unknownModel')}</p>
-                      {source && <p className="mt-0.5 truncate text-meta text-muted-foreground" title={source}>{source}</p>}
+                      {(providerName || agentName) && <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        {providerName && <span data-testid="usage-provider-name" className="min-w-0 truncate text-meta text-muted-foreground" title={providerName}>{providerName}</span>}
+                        {agentName && <Badge data-testid="usage-agent" variant="secondary" className="min-w-0 max-w-full gap-1 px-2 font-normal text-muted-foreground" aria-label={t('agent', { name: agentName })} title={`${agentName} · ${entry.agentId}`}>
+                          <Bot aria-hidden="true" className="size-3 shrink-0" />
+                          <span className="truncate">{agentName}</span>
+                        </Badge>}
+                      </div>}
                     </div>
                   </div>
                   <span className="sr-only">{entry.sessionId}</span>

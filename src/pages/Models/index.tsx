@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Button } from '@/components/ui/button';
 import { useGatewayStore } from '@/stores/gateway';
 import { useSettingsStore } from '@/stores/settings';
+import { useProviderStore } from '@/stores/providers';
+import { useAgentsStore } from '@/stores/agents';
 import { hostApi } from '@/lib/host-api';
 import { trackUiEvent } from '@/lib/telemetry';
 import { ProvidersSettings } from '@/components/settings/ProvidersSettings';
@@ -32,6 +34,7 @@ import {
 } from './usage-history';
 import { UsageChart, UsageChoice } from './UsageChart';
 import { UsageTable } from './UsageTable';
+import { buildUsageAgentNames, buildUsageProviderNames } from './usage-identities';
 
 const DEFAULT_USAGE_FETCH_MAX_ATTEMPTS = 2;
 const WINDOWS_USAGE_FETCH_MAX_ATTEMPTS = 3;
@@ -54,6 +57,11 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const gatewayStatus = useGatewayStore((state) => state.status);
   const devModeUnlocked = useSettingsStore((state) => state.devModeUnlocked);
+  const providerAccounts = useProviderStore((state) => state.accounts);
+  const providerVendors = useProviderStore((state) => state.vendors);
+  const agents = useAgentsStore((state) => state.agents);
+  const providerNames = useMemo(() => buildUsageProviderNames(providerAccounts, providerVendors), [providerAccounts, providerVendors]);
+  const agentNames = useMemo(() => buildUsageAgentNames(agents), [agents]);
   const requestedManagementTab = getModelsManagementTab(searchParams.get('tab'), devModeUnlocked);
   const [selectedManagementTab, setSelectedManagementTab] = useState(requestedManagementTab);
   const isGatewayRunning = gatewayStatus.state === 'running';
@@ -275,10 +283,9 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
     if (usageModel && !groups.some((group) => group.key === selectedModelKey)) models.push(usageModel);
 
     return models
-      .sort((a, b) => (a.provider ?? '').localeCompare(b.provider ?? '', usageLocale) || (a.model ?? '').localeCompare(b.model ?? '', usageLocale))
       .map((item) => {
         const modelId = item.model || t('dashboard:recentTokenHistory.unknownModel');
-        const providerName = item.provider || t('dashboard:recentTokenHistory.unknownProvider');
+        const providerName = (item.provider && (providerNames.get(item.provider) || item.provider)) || t('dashboard:recentTokenHistory.unknownProvider');
         return {
           modelRef: usageModelKey(item),
           modelId,
@@ -287,8 +294,9 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
           label: `${modelId} (${providerName})`,
           source: { model: item.model, provider: item.provider },
         };
-      });
-  }, [selectedModelKey, t, usageLocale, usageModel, visibleUsageHistory]);
+      })
+      .sort((a, b) => a.providerName.localeCompare(b.providerName, usageLocale) || a.modelId.localeCompare(b.modelId, usageLocale));
+  }, [providerNames, selectedModelKey, t, usageLocale, usageModel, visibleUsageHistory]);
   const selectedUsageModel = usageModelOptions.find((item) => item.modelRef === selectedModelKey);
   const allModelsLabel = t('dashboard:recentTokenHistory.allModels');
   const recentUsage = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow, usageNow);
@@ -416,7 +424,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
                   />
                 ) : (
                   <>
-                    <UsageChart entries={recentUsage} window={usageWindow} now={usageNow} groupBy={usageGroupBy} onGroupChange={setUsageGroupBy} />
+                    <UsageChart entries={recentUsage} providerNames={providerNames} window={usageWindow} now={usageNow} groupBy={usageGroupBy} onGroupChange={setUsageGroupBy} />
 
                     <section className="space-y-3 pt-2" aria-labelledby="usage-details-title">
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -447,6 +455,8 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
                         <>
                           <UsageTable
                             entries={pagedUsageHistory}
+                            providerNames={providerNames}
+                            agentNames={agentNames}
                             showContent={devModeUnlocked}
                             onViewContent={(entry, trigger) => {
                               usageTriggerRef.current = trigger;

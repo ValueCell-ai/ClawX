@@ -112,7 +112,8 @@ function configResult(overrides: Partial<AsrConfigResult> = {}): AsrConfigResult
 
 async function renderAsrSettings() {
   render(<TooltipProvider><AsrSettings /></TooltipProvider>);
-  fireEvent.click(await screen.findByTestId('asr-configure'));
+  await waitFor(() => expect(screen.getByTestId('asr-configure')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('asr-configure'));
 }
 
 describe('AsrSettings', () => {
@@ -130,6 +131,9 @@ describe('AsrSettings', () => {
     getConfigMock.mockResolvedValue(configResult());
     render(<TooltipProvider><AsrSettings /></TooltipProvider>);
     expect(await screen.findByTestId('asr-summary')).toHaveTextContent('whisper-large-v3');
+    expect(screen.getByTestId('asr-service')).toHaveTextContent('Groq');
+    expect(screen.getByTestId('asr-model')).toHaveTextContent('whisper-large-v3');
+    expect(screen.getByTestId('asr-summary')).not.toHaveTextContent('api.groq.com');
     expect(screen.queryByTestId('asr-config-dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('asr-configure'));
     selectPreset('bailian');

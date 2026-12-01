@@ -24,6 +24,14 @@ vi.mock('@/stores/settings', () => ({
   useSettingsStore: (selector: (state: typeof settingsState) => unknown) => selector(settingsState),
 }));
 
+vi.mock('@/stores/providers', () => ({
+  useProviderStore: (selector: (state: { accounts: []; vendors: [] }) => unknown) => selector({ accounts: [], vendors: [] }),
+}));
+
+vi.mock('@/stores/agents', () => ({
+  useAgentsStore: (selector: (state: { agents: [] }) => unknown) => selector({ agents: [] }),
+}));
+
 vi.mock('@/lib/host-api', () => ({
   hostApiFetch: (...args: unknown[]) => hostApiFetchMock(...args),
   hostApi: {
