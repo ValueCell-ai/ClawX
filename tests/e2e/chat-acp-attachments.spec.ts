@@ -1162,7 +1162,7 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
         return;
       }
       if (!target) return;
-      const { pathToFileURL } = await import('node:url');
+      const { pathToFileURL } = process.mainModule!.require('node:url') as typeof import('node:url');
       clipboard.writeBuffer('text/uri-list', Buffer.from(`${pathToFileURL(target).href}\n`));
     }, targetPath);
   }
