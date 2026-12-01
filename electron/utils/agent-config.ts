@@ -1,7 +1,7 @@
 import { copyFile, lstat, mkdir, readdir, realpath, rm, writeFile } from 'fs/promises';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'path';
 import { isDeepStrictEqual } from 'node:util';
-import { mutateOpenClawConfig } from '../gateway/config-delivery';
+import { deleteOpenClawAgent, mutateOpenClawConfig } from '../gateway/config-delivery';
 import { deleteAgentChannelAccounts, listConfiguredChannelsFromConfig, readOpenClawConfig } from './channel-config';
 import type { OpenClawConfig } from './channel-config';
 import { expandPath, getOpenClawConfigDir } from './paths';
@@ -982,63 +982,71 @@ export async function updateAgentModel(agentId: string, modelRef: string | null)
   return snapshot!;
 }
 
-export async function deleteAgentConfig(agentId: string): Promise<{ snapshot: AgentsSnapshot; removedEntry: AgentListEntry }> {
-  if (agentId === MAIN_AGENT_ID) {
-    throw new Error('The main agent cannot be deleted');
+function prepareAgentDeletion(config: AgentConfigDocument, agentId: string) {
+  const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
+  const bindingsBeforeDeletion = Array.isArray(config.bindings)
+    ? config.bindings.filter(isChannelBinding)
+    : [];
+  const removedEntry = entries.find((entry) => entry.id === agentId);
+  const nextEntries = entries.filter((entry) => entry.id !== agentId);
+  if (!removedEntry || nextEntries.length === entries.length) {
+    throw new Error(`Agent "${agentId}" not found`);
   }
+  if (nextEntries.length === 0) throw new Error('The only configured agent cannot be deleted');
+  // These bindings can own data inherited by surviving agents. Do not clear
+  // the pointer and delete their credential/session source directory.
+  for (const role of ['authInheritance', 'sessionStore'] as const) {
+    if (findRosterEntryId(entries, readOwnerAgentId(agentsConfig.defaults?.[role])) === agentId) {
+      throw new Error(`Agent "${agentId}" owns agents.defaults.${role}; relocate its data and reassign that owner before deleting it`);
+    }
+  }
+  // The deletion service must inspect the directory this agent actually used,
+  // not infer workspace-<id> after its configuration has been removed.
+  removedEntry.workspace = resolveWorkspace(agentsConfig, agentId);
+
+  const normalizedAgentId = normalizeAgentIdForBinding(agentId);
+  const legacyAccountId = resolveAccountIdForAgent(agentId);
+  const { channelToAgent, accountToAgent } = getChannelBindingMap(bindingsBeforeDeletion);
+  const boundChannelTypes = new Set(bindingsBeforeDeletion.map((binding) => binding.match.channel));
+  const ownedLegacyAccounts = new Set(
+    [...boundChannelTypes]
+      .filter((channelType) => {
+        const accountOwner = accountToAgent.get(`${channelType}:${legacyAccountId}`);
+        const effectiveOwner = accountOwner
+          ?? (legacyAccountId === DEFAULT_ACCOUNT_ID ? channelToAgent.get(channelType) : undefined);
+        return effectiveOwner === normalizedAgentId;
+      })
+      .map((channelType) => `${channelType}:${legacyAccountId}`),
+  );
+
+  return { agentsConfig, nextEntries, defaultAgentId, removedEntry, ownedLegacyAccounts };
+}
+
+export async function deleteAgentConfig(agentId: string): Promise<{ snapshot: AgentsSnapshot; removedEntry: AgentListEntry }> {
+  if (agentId === MAIN_AGENT_ID) throw new Error('The main agent cannot be deleted');
 
   let result: { snapshot: AgentsSnapshot; removedEntry: AgentListEntry } | undefined;
-  await mutateOpenClawConfig(async (configSnapshot) => {
-    const config = configSnapshot as AgentConfigDocument;
-    const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
-    const bindingsBeforeDeletion = Array.isArray(config.bindings)
-      ? config.bindings.filter(isChannelBinding)
-      : [];
-    const removedEntry = entries.find((entry) => entry.id === agentId);
-    const nextEntries = entries.filter((entry) => entry.id !== agentId);
-    if (!removedEntry || nextEntries.length === entries.length) {
-      throw new Error(`Agent "${agentId}" not found`);
-    }
-    if (nextEntries.length === 0) throw new Error('The only configured agent cannot be deleted');
-    // These bindings can own data inherited by surviving agents. Do not clear
-    // the pointer and delete their credential/session source directory.
-    for (const role of ['authInheritance', 'sessionStore'] as const) {
-      if (findRosterEntryId(entries, readOwnerAgentId(agentsConfig.defaults?.[role])) === agentId) {
-        throw new Error(`Agent "${agentId}" owns agents.defaults.${role}; relocate its data and reassign that owner before deleting it`);
-      }
-    }
-    // The deletion service must inspect the directory this agent actually used,
-    // not infer workspace-<id> after its configuration has been removed.
-    removedEntry.workspace = resolveWorkspace(agentsConfig, agentId);
-
-    writeAgentRoster(
-      config,
-      agentsConfig,
-      nextEntries,
-      defaultAgentId === agentId ? nextEntries[0]?.id ?? MAIN_AGENT_ID : defaultAgentId,
-    );
-    config.bindings = Array.isArray(config.bindings)
-      ? config.bindings.filter((binding) => !(isChannelBinding(binding) && binding.agentId === agentId))
-      : undefined;
-
-    const normalizedAgentId = normalizeAgentIdForBinding(agentId);
-    const legacyAccountId = resolveAccountIdForAgent(agentId);
-    const { channelToAgent, accountToAgent } = getChannelBindingMap(bindingsBeforeDeletion);
-    const boundChannelTypes = new Set(bindingsBeforeDeletion.map((binding) => binding.match.channel));
-    const ownedLegacyAccounts = new Set(
-      [...boundChannelTypes]
-        .filter((channelType) => {
-          const accountOwner = accountToAgent.get(`${channelType}:${legacyAccountId}`);
-          const effectiveOwner = accountOwner
-            ?? (legacyAccountId === DEFAULT_ACCOUNT_ID ? channelToAgent.get(channelType) : undefined);
-          return effectiveOwner === normalizedAgentId;
-        })
-        .map((channelType) => `${channelType}:${legacyAccountId}`),
-    );
-
+  const native = await deleteOpenClawAgent(
+    agentId,
+    config => prepareAgentDeletion(config as AgentConfigDocument, agentId),
+    async (configSnapshot) => {
+      const config = configSnapshot as AgentConfigDocument;
+      const { agentsConfig, nextEntries, defaultAgentId, removedEntry, ownedLegacyAccounts } = prepareAgentDeletion(config, agentId);
+      writeAgentRoster(config, agentsConfig, nextEntries, defaultAgentId === agentId ? nextEntries[0]?.id ?? MAIN_AGENT_ID : defaultAgentId);
+      config.bindings = Array.isArray(config.bindings)
+        ? config.bindings.filter((binding) => !(isChannelBinding(binding) && binding.agentId === agentId))
+        : undefined;
+      await deleteAgentChannelAccounts(agentId, ownedLegacyAccounts);
+      result = { snapshot: await buildSnapshotFromConfig(config), removedEntry };
+    },
+  );
+  if (native.source === 'gateway') {
+    const { removedEntry, ownedLegacyAccounts } = native.prepared;
+    // Read a fresh baseline after retirement so account cleanup cannot restore
+    // roster entries or references pruned by OpenClaw's native lifecycle.
     await deleteAgentChannelAccounts(agentId, ownedLegacyAccounts);
-    result = { snapshot: await buildSnapshotFromConfig(config), removedEntry };
-  });
+    result = { snapshot: await buildSnapshotFromConfig(await readOpenClawConfig() as AgentConfigDocument), removedEntry };
+  }
   await removeAgentRuntimeDirectory(agentId);
   // The caller removes the workspace only after the coordinator commit above.
   logger.info('Deleted agent config entry', { agentId });

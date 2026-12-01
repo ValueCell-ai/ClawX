@@ -426,6 +426,43 @@ export function registerOpenClawConfigCoordinator(
   gatewayManager = manager;
 }
 
+/** Agent retirement must use OpenClaw's lifecycle owner, never config.set. */
+export function deleteOpenClawAgent<T>(
+  agentId: string,
+  prepare: (config: OpenClawConfig) => T,
+  offlineMutator: OpenClawConfigMutator,
+): Promise<{ source: 'gateway'; prepared: T } | { source: 'offline' }> {
+  return enqueueTransaction(async () => {
+    const manager = gatewayManager;
+    const state = manager?.getStatus().state;
+    if (!manager || state === 'stopped' || state === 'error') {
+      await mutateFileConfig(manager, offlineMutator, {
+        beforeApply: () => {
+          const currentState = manager?.getStatus().state;
+          if (currentState && currentState !== 'stopped' && currentState !== 'error') {
+            throw new Error('Gateway is changing state. Please retry deleting the agent when it is ready.');
+          }
+        },
+      });
+      return { source: 'offline' };
+    }
+    if (state !== 'running') throw new Error('Gateway is changing state. Please retry deleting the agent when it is ready.');
+
+    const snapshot = await manager.rpc<ConfigSnapshot>('config.get', {});
+    const prepared = prepare(parseRunningConfigSnapshot(snapshot));
+    // Keep filesystem ownership with ClawX: native deleteFiles=true may also
+    // delete an externally configured workspace that ClawX would preserve.
+    // A rejection/timeout is terminal here; do not replay it as a file mutation.
+    const result = await manager.rpc<{ ok: boolean; agentId: string }>(
+      'agents.delete', { agentId, deleteFiles: false }, 60_000,
+    );
+    if (result?.ok !== true || result.agentId !== agentId) {
+      throw new Error('Gateway agents.delete returned an invalid confirmation');
+    }
+    return { source: 'gateway', prepared };
+  });
+}
+
 export function mutateOpenClawConfig(
   mutator: OpenClawConfigMutator,
   options: OpenClawConfigMutationOptions = {},

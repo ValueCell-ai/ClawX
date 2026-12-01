@@ -20,6 +20,15 @@ When the Gateway is running, the coordinator prefers the runtime-shaped `config.
 
 Coordinator mutators are replayable transformations. They must not perform filesystem writes, SQLite writes, settings writes, lifecycle actions, or other non-idempotent external effects; preload required external inputs before entering the mutator and perform follow-up effects only after a successful commit.
 
+Intentional Agent removal is a lifecycle operation, not an ordinary config edit.
+The same Main coordinator serializes it, validates the current runtime snapshot,
+and calls `agents.delete` with `deleteFiles: false` while running. OpenClaw owns
+retirement and reference pruning; ClawX retains its managed-workspace-only file
+cleanup. Follow-up channel cleanup must start from a fresh post-deletion snapshot.
+Never replay a failed or uncertain native deletion through config.set or the file
+fallback. Only a stopped/error Gateway permits the existing offline deletion;
+starting, stopping and reconnecting states must reject deletion until stable.
+
 Gateway WebSocket traces must replace serialized `raw` config-write payloads with a redacted marker. They must not log credentials introduced by a mutator.
 
 When the Gateway is stopped or starting, the same coordinator mutates the resolved config file under the shared config lock. It must not start the Gateway solely to apply a config mutation.

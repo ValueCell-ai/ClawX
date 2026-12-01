@@ -584,6 +584,79 @@ describe('agent config lifecycle', () => {
     expect(await readOpenClawJson()).toEqual({ localOnly: true });
   });
 
+  it('deletes a live agent natively and cleans owned accounts against the fresh runtime config', async () => {
+    const researchRuntime = join(testHome, '.openclaw', 'agents', 'research');
+    const externalWorkspace = join(testHome, 'user-project');
+    await mkdir(researchRuntime, { recursive: true });
+    await mkdir(externalWorkspace, { recursive: true });
+    await writeFile(join(researchRuntime, 'keep-until-confirmed'), 'state');
+    await writeOpenClawJson({ localSnapshotMustNotBeWritten: true });
+    let current: Record<string, unknown> = {
+      agents: { entries: { main: {}, research: { workspace: externalWorkspace } } },
+      talk: { agentId: 'research' },
+      channels: { telegram: { enabled: true, accounts: { main: { botToken: 'keep' }, research: { botToken: 'remove' } } } },
+      bindings: [{ agentId: 'research', match: { channel: 'telegram', accountId: 'research' } }],
+    };
+    const manager = {
+      getStatus: vi.fn(() => ({ state: 'running' as const })),
+      rpc: vi.fn(async (method: string, params: unknown) => {
+        if (method === 'config.get') return { config: structuredClone(current), hash: 'current' };
+        if (method === 'agents.delete') {
+          expect(params).toEqual({ agentId: 'research', deleteFiles: false });
+          await expect(access(researchRuntime)).resolves.toBeUndefined();
+          (current.agents as { entries: Record<string, unknown> }).entries = { main: {} };
+          delete current.talk;
+          current.bindings = [];
+          return { ok: true, agentId: 'research' };
+        }
+        if (method === 'config.set') {
+          const next = JSON.parse((params as { raw: string }).raw) as Record<string, unknown>;
+          expect(next).not.toHaveProperty('agents.entries.research');
+          expect(next).not.toHaveProperty('talk');
+          current = next;
+          return { ok: true };
+        }
+        throw new Error(`Unexpected RPC: ${method}`);
+      }),
+    };
+    const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+    registerOpenClawConfigCoordinator(manager);
+    const { deleteAgentConfig, removeAgentWorkspaceDirectory } = await import('@electron/utils/agent-config');
+    const { snapshot, removedEntry } = await deleteAgentConfig('research');
+    expect(snapshot.agents.map(agent => agent.id)).toEqual(['main']);
+    expect(current).not.toHaveProperty('channels.telegram.accounts.research');
+    expect(current).toHaveProperty('channels.telegram.accounts.main.botToken', 'keep');
+    await expect(access(researchRuntime)).rejects.toThrow();
+    await expect(removeAgentWorkspaceDirectory(removedEntry)).resolves.toBeNull();
+    await expect(access(externalWorkspace)).resolves.toBeUndefined();
+    expect(await readOpenClawJson()).toEqual({ localSnapshotMustNotBeWritten: true });
+  });
+
+  it('preserves agent state and workspace if native deletion fails after disconnecting', async () => {
+    const config = { agents: { entries: { main: {}, research: {} } } };
+    await writeOpenClawJson(config);
+    const runtime = join(testHome, '.openclaw', 'agents', 'research');
+    const workspace = join(testHome, '.openclaw', 'workspace-research');
+    await mkdir(runtime, { recursive: true });
+    await mkdir(workspace, { recursive: true });
+    const manager = {
+      getStatus: vi.fn(() => ({ state: 'running' as 'running' | 'stopped' })),
+      rpc: vi.fn(async (method: string) => {
+        if (method === 'config.get') return { config };
+        manager.getStatus.mockReturnValue({ state: 'stopped' });
+        throw new Error('Gateway service restart');
+      }),
+    };
+    const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+    registerOpenClawConfigCoordinator(manager);
+    const { deleteAgentConfig } = await import('@electron/utils/agent-config');
+    await expect(deleteAgentConfig('research')).rejects.toThrow('Gateway service restart');
+    await expect(access(runtime)).resolves.toBeUndefined();
+    await expect(access(workspace)).resolves.toBeUndefined();
+    expect(await readOpenClawJson()).toEqual(config);
+    expect(manager.rpc.mock.calls.map(([method]) => method)).toEqual(['config.get', 'agents.delete']);
+  });
+
   it('rejects invalid model ref formats when updating agent model', async () => {
     await writeOpenClawJson({
       agents: {

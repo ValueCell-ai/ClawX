@@ -25,6 +25,12 @@ of the workspace, conversation history or durable memory.
 Embed the shared Workspace reader beside the file tree in assistant details.
 Reuse service configuration's SplitPanelLayout rather than adding a drawer,
 another modal or a second file reader.
+
+Deletion of a live Agent uses the Main coordinator's native `agents.delete`
+lifecycle operation, with `deleteFiles: false` so ClawX can retain unmanaged and
+shared workspaces. Never remove a live roster entry through config.set or bypass
+a rejected native deletion with file writes. Keep main and shared-data-owner
+protections and clean files only after native confirmation.
 Keep one centered settings dialog with model controls in the same layer; expose
 important actions to keyboard users, retain destructive confirmation and use all locales.
 
