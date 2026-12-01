@@ -1147,12 +1147,9 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
         const body = target
           ? [
               `  const url = $.NSURL.fileURLWithPath(${JSON.stringify(target)});`,
-              '  const classes = $.NSArray.arrayWithObject($.NSURL);',
               '  for (let attempt = 0; attempt < 5; attempt += 1) {',
               '    pasteboard.clearContents;',
-              '    const wrote = pasteboard.writeObjects($.NSArray.arrayWithObject(url));',
-              '    const urls = pasteboard.readObjectsForClassesOptions(classes, null);',
-              '    if (wrote && urls && Number(urls.count) > 0) return "ok";',
+              '    if (pasteboard.writeObjects($.NSArray.arrayWithObject(url))) return "ok";',
               '    $.NSThread.sleepForTimeInterval(0.2);',
               '  }',
               '  return "fail";',
