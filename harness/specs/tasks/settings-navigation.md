@@ -7,6 +7,7 @@ intent: Keep categorized settings and separate assistant and skill pages consist
 touchedAreas:
   - src/App.tsx
   - src/pages/Settings/**
+  - DESIGN.md
   - src/components/ui/tabs.tsx
   - src/components/settings/UpdateSettings.tsx
   - src/pages/Models/index.tsx
@@ -27,7 +28,8 @@ expectedUserBehavior:
   - Skills and Assistants each have a standard title, subtitle and page actions without duplicate in-page navigation.
   - App settings separates general preferences, advanced tools, and help/about; capability configuration is accessed directly in the sidebar.
   - Settings uses the same horizontal page tabs as AI Models under a single page title.
-  - Advanced settings separates privacy preferences from local-service controls, and About & help shows the version once.
+  - Advanced settings groups service/privacy preferences and developer tools into two collections, and About & help shows the version once.
+  - Developer mode reveals unboxed proxy, runtime and diagnostic rows within its tools collection; protocol proxy overrides start collapsed and retain their drafts when folded.
   - Legacy model/channel/computer routes and developer section links remain usable, including model tab query parameters.
   - Developer-only controls stay gated; moving a control never grants permissions or enables it.
 requiredProfiles:
@@ -42,6 +44,7 @@ requiredTests:
   - tests/e2e/settings-navigation.spec.ts
   - tests/e2e/main-navigation.spec.ts
   - tests/e2e/developer-mode.spec.ts
+  - tests/e2e/settings-proxy.spec.ts
   - tests/e2e/management-page-style.spec.ts
   - tests/unit/i18n-locale-parity.test.ts
 acceptance:

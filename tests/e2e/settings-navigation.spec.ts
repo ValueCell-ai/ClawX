@@ -82,7 +82,19 @@ test('exposes core capabilities in the sidebar and separates app preferences', a
   await expect(page.getByTestId('settings-open-dev-console')).toHaveCount(0);
   await page.getByTestId('settings-dev-mode-switch').click();
   await expect(page.getByTestId('settings-open-dev-console')).toBeVisible();
-  await expect(settings.getByRole('region', { name: 'Privacy' }).getByRole('switch')).toBeVisible();
+  await expect(settings.getByRole('heading', { level: 2 })).toHaveText(['Service & privacy', 'Developer tools']);
+  const runtime = settings.getByTestId('settings-runtime-section');
+  await expect(runtime.getByTestId('settings-open-dev-console')).toBeVisible();
+  await expect(runtime.getByTestId('settings-developer-gateway-token')).toBeVisible();
+  const diagnostics = settings.getByTestId('settings-diagnostics-section');
+  await expect(diagnostics.getByRole('button', { name: 'Run Doctor', exact: true })).toBeVisible();
+  await expect(diagnostics.getByRole('button', { name: 'Run Doctor Fix', exact: true })).toBeVisible();
+  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toHaveCount(0);
+  await diagnostics.getByTestId('settings-telemetry-toggle').click();
+  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toBeVisible();
+  await diagnostics.getByTestId('settings-telemetry-toggle').click();
+  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toHaveCount(0);
+  await expect(settings.getByRole('region', { name: 'Service & privacy' }).locator('#settings-telemetry')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('settings-advanced.png'), animations: 'disabled' });
 
   const advancedTab = page.getByTestId('settings-nav-advanced');

@@ -39,6 +39,15 @@ test.describe('ClawX developer proxy settings', () => {
     await ensureSwitchState(proxyToggle, true);
     await expect(page.locator('#proxy-server')).toHaveCSS('height', '36px');
     await expect(page.locator('label[for="proxy-server"]')).toHaveCSS('font-size', '14px');
+    const overrides = proxySection.getByTestId('settings-proxy-overrides');
+    await expect(page.locator('#proxy-http-server')).toBeHidden();
+    await overrides.locator('summary').click();
+    await page.locator('#proxy-http-server').fill('http://127.0.0.1:7892');
+    await overrides.locator('summary').click();
+    await expect(page.locator('#proxy-http-server')).toBeHidden();
+    await overrides.locator('summary').click();
+    await expect(page.locator('#proxy-http-server')).toHaveValue('http://127.0.0.1:7892');
+    await overrides.locator('summary').click();
     await expect(proxySaveButton).toBeEnabled();
     await proxySaveButton.click();
     await expect.poll(async () => await readProxyEnabled(page)).toBe(true);

@@ -11,7 +11,7 @@
     "language": "Language",
     "replyDisplay": {
       "title": "Reply display",
-      "description": "Concise folds activity based on tool calls and may hide useful content.",
+      "description": "Heuristically folds content up to the last tool call; content you care about may also be hidden.",
       "concise": "Concise",
       "detailed": "Detailed"
     },
@@ -155,14 +155,14 @@
     }
   },
   "gateway": {
-    "title": "Local service",
+    "title": "Local OpenClaw service",
     "description": "OpenClaw Gateway settings",
     "status": "Status",
     "port": "Port",
     "logs": "Logs",
     "appLogs": "Application Logs",
     "openFolder": "Open Folder",
-    "autoStart": "Start local service automatically",
+    "autoStart": "Start the OpenClaw service when ClawX starts",
     "autoStartDesc": "Start the local service when ClawX launches",
     "proxyTitle": "Network proxy",
     "proxyDesc": "Configure the network proxy for ClawX and its local service.",
@@ -178,9 +178,10 @@
     "hideAdvancedProxy": "Hide advanced proxy fields",
     "proxyBypass": "Bypass Rules",
     "proxyBypassHelp": "Semicolon, comma, or newline separated hosts that should connect directly.",
-    "proxyRestartNote": "Saving applies the proxy and restarts the local service. To clear Telegram’s existing proxy, turn this off and save.",
     "proxySaved": "Proxy settings saved",
-    "proxySaveFailed": "Failed to save proxy settings"
+    "proxySaveFailed": "Failed to save proxy settings",
+    "proxyOverrides": "Protocol overrides",
+    "proxyOverridesHelp": "Leave blank to use the proxy server. SOCKS applies to supported clients, including Telegram."
   },
   "updates": {
     "title": "Updates",
@@ -227,17 +228,18 @@
     "title": "Advanced",
     "description": "Power-user options",
     "devMode": "Developer Mode",
-    "devModeDesc": "Show debugging tools and experimental features.",
-    "telemetry": "Anonymous Usage Data",
-    "telemetryDesc": "Allow providing anonymous basic usage data to improve ClawX",
-    "privacy": "Privacy"
+    "devModeDesc": "Show debugging tools and experimental features",
+    "telemetry": "Anonymous usage data collection",
+    "telemetryDesc": "Provide anonymous basic usage data to help improve ClawX",
+    "privacy": "Privacy",
+    "servicesPrivacy": "Service & privacy"
   },
   "developer": {
-    "title": "Developer",
+    "title": "Developer tools",
     "description": "Advanced options for developers",
     "console": "OpenClaw console",
     "consoleDesc": "Access the native OpenClaw management interface",
-    "openConsole": "Open Developer Console",
+    "openConsole": "Open",
     "consoleNote": "Opens the Control UI with gateway token injected",
     "gatewayToken": "Gateway Token",
     "gatewayTokenDesc": "Paste this into Control UI settings if prompted",
@@ -288,7 +290,9 @@
     "installTitle": "Install OpenClaw Command",
     "installMessage": "Install the \"openclaw\" command?",
     "installDetail": "This will create ~/.local/bin/openclaw. Ensure ~/.local/bin is on your PATH if you want to run it globally.",
-    "consoleUnavailable": "Unable to open the OpenClaw console"
+    "consoleUnavailable": "Unable to open the OpenClaw console",
+    "telemetryEvent": "Event",
+    "telemetryAverage": "Avg. duration"
   },
   "support": {
     "title": "Help & feedback"

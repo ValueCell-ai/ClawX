@@ -11,7 +11,7 @@
     "language": "言語",
     "replyDisplay": {
       "title": "返信の表示",
-      "description": "「簡潔」ではツールの呼び出しを基準に処理を折りたたむため、有用な情報が隠れることがあります。",
+      "description": "最後のツール呼び出しを境に推定で折りたたむため、見たい内容も隠れることがあります。",
       "concise": "簡潔",
       "detailed": "詳細"
     },
@@ -155,14 +155,14 @@
     }
   },
   "gateway": {
-    "title": "ローカルサービス",
+    "title": "ローカル OpenClaw サービス",
     "description": "OpenClaw ゲートウェイ設定",
     "status": "ステータス",
     "port": "ポート",
     "logs": "ログ",
     "appLogs": "アプリケーションログ",
     "openFolder": "フォルダーを開く",
-    "autoStart": "ローカルサービスを自動起動",
+    "autoStart": "ClawX の起動時に OpenClaw サービスを自動起動",
     "autoStartDesc": "ClawX の起動時にローカルサービスを起動します",
     "proxyTitle": "ネットワークプロキシ",
     "proxyDesc": "ClawX とローカルサービスのネットワークプロキシを設定します。",
@@ -178,9 +178,10 @@
     "hideAdvancedProxy": "高度なプロキシ項目を非表示",
     "proxyBypass": "バイパスルール",
     "proxyBypassHelp": "直接接続するホストをセミコロン、カンマ、または改行で区切って指定します。",
-    "proxyRestartNote": "保存するとプロキシが適用され、ローカルサービスが再起動します。Telegram の既存のプロキシを消去するには、無効にして保存してください。",
     "proxySaved": "プロキシ設定を保存しました",
-    "proxySaveFailed": "プロキシ設定の保存に失敗しました"
+    "proxySaveFailed": "プロキシ設定の保存に失敗しました",
+    "proxyOverrides": "プロトコル別設定",
+    "proxyOverridesHelp": "空欄の場合はプロキシサーバーを使用します。SOCKS は Telegram などの対応クライアントに適用されます。"
   },
   "updates": {
     "title": "アップデート",
@@ -227,17 +228,18 @@
     "title": "詳細設定",
     "description": "上級ユーザー向けオプション",
     "devMode": "開発者モード",
-    "devModeDesc": "デバッグツールと実験的な機能を表示します。",
-    "telemetry": "匿名利用データ",
-    "telemetryDesc": "ClawX 改善のため、匿名の基本的な利用データの提供を許可します",
-    "privacy": "プライバシー"
+    "devModeDesc": "デバッグツールと実験的な機能を表示",
+    "telemetry": "匿名利用データの収集",
+    "telemetryDesc": "匿名の基本的な利用データを提供し、ClawX の改善に協力します",
+    "privacy": "プライバシー",
+    "servicesPrivacy": "サービスとプライバシー"
   },
   "developer": {
-    "title": "開発者",
+    "title": "開発者ツール",
     "description": "開発者向け詳細オプション",
     "console": "OpenClaw コンソール",
     "consoleDesc": "ネイティブ OpenClaw 管理インターフェースにアクセス",
-    "openConsole": "開発者コンソールを開く",
+    "openConsole": "開く",
     "consoleNote": "ゲートウェイトークンを注入して Control UI を開きます",
     "gatewayToken": "ゲートウェイトークン",
     "gatewayTokenDesc": "Control UI の設定に求められた場合、これを貼り付けてください",
@@ -288,7 +290,9 @@
     "installTitle": "OpenClaw コマンドをインストール",
     "installMessage": "\"openclaw\" コマンドをインストールしますか？",
     "installDetail": "~/.local/bin/openclaw が作成されます。グローバルに実行するには ~/.local/bin が PATH に含まれていることを確認してください。",
-    "consoleUnavailable": "OpenClaw コンソールを開けません"
+    "consoleUnavailable": "OpenClaw コンソールを開けません",
+    "telemetryEvent": "イベント",
+    "telemetryAverage": "平均時間"
   },
   "support": {
     "title": "ヘルプとフィードバック"

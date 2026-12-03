@@ -1246,12 +1246,17 @@ test.describe('ClawX ACP inline timeline', () => {
 
       await navigateToSection(page, 'general');
       const display = page.getByRole('group', { name: 'Reply display' });
-      const replyDisplayDescription = 'Concise folds activity based on tool calls and may hide useful content.';
-      await expect(page.getByText(replyDisplayDescription, { exact: true })).toBeVisible();
-      await expect(display).toHaveAccessibleDescription(replyDisplayDescription);
-      await expect(display.getByRole('button', { name: 'Concise' })).toHaveAttribute('aria-pressed', 'true');
+      const replyDisplayDescription = 'Heuristically folds content up to the last tool call; content you care about may also be hidden.';
+      const concise = display.getByRole('button', { name: 'Concise', exact: true });
+      await expect(page.getByText(replyDisplayDescription, { exact: true })).toHaveCount(0);
+      await expect(concise).toHaveAttribute('aria-pressed', 'true');
+      await concise.hover();
+      await expect(page.getByRole('tooltip')).toHaveText(replyDisplayDescription);
+      await expect(page.getByTestId('reply-display-help')).toHaveAttribute('data-side', 'top');
+      await expect(concise).toHaveAccessibleDescription(replyDisplayDescription);
       const detailed = display.getByRole('button', { name: 'Detailed' });
       await detailed.click();
+      await expect(page.getByRole('tooltip')).toBeHidden();
       await page.reload();
       await expect(detailed).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();

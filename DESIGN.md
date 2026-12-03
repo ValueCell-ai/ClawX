@@ -477,6 +477,12 @@ modes rather than adding a new color for each page:
 
 ### Forms, information and copy
 
+- Advanced settings use two collections: service/privacy preferences and
+  developer tools. Keep one-item features as unboxed rows within the collection,
+  rather than creating a card and heading for each one. Developer-only rows
+  remain gated. Align read-only facts and keep diagnostics behind their existing
+  actions. Protocol proxy overrides may be folded without losing draft or saved
+  values. Do not nest decorative cards for individual output records.
 - Group related fields without adding decorative layers. For compact desktop
   forms, labels and controls may share a row with a consistent, reasonably narrow
   label column; stack them when space or localization requires it. Align labels,
@@ -536,6 +542,9 @@ modes rather than adding a new color for each page:
 **Settings → General → Reply display** offers **Concise** by default and
 **Detailed** for the inline timeline. This local preference applies to replies
 throughout the app, including reopened conversations.
+
+Explain the last-tool-call heuristic and its risk of hiding useful content in a
+question-mark tooltip on **Concise**, rather than a persistent row description.
 
 - When the conversation shows the **Back to bottom** control, use the shared
   bottom fade on the transcript viewport. Place the control above the fade.

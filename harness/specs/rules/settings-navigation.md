@@ -20,6 +20,12 @@ from its capability-gated action without replacing the local browsing state.
 
 Settings categories MUST use horizontal page tabs, be URL-addressable and keyboard-accessible,
 and keep the category controls in a single scroll area beneath the tabs.
+Advanced settings use two collections: service/privacy and developer tools.
+Proxy, runtime and diagnostic controls are unboxed rows inside the gated tools
+collection, not independent one-item cards or headings. Use consistent setting
+rows and compact actions, preserve proxy drafts when folding protocol overrides,
+and show diagnostic output only after it is requested. Do not nest decorative
+cards or turn numerical diagnostic metrics into status badges.
 Legacy routes and developer deep links MUST preserve intent and query
 parameters. Moving configuration MUST NOT enable permissions or bypass developer gates.
 
