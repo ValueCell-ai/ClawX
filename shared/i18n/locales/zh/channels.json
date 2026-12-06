@@ -6,7 +6,7 @@
     "stats": {
         "total": "应用总数"
     },
-    "gatewayWarning": "本地服务尚未启动，启动后即可连接消息应用。",
+    "gatewayWarning": "本地服务尚未启动，启动后即可连接消息应用",
     "availableChannels": "可用消息应用",
     "supportedChannels": "添加消息应用",
     "pluginBadge": "插件",
@@ -40,7 +40,7 @@
         "edit": "编辑配置",
         "authorizeWorkspace": "授权办公能力",
         "resetWorkspaceAuth": "取消办公授权",
-        "resetWorkspaceAuthConfirm": "确定取消本机保存的钉钉办公能力授权吗？此授权由已配置的钉钉账号共享；取消后基础聊天仍可使用，但日历、文档、待办等办公能力需要重新授权。",
+        "resetWorkspaceAuthConfirm": "确定取消本机保存的钉钉办公能力授权吗？此授权由已配置的钉钉账号共享；取消后基础聊天仍可使用，但日历、文档、待办等办公能力需要重新授权",
         "resetWorkspaceAuthConfirmAction": "取消授权",
         "delete": "删除账号",
         "deleteChannel": "移除应用",
@@ -50,9 +50,9 @@
         "mainAccount": "主账号",
         "customIdLabel": "账号 ID",
         "customIdPlaceholder": "例如：feishu-sales-bot",
-        "customIdHint": "使用小写账号 ID（字母、数字、连字符、下划线）来区分同一应用下的多个账号。",
+        "customIdHint": "使用小写账号 ID（字母、数字、连字符、下划线）来区分同一应用下的多个账号",
         "invalidId": "账号 ID 不能为空",
-        "invalidCanonicalId": "账号 ID 仅支持小写字母、数字、连字符和下划线；必须以字母或数字开头，且最长 64 个字符。",
+        "invalidCanonicalId": "账号 ID 仅支持小写字母、数字、连字符和下划线；必须以字母或数字开头，且最长 64 个字符",
         "idLabel": "ID: {{id}}",
         "connectionStatus": {
             "connected": "已连接",
@@ -72,9 +72,9 @@
         "qrCode": "二维码",
         "token": "令牌",
         "scanQR": "使用 {{name}} 扫描此二维码",
-        "feishuSetupHint": "在飞书或 Lark 开放平台创建应用并启用机器人，再填入 App ID 和 App Secret。",
-        "whatsappSetupHint": "生成二维码后，用手机上的 WhatsApp 扫码连接 ClawX。",
-        "whatsappScanHint": "在手机 WhatsApp 中打开「已关联的设备」→「关联设备」，扫描下方二维码。",
+        "feishuSetupHint": "在飞书或 Lark 开放平台创建应用并启用机器人，再填入 App ID 和 App Secret",
+        "whatsappSetupHint": "生成二维码后，用手机上的 WhatsApp 扫码连接 ClawX",
+        "whatsappScanHint": "在手机 WhatsApp 中打开「已关联的设备」→「关联设备」，扫描下方二维码",
         "refreshCode": "刷新代码",
         "loadingConfig": "正在加载配置...",
         "howToConnect": "如何连接",
@@ -93,32 +93,32 @@
         "saveAndConnect": "保存并连接",
         "envVar": "环境变量: {{var}}",
         "dingtalkWorkspaceAuthTitle": "授权钉钉办公能力",
-        "dingtalkWorkspaceAuthDescription": "机器人已连接。授权后可使用日历、文档、待办等钉钉办公能力；此步骤不会影响基础聊天。",
+        "dingtalkWorkspaceAuthDescription": "机器人已连接。授权后可使用日历、文档、待办等钉钉办公能力；此步骤不会影响基础聊天",
         "dingtalkWorkspaceAuthStarting": "正在准备安全的钉钉授权…",
         "dingtalkWorkspaceAuthCodeHint": "请在钉钉授权页面确认以下授权码：",
         "dingtalkWorkspaceAuthOpen": "打开钉钉授权",
-        "dingtalkWorkspaceAuthWaiting": "正在等待授权。你也可以暂时跳过，仅使用聊天功能。",
+        "dingtalkWorkspaceAuthWaiting": "正在等待授权。你也可以暂时跳过，仅使用聊天功能",
         "dingtalkWorkspaceAuthSkip": "暂不授权",
         "dingtalkWorkspaceAuthStart": "立即授权",
         "dingtalkWorkspaceAuthRetry": "重试",
         "dingtalkWorkspaceAuthSuccess": "钉钉办公能力授权成功",
         "dingtalkWorkspaceAuthErrors": {
-            "unavailable": "钉钉工作台工具当前不可用，你可以暂时仅使用聊天功能。",
-            "authorization_expired": "授权码已过期，请生成新授权码后重试。",
-            "authorization_start_timeout": "未能及时获取钉钉授权码，请重试。",
-            "authorization_not_completed": "钉钉授权尚未完成，请重试。",
-            "authorization_user_not_allowed": "当前钉钉用户不在该应用的可用范围内，请在开发者后台调整应用可用范围。",
-            "authorization_denied": "你取消或拒绝了钉钉授权，请重试并确认授权。",
-            "authorization_invalid_client": "钉钉应用凭证无法用于 OAuth，请检查 Client ID、Client Secret 和应用配置。",
-            "authorization_org_cli_disabled": "当前组织尚未开启 CLI 数据访问权限，请由组织主管理员在钉钉开发者后台开启“允许成员通过 CLI 访问其个人数据”。",
-            "authorization_permission_denied": "钉钉应用缺少所需权限或管理员尚未批准，请在开发者后台开通权限。",
-            "authorization_network_error": "连接钉钉授权服务失败，请检查网络或代理设置后重试。",
-            "authorization_failed": "钉钉办公能力授权失败，请重试或暂时仅使用聊天功能。"
+            "unavailable": "钉钉工作台工具当前不可用，你可以暂时仅使用聊天功能",
+            "authorization_expired": "授权码已过期，请生成新授权码后重试",
+            "authorization_start_timeout": "未能及时获取钉钉授权码，请重试",
+            "authorization_not_completed": "钉钉授权尚未完成，请重试",
+            "authorization_user_not_allowed": "当前钉钉用户不在该应用的可用范围内，请在开发者后台调整应用可用范围",
+            "authorization_denied": "你取消或拒绝了钉钉授权，请重试并确认授权",
+            "authorization_invalid_client": "钉钉应用凭证无法用于 OAuth，请检查 Client ID、Client Secret 和应用配置",
+            "authorization_org_cli_disabled": "当前组织尚未开启 CLI 数据访问权限，请由组织主管理员在钉钉开发者后台开启“允许成员通过 CLI 访问其个人数据”",
+            "authorization_permission_denied": "钉钉应用缺少所需权限或管理员尚未批准，请在开发者后台开通权限",
+            "authorization_network_error": "连接钉钉授权服务失败，请检查网络或代理设置后重试",
+            "authorization_failed": "钉钉办公能力授权失败，请重试或暂时仅使用聊天功能"
         },
         "validationErrors": {
-            "feishuAppIdRequired": "请填写 App ID。",
-            "feishuAppSecretRequired": "请填写 App Secret。",
-            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同。请到飞书开发者后台 → 凭证与基础信息 复制 App Secret。"
+            "feishuAppIdRequired": "请填写 App ID",
+            "feishuAppSecretRequired": "请填写 App Secret",
+            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同。请到飞书开发者后台 → 凭证与基础信息 复制 App Secret"
         }
     },
     "health": {
@@ -127,23 +127,23 @@
             "unresponsive": "网关无响应"
         },
         "reasons": {
-            "gateway_degraded": "网关心跳近期不稳定。",
-            "gateway_unresponsive": "网关控制面看起来已经无响应。",
-            "gateway_verifying": "ClawX 正在验证网关响应。",
-            "external_gateway_unavailable": "外部管理的网关当前不可用。",
-            "channels_status_timeout": "频道运行时状态探测超时。",
-            "rpc_timeout": "最近的网关 RPC 调用发生超时。",
-            "gateway_not_running": "网关当前未运行。",
-            "gateway_error": "网关当前处于错误状态。",
-            "runtime_error": "频道运行时返回了错误。",
-            "dingtalk_dws_missing": "聊天可用。日历、文档等办公技能需要已随包提供的钉钉工作台 CLI（dws）。",
-            "dingtalk_dws_auth_required": "聊天可用。日历、文档等办公技能还需要完成钉钉工作台授权。"
+            "gateway_degraded": "网关心跳近期不稳定",
+            "gateway_unresponsive": "网关控制面看起来已经无响应",
+            "gateway_verifying": "ClawX 正在验证网关响应",
+            "external_gateway_unavailable": "外部管理的网关当前不可用",
+            "channels_status_timeout": "频道运行时状态探测超时",
+            "rpc_timeout": "最近的网关 RPC 调用发生超时",
+            "gateway_not_running": "网关当前未运行",
+            "gateway_error": "网关当前处于错误状态",
+            "runtime_error": "频道运行时返回了错误",
+            "dingtalk_dws_missing": "聊天可用。日历、文档等办公技能需要已随包提供的钉钉工作台 CLI（dws）",
+            "dingtalk_dws_auth_required": "聊天可用。日历、文档等办公技能还需要完成钉钉工作台授权"
         },
         "recovery": {
-            "verifying": "ClawX 正在验证网关响应。",
-            "restart-pending": "ClawX 正在等待重启其网关。",
-            "restart-executing": "ClawX 正在重启其网关。",
-            "external-unavailable": "外部管理的网关当前不可用。ClawX 正在重连；如有需要，请使用“重启网关”。"
+            "verifying": "ClawX 正在验证网关响应",
+            "restart-pending": "ClawX 正在等待重启其网关",
+            "restart-executing": "ClawX 正在重启其网关",
+            "external-unavailable": "外部管理的网关当前不可用。ClawX 正在重连；如有需要，请使用“重启网关”"
         },
         "restartGateway": "重启网关",
         "copyDiagnostics": "复制诊断快照",
@@ -167,7 +167,7 @@
                 "allowedUsers": {
                     "label": "允许的用户 ID",
                     "placeholder": "例如 123456789, 987654321",
-                    "description": "允许使用机器人的用户 ID 列表（逗号分隔）。出于安全考虑，此项为必填。"
+                    "description": "允许使用机器人的用户 ID 列表（逗号分隔）。出于安全考虑，此项为必填"
                 }
             },
             "instructions": [
@@ -189,12 +189,12 @@
                 "guildId": {
                     "label": "服务器 ID",
                     "placeholder": "例如 123456789012345678",
-                    "description": "限制机器人仅在特定服务器工作。右键点击服务器 → 复制服务器 ID。"
+                    "description": "限制机器人仅在特定服务器工作。右键点击服务器 → 复制服务器 ID"
                 },
                 "channelId": {
                     "label": "频道 ID (可选)",
                     "placeholder": "例如 123456789012345678",
-                    "description": "限制机器人仅在特定频道工作。右键点击频道 → 复制频道 ID。"
+                    "description": "限制机器人仅在特定频道工作。右键点击频道 → 复制频道 ID"
                 }
             },
             "instructions": [
@@ -207,7 +207,7 @@
             ]
         },
         "whatsapp": {
-            "description": "在 WhatsApp 给 ClawX 交办任务、接收结果。",
+            "description": "在 WhatsApp 给 ClawX 交办任务、接收结果",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/ES7fwUfH8iGl8FkHYfFcyWB3n4d#doxcnsDDFbeEzqgjN6HSlyonLvc",
             "instructions": [
                 "在手机上打开 WhatsApp",
@@ -227,7 +227,7 @@
             ]
         },
         "dingtalk": {
-            "description": "连接钉钉机器人，聊天并处理办公任务。",
+            "description": "连接钉钉机器人，聊天并处理办公任务",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/Y5eNwiSiZidkLskrwtJc1rUln0b#doxcnr8KfaA2mNPeQUeHO83eDPh",
             "fields": {
                 "clientId": {
@@ -247,7 +247,7 @@
             ]
         },
         "feishu": {
-            "description": "连接飞书或 Lark 机器人。",
+            "description": "连接飞书或 Lark 机器人",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GKn8wOvHnibpPNkNkPzcAvGlnzK#Py88dTltfoJc1jxAhIBcW3Pkn7b",
             "fields": {
                 "appId": {
@@ -268,7 +268,7 @@
             ]
         },
         "wecom": {
-            "description": "连接企业微信机器人。",
+            "description": "连接企业微信机器人",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/JTGnwoV0RixKPtkr4w7c7gpAnDc",
             "fields": {
                 "botId": {

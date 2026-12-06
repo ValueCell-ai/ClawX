@@ -511,9 +511,12 @@ modes rather than adding a new color for each page:
   an empty state or helps recover from an error. Do not repeat a tab label as a
   second heading; a useful subtitle may remain.
 - In Chinese copy, separate Chinese text and Latin words or numerals with spaces
-  where appropriate. Preserve the original names and descriptions supplied by
-  skills and providers; do not introduce display aliases that require special
-  mappings. All surrounding UI text follows the existing localization workflow.
+  where appropriate, and do not end strings with a trailing 句号; questions keep
+  ？ and trailing ellipses keep …. English, Japanese and Russian follow their
+  natural sentence punctuation. Preserve the original names and descriptions
+  supplied by skills and providers; do not introduce display aliases that
+  require special mappings. All surrounding UI text follows the existing
+  localization workflow.
 
 ### Badges, status and metadata
 

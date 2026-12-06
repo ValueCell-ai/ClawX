@@ -3,7 +3,7 @@
     "subtitle": "让助手按计划运行任务",
     "newTask": "新建任务",
     "refresh": "刷新",
-    "gatewayWarning": "本地服务启动后即可管理定时任务。",
+    "gatewayWarning": "本地服务启动后即可管理定时任务",
     "stats": {
         "total": "任务",
         "active": "已启用",
@@ -12,7 +12,7 @@
     },
     "empty": {
         "title": "暂无定时任务",
-        "description": "可以安排任务执行一次或定期运行。",
+        "description": "可以安排任务执行一次或定期运行",
         "create": "创建第一个任务"
     },
     "card": {
@@ -25,7 +25,7 @@
     "dialog": {
         "createTitle": "创建任务",
         "editTitle": "编辑任务",
-        "description": "设置任务内容、运行时间和结果去向。",
+        "description": "设置任务内容、运行时间和结果去向",
         "taskName": "任务名称",
         "taskNamePlaceholder": "例如：早间简报",
         "message": "任务指令",
@@ -66,13 +66,13 @@
         "deliveryAccount": "发送账号",
         "selectDeliveryAccount": "选择账号",
         "selectChannel": "选择通道",
-        "deliveryChannelUnsupported": "{{channel}} 通道当前不支持定时任务主动投递。",
+        "deliveryChannelUnsupported": "{{channel}} 通道当前不支持定时任务主动投递",
         "deliveryTarget": "接收目标",
         "selectDeliveryTarget": "选择接收目标",
         "loadingTargets": "正在加载目标...",
         "currentTarget": "当前目标",
-        "noDeliveryTargets": "当前 {{channel}} 账号暂无可选投递目标。",
-        "noChannels": "请先在「消息遥控」中连接应用。",
+        "noDeliveryTargets": "当前 {{channel}} 账号暂无可选投递目标",
+        "noChannels": "请先在「消息遥控」中连接应用",
         "enableImmediately": "启用任务",
         "saveChanges": "保存更改"
     },
@@ -106,7 +106,7 @@
         "failedResolveDeliveryTarget": "解析默认投递目标失败",
         "discordIdRequired": "请输入 Discord 频道 ID",
         "scheduleRequired": "请选择或输入调度计划",
-        "schedulePast": "所选时间已过期，请选择一个未来的时间。"
+        "schedulePast": "所选时间已过期，请选择一个未来的时间"
     },
     "schedule": {
         "everySeconds": "每 {{count}} 秒",

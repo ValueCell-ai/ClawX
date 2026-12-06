@@ -27,7 +27,7 @@
     },
     "welcome": {
         "title": "欢迎使用 ClawX",
-        "description": "ClawX 是 OpenClaw 的图形界面，让您可以在喜爱的消息平台上轻松使用 AI 助手。",
+        "description": "ClawX 是 OpenClaw 的图形界面，让您可以在喜爱的消息平台上轻松使用 AI 助手",
         "features": {
             "noCommand": "无需命令行",
             "modernUI": "现代美观的界面",
@@ -51,7 +51,7 @@
         },
         "issue": {
             "title": "检测到环境问题",
-            "desc": "请确保 OpenClaw 已正确安装。查看日志以获取详情。"
+            "desc": "请确保 OpenClaw 已正确安装。查看日志以获取详情"
         },
         "logs": {
             "title": "应用程序日志",
@@ -84,7 +84,7 @@
     },
     "complete": {
         "title": "设置完成！",
-        "subtitle": "ClawX 已配置并准备就绪。您现在可以开始与您的 AI 助手聊天了。",
+        "subtitle": "ClawX 已配置并准备就绪。您现在可以开始与您的 AI 助手聊天了",
         "components": "组件",
         "gateway": "网关",
         "running": "运行中",
