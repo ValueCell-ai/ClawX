@@ -4,9 +4,7 @@
     "refresh": "更新",
     "addChannel": "メッセージアプリを接続",
     "stats": {
-        "total": "全チャンネル",
-        "connected": "接続済み",
-        "disconnected": "未接続"
+        "total": "全チャンネル"
     },
     "gatewayWarning": "メッセージアプリに接続するにはローカルサービスを起動してください。",
     "availableChannels": "利用可能なチャンネル",
@@ -14,10 +12,8 @@
     "available": "利用可能なチャンネル",
     "availableDesc": "新しいチャンネルを接続",
     "configured": "接続済みアプリ",
-    "configuredDesc": "すでに設定済みのチャンネルを管理",
     "configuredBadge": "設定済み",
     "deleteConfirm": "このメッセージアプリと、そのすべてのアカウントを ClawX から削除しますか？",
-    "showAll": "すべて表示",
     "pluginBadge": "プラグイン",
     "toast": {
         "whatsappConnected": "WhatsApp が正常に接続されました",
@@ -49,8 +45,6 @@
         "delete": "アカウントを削除",
         "deleteChannel": "アプリを削除",
         "deleteConfirm": "このアカウントを削除してもよろしいですか？",
-        "default": "現在の既定",
-        "setDefault": "チャンネル既定に設定",
         "bindAgentLabel": "担当アシスタント",
         "unassigned": "未割り当て",
         "mainAccount": "メインアカウント",
@@ -60,14 +54,6 @@
         "invalidId": "アカウント ID は空にできません",
         "invalidCanonicalId": "アカウント ID は英小文字・数字・ハイフン・アンダースコアのみ使用でき、先頭は英小文字または数字、最大 64 文字です。",
         "idLabel": "ID: {{id}}",
-        "boundTo": "割り当て先: {{agent}}",
-        "handledBy": "{{agent}} が処理",
-        "bindingStatusLabel": "紐付け状態：{{status}}",
-        "connectionStatusLabel": "接続状態：{{status}}",
-        "bindingStatus": {
-            "bound": "紐付け済み",
-            "unbound": "未紐付け"
-        },
         "connectionStatus": {
             "connected": "接続済み",
             "connecting": "接続中",
@@ -75,7 +61,6 @@
             "disconnected": "未接続",
             "error": "異常"
         },
-        "accountIdPrompt": "このチャンネルの新しいアカウント ID を入力してください",
         "accountIdExists": "アカウント ID {{accountId}} はすでに存在します"
     },
     "dialog": {
@@ -92,17 +77,13 @@
         "whatsappScanHint": "スマートフォンの WhatsApp で「リンク済みデバイス」→「デバイスをリンク」を開き、このコードをスキャンしてください。",
         "refreshCode": "コードを更新",
         "loadingConfig": "設定を読み込み中...",
-        "existingHint": "このチャンネルの設定はすでに存在します",
         "howToConnect": "接続方法",
         "viewDocs": "ドキュメントを表示",
         "channelName": "チャンネル名",
         "channelNamePlaceholder": "マイ {{name}}",
-        "enableChannel": "チャンネルを有効化",
-        "enableChannelDesc": "オフの場合、設定のみ保存しチャンネルは起動しません",
         "credentialsVerified": "認証情報が確認されました",
         "validationFailed": "検証に失敗しました",
         "warnings": "警告",
-        "back": "戻る",
         "validating": "検証中...",
         "validateConfig": "設定を検証",
         "generatingQR": "QRコードを生成中...",
@@ -137,10 +118,7 @@
         "validationErrors": {
             "feishuAppIdRequired": "App ID を入力してください。",
             "feishuAppSecretRequired": "App Secret を入力してください。",
-            "feishuAppSecretReenter": "このアカウントを更新するには App Secret を再入力してください。Gateway 実行中は保存済みのシークレットは表示されません。",
-            "feishuAppSecretEqualsAppId": "App Secret が App ID と同一です。Feishu 開発者コンソール → 認証情報と基本情報 から App Secret をコピーしてください。",
-            "feishuRejected": "Feishu が認証情報を拒否しました: {{error}}。開発者コンソールの App ID / App Secret を確認してください。",
-            "feishuConnectionError": "Feishu に接続して認証情報を確認できませんでした: {{error}}"
+            "feishuAppSecretEqualsAppId": "App Secret が App ID と同一です。Feishu 開発者コンソール → 認証情報と基本情報 から App Secret をコピーしてください。"
         }
     },
     "health": {

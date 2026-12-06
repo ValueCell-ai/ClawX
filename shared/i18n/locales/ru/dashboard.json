@@ -5,10 +5,6 @@
     "uptime": "Время работы",
     "port": "Порт: {{port}}",
     "pid": "PID: {{pid}}",
-    "connectedOf": "{{connected}} из {{total}} подключено",
-    "enabledOf": "{{enabled}} из {{total}} включено",
-    "sinceRestart": "С последнего перезапуска",
-    "gatewayNotRunning": "Шлюз не запущен",
     "models": {
         "title": "Модели ИИ",
         "subtitle": "Управляйте моделями чата, речи и изображений, просматривайте использование",
@@ -19,23 +15,8 @@
             "usage": "Использование"
         }
     },
-    "quickActions": {
-        "title": "Быстрые действия",
-        "description": "Частые задачи и ярлыки",
-        "addProvider": "Добавить провайдера",
-        "addChannel": "Добавить канал",
-        "createCron": "Создать задачу",
-        "installSkill": "Установить навык",
-        "openChat": "Открыть чат",
-        "settings": "Настройки",
-        "devConsole": "Консоль"
-    },
-    "connectedChannels": "Подключённые каналы",
     "noChannels": "Каналы не настроены",
-    "addFirst": "Добавьте первый канал",
-    "activeSkills": "Активные навыки",
     "noSkills": "Навыки не включены",
-    "enableSome": "Включите несколько навыков",
     "more": "+{{count}} ещё",
     "recentTokenHistory": {
         "title": "Недавнее использование токенов",
@@ -93,16 +74,13 @@
     },
     "imageGeneration": {
         "title": "Генерация изображений",
-        "description": "Настройте один пользовательский OpenAI Images-совместимый endpoint для image_generate. Он независим от чат-провайдеров.",
         "timeout": "Таймаут (мс)",
         "defaultAgent": "по умолчанию",
         "testAgent": "Агент для теста",
         "testButton": "Тестовая генерация",
         "testing": "Генерация…",
         "save": "Сохранить",
-        "saving": "Сохранение…",
         "clear": "Удалить сервис",
-        "clearing": "Очистка…",
         "clearConfirmTitle": "Удалить сервис генерации изображений?",
         "clearConfirmMessage": "Это удалит пользовательский endpoint изображений, выбранную модель и сохранённый API-ключ. Чат-провайдеры не затрагиваются.",
         "clearConfirmAction": "Удалить",
@@ -117,18 +95,11 @@
         },
         "openAiRelay": {
             "title": "Пользовательский endpoint изображений",
-            "description": "Отправлять генерацию изображений на отдельный OpenAI Images-совместимый endpoint (/v1/images/generations), не меняя чат-провайдеры.",
-            "baseUrl": "Base URL изображений",
-            "baseUrlHint": "например https://api.example.com/v1 — /v1 добавится автоматически.",
             "apiKey": "API key",
-            "apiKeyPlaceholder": "sk-...",
-            "apiKeyPlaceholderConfigured": "Уже настроен — оставьте пустым, чтобы не менять",
-            "model": "Имя модели"
+            "apiKeyPlaceholder": "sk-..."
         },
         "errors": {
             "invalidTimeout": "Таймаут должен быть положительным числом",
-            "relayBaseUrlRequired": "Укажите Base URL для изображений",
-            "relayApiKeyRequired": "Укажите API key",
             "relayModelRequired": "Укажите имя модели",
             "relayModelInvalid": "Введите только имя модели, например gpt-image-2. Не используйте provider/model."
         }

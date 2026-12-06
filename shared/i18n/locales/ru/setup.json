@@ -47,8 +47,7 @@
             "checking": "Проверка...",
             "success": "Node.js доступен",
             "error": "Ошибка",
-            "gatewayRunning": "Запущен на порту {{port}}",
-            "packageReady": "Пакет OpenClaw готов"
+            "gatewayRunning": "Запущен на порту {{port}}"
         },
         "issue": {
             "title": "Обнаружена проблема с окружением",
@@ -63,38 +62,10 @@
     },
     "provider": {
         "label": "Провайдер модели",
-        "selectPlaceholder": "Выберите провайдера...",
         "baseUrl": "Базовый URL",
-        "modelId": "ID модели",
-        "modelIdDesc": "Идентификатор модели от вашего провайдера (напр. deepseek-ai/DeepSeek-V3)",
-        "codePlanPreset": "Пресет Code Plan",
-        "codePlanMode": "Code Plan",
-        "useCodePlanPreset": "Использовать пресет Ark Code Plan",
-        "codePlanPresetDesc": "Code Plan использует {{baseUrl}} и модель {{modelId}}. Не используйте общий API endpoint для трафика Code Plan.",
-        "codePlanDoc": "Документация Code Plan",
-        "protocol": "Протокол",
-        "protocols": {
-            "openaiCompletions": "OpenAI Chat Completions",
-            "openaiResponses": "OpenAI Responses",
-            "anthropic": "Совместимый с Anthropic"
-        },
-        "apiKey": "API-ключ",
         "save": "Сохранить",
-        "validateSave": "Проверить и сохранить",
         "valid": "Провайдер успешно настроен",
-        "invalid": "Неверный API-ключ",
-        "storedLocally": "Ваш API-ключ хранится локально на вашем компьютере."
-    },
-    "channel": {
-        "title": "Подключить канал сообщений",
-        "subtitle": "Выберите платформу для подключения вашего AI-ассистента. Вы можете добавить больше каналов позже в Настройках.",
-        "configure": "Настроить {{name}}",
-        "howTo": "Как подключить:",
-        "viewDocs": "Просмотреть документацию",
-        "validationError": "Ошибка проверки",
-        "connected": "{{name}} подключён",
-        "connectedDesc": "Ваш канал настроен. Он подключится при запуске шлюза.",
-        "configureAnother": "Настроить другой канал"
+        "invalid": "Неверный API-ключ"
     },
     "installing": {
         "title": "Установка необходимых компонентов",
@@ -114,7 +85,6 @@
     "complete": {
         "title": "Настройка завершена!",
         "subtitle": "ClawX настроен и готов к использованию. Теперь вы можете начать общение с вашим AI-ассистентом.",
-        "provider": "AI-провайдер",
         "components": "Компоненты",
         "gateway": "Шлюз",
         "running": "Запущен",
@@ -123,7 +93,6 @@
     "nav": {
         "next": "Далее",
         "back": "Назад",
-        "skipStep": "Пропустить этот шаг",
         "skipSetup": "Пропустить настройку",
         "getStarted": "Начать"
     },

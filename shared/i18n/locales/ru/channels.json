@@ -4,9 +4,7 @@
     "refresh": "Обновить",
     "addChannel": "Подключить мессенджер",
     "stats": {
-        "total": "Всего каналов",
-        "connected": "Подключено",
-        "disconnected": "Отключено"
+        "total": "Всего каналов"
     },
     "gatewayWarning": "Запустите локальную службу для подключения мессенджеров.",
     "availableChannels": "Доступные каналы",
@@ -14,10 +12,8 @@
     "available": "Доступные каналы",
     "availableDesc": "Подключить новый канал",
     "configured": "Подключённые приложения",
-    "configuredDesc": "Управление уже настроенными каналами",
     "configuredBadge": "Настроен",
     "deleteConfirm": "Удалить этот мессенджер и все его аккаунты из ClawX?",
-    "showAll": "Показать все",
     "pluginBadge": "Плагин",
     "toast": {
         "whatsappConnected": "WhatsApp успешно подключён",
@@ -49,8 +45,6 @@
         "delete": "Удалить учётную запись",
         "deleteChannel": "Удалить приложение",
         "deleteConfirm": "Вы уверены, что хотите удалить эту учётную запись?",
-        "default": "Текущая по умолчанию",
-        "setDefault": "Установить как канал по умолчанию",
         "bindAgentLabel": "Кто выполняет задачи",
         "unassigned": "Не назначено",
         "mainAccount": "Основная учётная запись",
@@ -60,14 +54,6 @@
         "invalidId": "ID учётной записи не может быть пустым",
         "invalidCanonicalId": "ID учётной записи должен содержать строчные буквы, цифры, дефисы или подчёркивания, начинаться с буквы/цифры и быть не более 64 символов.",
         "idLabel": "ID: {{id}}",
-        "boundTo": "Связан с: {{agent}}",
-        "handledBy": "Обрабатывается {{agent}}",
-        "bindingStatusLabel": "Привязка: {{status}}",
-        "connectionStatusLabel": "Подключение: {{status}}",
-        "bindingStatus": {
-            "bound": "Связан",
-            "unbound": "Не связан"
-        },
         "connectionStatus": {
             "connected": "Подключён",
             "connecting": "Подключение",
@@ -75,7 +61,6 @@
             "disconnected": "Отключён",
             "error": "Ошибка"
         },
-        "accountIdPrompt": "Введите новый ID учётной записи для этого канала",
         "accountIdExists": "ID учётной записи {{accountId}} уже существует"
     },
     "dialog": {
@@ -92,17 +77,13 @@
         "whatsappScanHint": "В WhatsApp на телефоне откройте «Связанные устройства» → «Привязка устройства» и отсканируйте код.",
         "refreshCode": "Обновить код",
         "loadingConfig": "Загрузка конфигурации...",
-        "existingHint": "У вас уже есть конфигурация для этого канала",
         "howToConnect": "Как подключить",
         "viewDocs": "Просмотреть документацию",
         "channelName": "Название канала",
         "channelNamePlaceholder": "Мой {{name}}",
-        "enableChannel": "Включить канал",
-        "enableChannelDesc": "При выключении конфигурация сохраняется, но канал остаётся отключённым",
         "credentialsVerified": "Учётные данные проверены",
         "validationFailed": "Ошибка проверки",
         "warnings": "Предупреждения",
-        "back": "Назад",
         "validating": "Проверка...",
         "validateConfig": "Проверить конфигурацию",
         "generatingQR": "Генерация QR...",
@@ -137,10 +118,7 @@
         "validationErrors": {
             "feishuAppIdRequired": "Укажите App ID.",
             "feishuAppSecretRequired": "Укажите App Secret.",
-            "feishuAppSecretReenter": "Введите App Secret ещё раз, чтобы обновить аккаунт. Сохранённый секрет скрыт, пока Gateway запущен.",
-            "feishuAppSecretEqualsAppId": "App Secret совпадает с App ID. Скопируйте App Secret в консоли разработчика Feishu → Credentials & Basic Info.",
-            "feishuRejected": "Feishu отклонил учётные данные: {{error}}. Проверьте App ID / App Secret в консоли разработчика.",
-            "feishuConnectionError": "Не удалось связаться с Feishu для проверки учётных данных: {{error}}"
+            "feishuAppSecretEqualsAppId": "App Secret совпадает с App ID. Скопируйте App Secret в консоли разработчика Feishu → Credentials & Basic Info."
         }
     },
     "health": {

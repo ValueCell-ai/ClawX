@@ -47,8 +47,7 @@
             "checking": "Checking...",
             "success": "Node.js is available",
             "error": "Failed",
-            "gatewayRunning": "Running on port {{port}}",
-            "packageReady": "OpenClaw package ready"
+            "gatewayRunning": "Running on port {{port}}"
         },
         "issue": {
             "title": "Environment issue detected",
@@ -63,38 +62,10 @@
     },
     "provider": {
         "label": "Model Provider",
-        "selectPlaceholder": "Select a provider...",
         "baseUrl": "Base URL",
-        "modelId": "Model ID",
-        "modelIdDesc": "The model identifier from your provider (e.g. deepseek-ai/DeepSeek-V3)",
-        "codePlanPreset": "Code Plan Preset",
-        "codePlanMode": "Code Plan",
-        "useCodePlanPreset": "Use Ark Code Plan Preset",
-        "codePlanPresetDesc": "Code Plan uses {{baseUrl}} and model {{modelId}}. Do not use the general API endpoint for Code Plan traffic.",
-        "codePlanDoc": "Code Plan docs",
-        "protocol": "Protocol",
-        "protocols": {
-            "openaiCompletions": "OpenAI Chat Completions",
-            "openaiResponses": "OpenAI Responses",
-            "anthropic": "Anthropic Compatible"
-        },
-        "apiKey": "API Key",
         "save": "Save",
-        "validateSave": "Validate & Save",
         "valid": "Provider configured successfully",
-        "invalid": "Invalid API key",
-        "storedLocally": "Your API key is stored locally on your machine."
-    },
-    "channel": {
-        "title": "Connect a Messaging Channel",
-        "subtitle": "Choose a platform to connect your AI assistant to. You can add more channels later in Settings.",
-        "configure": "Configure {{name}}",
-        "howTo": "How to connect:",
-        "viewDocs": "View docs",
-        "validationError": "Validation failed",
-        "connected": "{{name}} Connected",
-        "connectedDesc": "Your channel has been configured. It will connect when the Gateway starts.",
-        "configureAnother": "Configure another channel"
+        "invalid": "Invalid API key"
     },
     "installing": {
         "title": "Installing Essential Components",
@@ -114,7 +85,6 @@
     "complete": {
         "title": "Setup Complete!",
         "subtitle": "ClawX is configured and ready to use. You can now start chatting with your AI assistant.",
-        "provider": "AI Provider",
         "components": "Components",
         "gateway": "Gateway",
         "running": "Running",
@@ -123,7 +93,6 @@
     "nav": {
         "next": "Next",
         "back": "Back",
-        "skipStep": "Skip this step",
         "skipSetup": "Skip Setup",
         "getStarted": "Get Started"
     },

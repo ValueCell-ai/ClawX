@@ -1,14 +1,7 @@
 {
-    "gatewayNotRunning": "本地服务未运行",
-    "gatewayRequired": "使用此功能需要本地服务运行。它会自动启动，也可以在设置 → 高级中管理。",
     "welcome": {
         "title": "ClawX 聊天",
         "subtitle": "今天想完成什么？",
-        "askQuestions": "处理任务",
-        "askQuestionsDesc": "处理面向任务的请求",
-        "creativeTasks": "持续执行",
-        "creativeTasksDesc": "持续推进多步骤工作",
-        "brainstorming": "多智能体并行",
         "skills": {
             "docx": "文档处理",
             "xlsx": "表格分析",
@@ -24,12 +17,8 @@
     "scrollToLatest": "回到底部",
     "newSession": "新会话",
     "toolbar": {
-        "refresh": "刷新聊天",
         "currentAgent": "{{agent}}",
         "workspace": "工作空间"
-    },
-    "generatedFiles": {
-        "openFolder": "打开文件夹"
     },
     "fileActivity": {
         "created": "已创建",
@@ -51,9 +40,6 @@
         "showInFileManager": "在文件管理器中显示",
         "openWithFailed": "无法使用所选应用打开文件",
         "revealFailed": "无法在文件夹中显示文件"
-    },
-    "runError": {
-        "title": "模型调用失败"
     },
     "acp": {
         "thought": "思考",
@@ -167,14 +153,12 @@
             "browser": "工作空间"
         },
         "actions": {
-            "back": "返回列表",
             "maximize": "最大化工作空间面板",
             "restore": "还原工作空间面板"
         },
         "changes": {
             "heading": "本次改动（{{count}}）",
             "empty": "本次对话暂无文件改动",
-            "selectFileHint": "请点击对话中的文件卡片，或「查看文件变更」打开 diff。",
             "changeRecord": "变更 {{number}}",
             "diffUnavailable": "此变更无法显示差异。",
             "emptyHint": "本次对话创建、修改或删除的文件会显示在这里。"
@@ -233,14 +217,7 @@
             "cancel": "取消"
         },
         "pdf": {
-            "loadFailed": "PDF 加载失败：{{error}}",
-            "prev": "上一页",
-            "next": "下一页",
-            "zoomIn": "放大",
-            "zoomOut": "缩小",
-            "zoomReset": "适配宽度",
-            "pageInputAria": "当前页",
-            "singlePageHint": "使用工具栏在 {{total}} 页之间切换"
+            "loadFailed": "PDF 加载失败：{{error}}"
         },
         "docx": {
             "loadFailed": "Word 文档加载失败"
@@ -264,11 +241,7 @@
     "workspace": {
         "title": "工作空间",
         "defaultLabel": "默认工作空间",
-        "header": "助手：{{agent}} · 目录：{{directory}}",
-        "freshBadge": "本轮新增",
-        "pickFile": "从左侧选择一个文件预览",
         "empty": "工作空间为空或无法访问",
-        "truncated": "目录过大，已截断显示前 5000 个节点",
         "unavailable": {
             "title": "工作空间不可用",
             "description": "此文件夹可能已被移动或删除。请选择一个现有文件夹以继续：{{path}}",
@@ -390,7 +363,6 @@
         "loadMore": "加载更多",
         "aiReplying": "AI 正在回复",
         "unreadReply": "未读回复",
-        "subagent": "子 Agent",
         "loadMoreForWorkspace": "在 {{workspace}} 中再加载 {{count}} 个会话",
         "workspaceToggle": "展开或折叠工作空间 {{workspace}}",
         "renameWorkspace": "重命名工作空间 {{workspace}}",
@@ -416,12 +388,6 @@
         "pinFailed": "无法保存置顶，请重试。",
         "taskActions": "「{{title}}」的操作",
         "lastRunFailed": "上次执行未完成"
-    },
-    "historyBuckets": {
-        "today": "今天",
-        "withinWeek": "一周内",
-        "withinMonth": "一月内",
-        "older": "更早"
     },
     "questionDirectory": {
         "title": "问题目录",

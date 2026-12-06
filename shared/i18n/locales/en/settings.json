@@ -20,24 +20,9 @@
     "launchAtStartupDesc": "Automatically launch ClawX when you log in"
   },
   "aiProviders": {
-    "title": "Model services",
     "description": "Manage providers and available models for text conversations.",
     "overview": {
-      "title": "Provider Accounts",
-      "description": "A summary of the provider accounts and models currently configured.",
-      "noModelSelected": "No model selected",
-      "multiAccountReady": "Multi-account ready",
-      "singletonVendor": "Single-account vendor"
-    },
-    "authModes": {
-      "apiKey": "API Key",
-      "oauthDevice": "OAuth Device",
-      "oauthBrowser": "OAuth Browser",
-      "local": "Local"
-    },
-    "sections": {
-      "model": "Model Settings",
-      "fallback": "Fallback Settings"
+      "noModelSelected": "No model selected"
     },
     "add": "Add service",
     "custom": "Custom",
@@ -63,7 +48,6 @@
       "modelId": "Model ID",
       "configuredModels": "Configured models",
       "singleModelHint": "Enter one model ID.",
-      "modelIdEditDisabled": "The model ID cannot be changed after creation. Delete this provider and add it again to use a different model ID.",
       "connectionPreset": "Connection preset",
       "generalApiPreset": "General API",
       "codePlanMode": "Code Plan",
@@ -72,7 +56,6 @@
       "advancedConfig": "Advanced configuration",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "Leave blank to use the default",
-      "fallbackModels": "Fallback Models",
       "fallbackProviders": "Fallback Providers",
       "fallbackModelIds": "Fallback Model IDs",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
@@ -84,25 +67,14 @@
       "serviceList": "Model services",
       "customService": "Custom service",
       "customDoc": "Documentation",
-      "validate": "Validate",
-      "failed": "Failed",
-      "search": "Search providers…",
       "close": "Close",
       "showKey": "Show API key",
-      "hideKey": "Hide API key",
-      "noResults": "No matching providers"
+      "hideKey": "Hide API key"
     },
     "card": {
-      "default": "Default",
-      "configured": "Configured",
       "noKey": "No API key set",
-      "none": "None",
-      "fallbacks_one": "Fallback: {{names}}",
-      "fallbacks_other": "Fallbacks ({{count}}): {{names}}",
-      "setDefault": "Set as default",
       "editKey": "Edit configuration",
-      "delete": "Delete provider",
-      "more": "More actions"
+      "delete": "Delete provider"
     },
     "protocols": {
       "openai": "OpenAI Compatible",
@@ -115,7 +87,6 @@
       "failedAdd": "Failed to add provider",
       "deleted": "Provider deleted",
       "failedDelete": "Failed to delete provider",
-      "defaultUpdated": "Default provider updated",
       "failedDefault": "Failed to set default",
       "updated": "Provider updated",
       "failedUpdate": "Failed to update provider",
@@ -132,10 +103,8 @@
       "getApiKey": "Get API Key",
       "openLoginPage": "Open Login Page",
       "waitingApproval": "Waiting for approval…",
-      "cancel": "Cancel",
       "codeCopied": "Code copied to clipboard",
       "authFailed": "Authentication Failed",
-      "browserFlowUnavailable": "Browser OAuth is not wired for this provider yet.",
       "tryAgain": "Try Again",
       "enterDeviceCode": "Enter this code on the sign-in page.",
       "requestingCode": "Requesting authorization code…",
@@ -167,11 +136,8 @@
     "proxySave": "Save proxy settings",
     "proxyFieldsHint": "Empty rows inherit the default; a bare host:port is treated as HTTP.",
     "proxyHttpServer": "HTTP Proxy",
-    "proxyHttpServerHelp": "Advanced override for HTTP requests. Leave blank to use Proxy Server.",
     "proxyHttpsServer": "HTTPS Proxy",
-    "proxyHttpsServerHelp": "Advanced override for HTTPS requests. Leave blank to use Proxy Server.",
     "proxyAllServer": "ALL_PROXY / SOCKS",
-    "proxyAllServerHelp": "Advanced fallback for SOCKS-capable clients and protocols such as Telegram. Leave blank to use Proxy Server.",
     "proxyBypass": "Bypass Rules",
     "proxyBypassHelp": "Semicolon, comma, or newline separated hosts that should connect directly.",
     "proxySaved": "Proxy settings saved",
@@ -179,11 +145,7 @@
   },
   "updates": {
     "title": "Updates",
-    "description": "Keep ClawX up to date",
     "autoCheck": "Check for updates at launch",
-    "autoCheckDesc": "Check for updates on startup",
-    "autoDownload": "Update prompts",
-    "autoDownloadDesc": "Show a notification when a new version is available; download only after you choose to update",
     "status": {
       "checking": "Checking for updates...",
       "downloading": "Downloading update...",
@@ -215,12 +177,9 @@
       "downloadedTitle": "ClawX update ready",
       "downloadedDescription": "Version v{{version}} has been downloaded. Restart to install it.",
       "unknownVersion": "new"
-    },
-    "help": "ClawX checks for updates automatically and prompts you before downloading or installing."
+    }
   },
   "advanced": {
-    "title": "Advanced",
-    "description": "Power-user options",
     "devMode": "Developer Mode",
     "telemetry": "Anonymous usage data collection",
     "telemetryDesc": "Provide anonymous basic usage data to help improve ClawX",
@@ -320,9 +279,6 @@
     "revealFailed": "Failed to show the issue report in its folder"
   },
   "about": {
-    "title": "About",
-    "appName": "ClawX",
-    "tagline": "Graphical AI Assistant",
     "basedOn": "Based on OpenClaw",
     "version": "Version {{version}}",
     "docs": "Website",
@@ -331,7 +287,6 @@
   },
   "asr": {
     "title": "Speech-to-text",
-    "description": "Configure the speech-to-text provider used for voice dictation in the composer. Works with endpoints compatible with the OpenAI Audio Transcriptions or Chat Completions protocols.",
     "protocol": {
       "label": "API type",
       "transcriptions": "OpenAI Audio Transcriptions",
@@ -403,7 +358,6 @@
     "editService": "Edit model service",
     "editServiceHint": "Update the service connection and credentials.",
     "configure": "Configure",
-    "editConfiguration": "Edit configuration",
     "notConfigured": "No model configured",
     "configured": "Configuration saved",
     "needsConfiguration": "Configuration required",

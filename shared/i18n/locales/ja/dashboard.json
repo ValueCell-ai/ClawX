@@ -5,10 +5,6 @@
     "uptime": "稼働時間",
     "port": "ポート: {{port}}",
     "pid": "PID: {{pid}}",
-    "connectedOf": "{{total}} 中 {{connected}} 接続済み",
-    "enabledOf": "{{total}} 中 {{enabled}} 有効",
-    "sinceRestart": "前回の再起動から",
-    "gatewayNotRunning": "ゲートウェイが停止中",
     "models": {
         "title": "AI モデル",
         "subtitle": "チャット・音声・画像モデルを管理し、利用状況を確認します",
@@ -19,23 +15,8 @@
             "usage": "使用量"
         }
     },
-    "quickActions": {
-        "title": "クイックアクション",
-        "description": "よく使うタスクとショートカット",
-        "addProvider": "プロバイダー追加",
-        "addChannel": "チャンネル追加",
-        "createCron": "定期タスク作成",
-        "installSkill": "スキルをインストール",
-        "openChat": "チャットを開く",
-        "settings": "設定",
-        "devConsole": "開発者コンソール"
-    },
-    "connectedChannels": "接続済みチャンネル",
     "noChannels": "チャンネルが設定されていません",
-    "addFirst": "最初のチャンネルを追加",
-    "activeSkills": "アクティブなスキル",
     "noSkills": "有効なスキルがありません",
-    "enableSome": "スキルを有効にする",
     "more": "+{{count}} 件",
     "recentTokenHistory": {
         "title": "最近のトークン使用量",
@@ -93,16 +74,13 @@
     },
     "imageGeneration": {
         "title": "画像生成",
-        "description": "image_generate ツール用に、チャットプロバイダーとは独立した OpenAI Images 互換エンドポイントを 1 つ設定します。",
         "timeout": "タイムアウト（ms）",
         "defaultAgent": "デフォルト",
         "testAgent": "テスト用エージェント",
         "testButton": "テスト生成",
         "testing": "生成中…",
         "save": "保存",
-        "saving": "保存中…",
         "clear": "サービスを削除",
-        "clearing": "クリア中…",
         "clearConfirmTitle": "画像生成サービスを削除しますか？",
         "clearConfirmMessage": "カスタム画像エンドポイント、モデル設定、保存済み API キーを削除します。チャットプロバイダーには影響しません。",
         "clearConfirmAction": "削除",
@@ -117,18 +95,11 @@
         },
         "openAiRelay": {
             "title": "カスタム画像エンドポイント",
-            "description": "画像生成を専用の OpenAI Images 互換エンドポイント（/v1/images/generations）へ送ります。チャットプロバイダーは変更しません。",
-            "baseUrl": "画像 Base URL",
-            "baseUrlHint": "例: https://api.example.com/v1 — /v1 が無い場合は自動付与します。",
             "apiKey": "API キー",
-            "apiKeyPlaceholder": "sk-...",
-            "apiKeyPlaceholderConfigured": "設定済み — 空欄のままなら変更しません",
-            "model": "モデル名"
+            "apiKeyPlaceholder": "sk-..."
         },
         "errors": {
             "invalidTimeout": "タイムアウトは正の数である必要があります",
-            "relayBaseUrlRequired": "画像生成 Base URL を入力してください",
-            "relayApiKeyRequired": "API キーを入力してください",
             "relayModelRequired": "モデル名が必要です",
             "relayModelInvalid": "gpt-image-2 のようなモデル名のみを入力してください。provider/model は入力しないでください。"
         }

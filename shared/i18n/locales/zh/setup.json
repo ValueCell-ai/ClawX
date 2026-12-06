@@ -47,8 +47,7 @@
             "checking": "检查中...",
             "success": "Node.js 可用",
             "error": "失败",
-            "gatewayRunning": "运行在端口 {{port}}",
-            "packageReady": "OpenClaw 包已就绪"
+            "gatewayRunning": "运行在端口 {{port}}"
         },
         "issue": {
             "title": "检测到环境问题",
@@ -63,38 +62,10 @@
     },
     "provider": {
         "label": "模型提供商",
-        "selectPlaceholder": "选择提供商...",
         "baseUrl": "基础 URL",
-        "modelId": "模型 ID",
-        "modelIdDesc": "提供商的模型标识符（例如 deepseek-ai/DeepSeek-V3）",
-        "codePlanPreset": "Code Plan 预设",
-        "codePlanMode": "Code Plan",
-        "useCodePlanPreset": "使用 Ark Code Plan 预设",
-        "codePlanPresetDesc": "Code Plan 使用 {{baseUrl}} 与模型 {{modelId}}。请勿把通用 API 端点用于 Code Plan 流量。",
-        "codePlanDoc": "Code Plan 文档",
-        "protocol": "协议",
-        "protocols": {
-            "openaiCompletions": "OpenAI Chat Completions",
-            "openaiResponses": "OpenAI Responses",
-            "anthropic": "Anthropic 兼容"
-        },
-        "apiKey": "API 密钥",
         "save": "保存",
-        "validateSave": "验证并保存",
         "valid": "提供商配置成功",
-        "invalid": "无效的 API 密钥",
-        "storedLocally": "您的 API 密钥存储在本地机器上。"
-    },
-    "channel": {
-        "title": "连接消息渠道",
-        "subtitle": "选择要连接 AI 助手的平台。您可以稍后在设置中添加更多渠道。",
-        "configure": "配置 {{name}}",
-        "howTo": "如何连接：",
-        "viewDocs": "查看文档",
-        "validationError": "验证失败",
-        "connected": "{{name}} 已连接",
-        "connectedDesc": "您的渠道已配置。将在网关启动时连接。",
-        "configureAnother": "配置另一个渠道"
+        "invalid": "无效的 API 密钥"
     },
     "installing": {
         "title": "安装必要组件",
@@ -114,7 +85,6 @@
     "complete": {
         "title": "设置完成！",
         "subtitle": "ClawX 已配置并准备就绪。您现在可以开始与您的 AI 助手聊天了。",
-        "provider": "AI 提供商",
         "components": "组件",
         "gateway": "网关",
         "running": "运行中",
@@ -123,7 +93,6 @@
     "nav": {
         "next": "下一步",
         "back": "返回",
-        "skipStep": "跳过此步骤",
         "skipSetup": "跳过设置",
         "getStarted": "开始使用"
     },

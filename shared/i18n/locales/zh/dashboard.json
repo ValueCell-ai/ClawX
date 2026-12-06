@@ -5,10 +5,6 @@
     "uptime": "运行时间",
     "port": "端口: {{port}}",
     "pid": "PID: {{pid}}",
-    "connectedOf": "{{connected}} / {{total}} 已连接",
-    "enabledOf": "{{enabled}} / {{total}} 已启用",
-    "sinceRestart": "自上次重启",
-    "gatewayNotRunning": "网关未运行",
     "models": {
         "title": "AI 模型",
         "subtitle": "管理对话、语音和图像模型，查看使用情况",
@@ -19,23 +15,8 @@
             "usage": "用量"
         }
     },
-    "quickActions": {
-        "title": "快捷操作",
-        "description": "常用任务和快捷方式",
-        "addProvider": "添加模型供应商",
-        "addChannel": "添加频道",
-        "createCron": "创建定时任务",
-        "installSkill": "安装技能",
-        "openChat": "打开聊天",
-        "settings": "设置",
-        "devConsole": "开发者控制台"
-    },
-    "connectedChannels": "已连接频道",
     "noChannels": "未配置频道",
-    "addFirst": "添加你的第一个频道",
-    "activeSkills": "已启用技能",
     "noSkills": "未启用技能",
-    "enableSome": "启用一些技能",
     "more": "+{{count}} 更多",
     "recentTokenHistory": {
         "title": "最近 Token 消耗",
@@ -93,16 +74,13 @@
     },
     "imageGeneration": {
         "title": "图像生成",
-        "description": "为 image_generate 工具配置一个自定义 OpenAI Images 兼容端点。它与聊天 Provider 完全独立。",
         "timeout": "超时（毫秒）",
         "defaultAgent": "默认",
         "testAgent": "使用 Agent 测试",
         "testButton": "测试生成",
         "testing": "生成中…",
         "save": "保存",
-        "saving": "保存中…",
         "clear": "删除服务",
-        "clearing": "清除中…",
         "clearConfirmTitle": "删除图像生成服务？",
         "clearConfirmMessage": "将删除服务、模型设置和已保存的 API 密钥，不影响对话模型服务。",
         "clearConfirmAction": "删除",
@@ -117,18 +95,11 @@
         },
         "openAiRelay": {
             "title": "自定义服务",
-            "description": "将生图请求发往独立的 OpenAI Images 兼容端点（/v1/images/generations），不会改变任何聊天 Provider。",
-            "baseUrl": "生图 Base URL",
-            "baseUrlHint": "例如 https://api.example.com/v1；未带 /v1 时会自动补全。",
             "apiKey": "API Key",
-            "apiKeyPlaceholder": "sk-...",
-            "apiKeyPlaceholderConfigured": "已配置，留空则不修改",
-            "model": "模型名"
+            "apiKeyPlaceholder": "sk-..."
         },
         "errors": {
             "invalidTimeout": "超时必须为正数",
-            "relayBaseUrlRequired": "请填写生图 Base URL",
-            "relayApiKeyRequired": "请填写 API Key",
             "relayModelRequired": "请填写模型名",
             "relayModelInvalid": "请只填写模型名，例如 gpt-image-2；不要填写 provider/model。"
         }

@@ -20,24 +20,9 @@
     "launchAtStartupDesc": "登录系统后自动启动 ClawX"
   },
   "aiProviders": {
-    "title": "模型服务",
     "description": "管理用于文本对话的模型提供商与可用模型。",
     "overview": {
-      "title": "提供商账户",
-      "description": "这里汇总当前已配置的 provider 账户与模型信息。",
-      "noModelSelected": "未选择模型",
-      "multiAccountReady": "支持多账户",
-      "singletonVendor": "单例提供商"
-    },
-    "authModes": {
-      "apiKey": "API 密钥",
-      "oauthDevice": "OAuth 设备登录",
-      "oauthBrowser": "OAuth 浏览器登录",
-      "local": "本地"
-    },
-    "sections": {
-      "model": "模型配置",
-      "fallback": "回退配置"
+      "noModelSelected": "未选择模型"
     },
     "add": "添加服务",
     "custom": "自定义",
@@ -63,7 +48,6 @@
       "modelId": "模型 ID",
       "configuredModels": "已配置模型",
       "singleModelHint": "仅支持一个模型 ID。",
-      "modelIdEditDisabled": "模型 ID 创建后不可修改。如需使用其他模型 ID，请删除此 Provider 后重新添加。",
       "connectionPreset": "连接预设",
       "generalApiPreset": "通用 API",
       "codePlanMode": "Code Plan",
@@ -72,7 +56,6 @@
       "advancedConfig": "高级配置",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "留空使用默认值",
-      "fallbackModels": "回退模型",
       "fallbackProviders": "跨 Provider 回退",
       "fallbackModelIds": "同 Provider 回退模型 ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
@@ -84,25 +67,14 @@
       "serviceList": "模型服务",
       "customService": "自定义服务",
       "customDoc": "查看文档",
-      "validate": "验证",
-      "failed": "失败",
-      "search": "搜索提供商…",
       "close": "关闭",
       "showKey": "显示 API 密钥",
-      "hideKey": "隐藏 API 密钥",
-      "noResults": "未找到匹配的提供商"
+      "hideKey": "隐藏 API 密钥"
     },
     "card": {
-      "default": "默认",
-      "configured": "已配置",
       "noKey": "未设置 API 密钥",
-      "none": "无",
-      "fallbacks_one": "回退：{{names}}",
-      "fallbacks_other": "回退（{{count}} 个）：{{names}}",
-      "setDefault": "设为默认",
       "editKey": "编辑配置",
-      "delete": "删除提供商",
-      "more": "更多操作"
+      "delete": "删除提供商"
     },
     "protocols": {
       "openai": "OpenAI 兼容",
@@ -115,7 +87,6 @@
       "failedAdd": "添加提供商失败",
       "deleted": "提供商已删除",
       "failedDelete": "删除提供商失败",
-      "defaultUpdated": "默认提供商已更新",
       "failedDefault": "设置默认失败",
       "updated": "提供商已更新",
       "failedUpdate": "更新提供商失败",
@@ -132,10 +103,8 @@
       "getApiKey": "获取 API 密钥",
       "openLoginPage": "打开登录页面",
       "waitingApproval": "等待授权…",
-      "cancel": "取消",
       "codeCopied": "代码已复制到剪贴板",
       "authFailed": "认证失败",
-      "browserFlowUnavailable": "该提供商的浏览器 OAuth 登录链路暂未接通。",
       "tryAgain": "重试",
       "enterDeviceCode": "在登录页输入此授权码。",
       "requestingCode": "正在获取授权码…",
@@ -167,11 +136,8 @@
     "proxySave": "保存代理设置",
     "proxyFieldsHint": "留空时继承默认；只填 host:port 时按 HTTP 处理。",
     "proxyHttpServer": "HTTP 代理",
-    "proxyHttpServerHelp": "HTTP 请求的高级覆盖项。留空时使用“代理服务器”。",
     "proxyHttpsServer": "HTTPS 代理",
-    "proxyHttpsServerHelp": "HTTPS 请求的高级覆盖项。留空时使用“代理服务器”。",
     "proxyAllServer": "ALL_PROXY / SOCKS",
-    "proxyAllServerHelp": "支持 SOCKS 的客户端和 Telegram 等协议的高级兜底代理。留空时使用“代理服务器”。",
     "proxyBypass": "绕过规则",
     "proxyBypassHelp": "使用分号、逗号或换行分隔需要直连的主机。",
     "proxySaved": "代理设置已保存",
@@ -179,11 +145,7 @@
   },
   "updates": {
     "title": "更新",
-    "description": "保持 ClawX 最新",
     "autoCheck": "启动时检查更新",
-    "autoCheckDesc": "启动时检查更新",
-    "autoDownload": "更新提示",
-    "autoDownloadDesc": "发现新版本时显示通知；仅在您选择更新后才下载",
     "status": {
       "checking": "正在检查更新...",
       "downloading": "正在下载更新...",
@@ -215,12 +177,9 @@
       "downloadedTitle": "ClawX 更新已就绪",
       "downloadedDescription": "v{{version}} 已下载完成。重启即可安装。",
       "unknownVersion": "新版本"
-    },
-    "help": "ClawX 会自动检查更新，并在下载或安装前提示您确认。"
+    }
   },
   "advanced": {
-    "title": "高级",
-    "description": "高级选项",
     "devMode": "开发者模式",
     "telemetry": "匿名使用数据收集",
     "telemetryDesc": "提供匿名的基础使用数据，协助改进 ClawX",
@@ -320,9 +279,6 @@
     "revealFailed": "无法在文件夹中显示问题现场 ZIP"
   },
   "about": {
-    "title": "关于",
-    "appName": "ClawX",
-    "tagline": "图形化 AI 助手",
     "basedOn": "基于 OpenClaw",
     "version": "版本 {{version}}",
     "docs": "官网",
@@ -331,7 +287,6 @@
   },
   "asr": {
     "title": "语音转写",
-    "description": "配置用于输入框语音听写的语音转写服务，支持兼容 OpenAI Audio Transcriptions 或 Chat Completions 协议的端点。",
     "protocol": {
       "label": "API 类型",
       "transcriptions": "OpenAI Audio Transcriptions",
@@ -403,7 +358,6 @@
     "editService": "编辑模型服务",
     "editServiceHint": "管理服务连接和访问凭据。",
     "configure": "配置",
-    "editConfiguration": "编辑配置",
     "notConfigured": "尚未配置模型",
     "configured": "配置已保存",
     "needsConfiguration": "待配置",

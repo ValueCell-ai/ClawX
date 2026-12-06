@@ -1,14 +1,7 @@
 {
-    "gatewayNotRunning": "Local service is not running",
-    "gatewayRequired": "This feature needs the local service. It starts automatically, or you can manage it in Settings → Advanced.",
     "welcome": {
         "title": "ClawX Chat",
         "subtitle": "What would you like to get done?",
-        "askQuestions": "Handle Tasks",
-        "askQuestionsDesc": "Work on task-oriented requests",
-        "creativeTasks": "Continuous Execution",
-        "creativeTasksDesc": "Keep running through multi-step work",
-        "brainstorming": "Multi-Agent Parallel",
         "skills": {
             "docx": "Documents",
             "xlsx": "Spreadsheets",
@@ -24,12 +17,8 @@
     "scrollToLatest": "Back to bottom",
     "newSession": "New conversation",
     "toolbar": {
-        "refresh": "Refresh chat",
         "currentAgent": "{{agent}}",
         "workspace": "Workspace"
-    },
-    "generatedFiles": {
-        "openFolder": "Open folder"
     },
     "fileActivity": {
         "created": "Created",
@@ -51,9 +40,6 @@
         "showInFileManager": "Show in file manager",
         "openWithFailed": "Could not open file with the selected application",
         "revealFailed": "Could not show file in its folder"
-    },
-    "runError": {
-        "title": "Model call failed"
     },
     "acp": {
         "thought": "Thought",
@@ -167,14 +153,12 @@
             "browser": "Workspace"
         },
         "actions": {
-            "back": "Back to list",
             "maximize": "Maximize workspace panel",
             "restore": "Restore workspace panel"
         },
         "changes": {
             "heading": "Task changes ({{count}})",
             "empty": "No changes in this conversation",
-            "selectFileHint": "Click a file card in the chat or “View changes” to open a diff.",
             "changeRecord": "Change {{number}}",
             "diffUnavailable": "Diff unavailable for this change.",
             "emptyHint": "Files created, modified or deleted during this conversation will appear here."
@@ -233,14 +217,7 @@
             "cancel": "Cancel"
         },
         "pdf": {
-            "loadFailed": "Failed to load PDF: {{error}}",
-            "prev": "Previous page",
-            "next": "Next page",
-            "zoomIn": "Zoom in",
-            "zoomOut": "Zoom out",
-            "zoomReset": "Fit to width",
-            "pageInputAria": "Current page",
-            "singlePageHint": "Use the toolbar to switch between {{total}} pages"
+            "loadFailed": "Failed to load PDF: {{error}}"
         },
         "docx": {
             "loadFailed": "Word document failed to load"
@@ -264,11 +241,7 @@
     "workspace": {
         "title": "Workspace",
         "defaultLabel": "Default workspace",
-        "header": "Agent: {{agent}} · Directory: {{directory}}",
-        "freshBadge": "Updated this run",
-        "pickFile": "Select a file from the left to preview",
         "empty": "Workspace is empty or inaccessible",
-        "truncated": "Directory truncated — only the first 5000 entries shown",
         "unavailable": {
             "title": "Workspace unavailable",
             "description": "This folder may have been moved or deleted. Choose an existing folder to continue: {{path}}",
@@ -390,7 +363,6 @@
         "loadMore": "Load more",
         "aiReplying": "AI is replying",
         "unreadReply": "Unread reply",
-        "subagent": "Subagent",
         "loadMoreForWorkspace": "Load {{count}} more sessions in {{workspace}}",
         "workspaceToggle": "Toggle workspace {{workspace}}",
         "renameWorkspace": "Rename workspace {{workspace}}",
@@ -416,12 +388,6 @@
         "pinFailed": "Could not save pinned tasks. Please try again.",
         "taskActions": "Actions for {{title}}",
         "lastRunFailed": "Last run did not complete"
-    },
-    "historyBuckets": {
-        "today": "Today",
-        "withinWeek": "Last 7 days",
-        "withinMonth": "Last 30 days",
-        "older": "Older"
     },
     "questionDirectory": {
         "title": "Question directory",

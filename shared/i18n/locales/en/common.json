@@ -36,25 +36,19 @@
   "sidebar": {
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "chat": "Chat",
     "newChat": "New task",
     "cronTasks": "Cron Tasks",
     "skills": "Skills",
     "agents": "Assistants",
     "channels": "Messaging remote",
-    "dashboard": "Dashboard",
     "settings": "Settings",
-    "devConsole": "Developer Console",
     "models": "AI models",
     "deleteSessionConfirm": "Delete \"{{label}}\"?",
-    "openClawPage": "OpenClaw console",
     "renameSession": "Rename",
     "deleteSession": "Delete",
     "renameSessionPlaceholder": "Session title",
     "saveSessionRename": "Save session title",
-    "cancelSessionRename": "Cancel renaming",
-    "imageGeneration": "Image Generation",
-    "capabilities": "Assistants & skills"
+    "cancelSessionRename": "Cancel renaming"
   },
   "actions": {
     "save": "Save",
@@ -64,16 +58,8 @@
     "refresh": "Refresh",
     "close": "Close",
     "copy": "Copy",
-    "search": "Search",
     "confirm": "Confirm",
-    "dismiss": "Dismiss",
     "install": "Install",
-    "uninstall": "Uninstall",
-    "enable": "Enable",
-    "disable": "Disable",
-    "back": "Back",
-    "next": "Next",
-    "skip": "Skip",
     "restart": "Restart",
     "show": "Show",
     "hide": "Hide",
@@ -98,9 +84,6 @@
     "saving": "Saving..."
   },
   "gateway": {
-    "notRunning": "Local service is not running",
-    "notRunningDesc": "This feature needs the local service. It starts automatically, or you can manage it in Settings → Advanced.",
-    "restarting": "Local service restarting",
-    "warning": "Local service is not running"
+    "restarting": "Local service restarting"
   }
 }

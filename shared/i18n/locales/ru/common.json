@@ -36,25 +36,19 @@
   "sidebar": {
     "collapseSidebar": "Свернуть боковую панель",
     "expandSidebar": "Развернуть боковую панель",
-    "chat": "Чат",
     "newChat": "Новая задача",
     "cronTasks": "Расписание",
     "skills": "Навыки",
     "agents": "Помощники",
     "channels": "Управление через мессенджеры",
-    "dashboard": "Панель",
     "settings": "Настройки",
-    "devConsole": "Консоль разработчика",
     "models": "Модели ИИ",
     "deleteSessionConfirm": "Удалить \"{{label}}\"?",
-    "openClawPage": "Консоль OpenClaw",
     "renameSession": "Переименовать",
     "deleteSession": "Удалить",
     "renameSessionPlaceholder": "Название сессии",
     "saveSessionRename": "Сохранить название",
-    "cancelSessionRename": "Отменить переименование",
-    "imageGeneration": "Генерация изображений",
-    "capabilities": "Помощники и навыки"
+    "cancelSessionRename": "Отменить переименование"
   },
   "actions": {
     "save": "Сохранить",
@@ -64,16 +58,8 @@
     "refresh": "Обновить",
     "close": "Закрыть",
     "copy": "Копировать",
-    "search": "Поиск",
     "confirm": "Подтвердить",
-    "dismiss": "Отклонить",
     "install": "Установить",
-    "uninstall": "Удалить",
-    "enable": "Включить",
-    "disable": "Выключить",
-    "back": "Назад",
-    "next": "Далее",
-    "skip": "Пропустить",
     "restart": "Перезапустить",
     "show": "Показать",
     "hide": "Скрыть",
@@ -98,9 +84,6 @@
     "saving": "Сохранение..."
   },
   "gateway": {
-    "notRunning": "Локальная служба не запущена",
-    "notRunningDesc": "Для этой функции нужна локальная служба. Она запускается автоматически; настройки доступны в разделе Настройки → Дополнительно.",
-    "restarting": "Перезапуск локальной службы",
-    "warning": "Локальная служба не запущена"
+    "restarting": "Перезапуск локальной службы"
   }
 }

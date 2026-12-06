@@ -4,9 +4,7 @@
     "refresh": "刷新",
     "addChannel": "连接消息应用",
     "stats": {
-        "total": "应用总数",
-        "connected": "已连接",
-        "disconnected": "未连接"
+        "total": "应用总数"
     },
     "gatewayWarning": "本地服务尚未启动，启动后即可连接消息应用。",
     "availableChannels": "可用消息应用",
@@ -15,10 +13,8 @@
     "available": "可用消息应用",
     "availableDesc": "连接一个新的消息应用",
     "configured": "已连接的应用",
-    "configuredDesc": "管理已完成配置的消息应用",
     "configuredBadge": "已配置",
     "deleteConfirm": "确定要从 ClawX 移除此应用及其所有账号吗？",
-    "showAll": "显示全部",
     "toast": {
         "whatsappConnected": "WhatsApp 连接成功",
         "whatsappFailed": "WhatsApp 连接失败: {{error}}",
@@ -49,8 +45,6 @@
         "delete": "删除账号",
         "deleteChannel": "移除应用",
         "deleteConfirm": "确定要删除该账号吗？",
-        "default": "当前默认",
-        "setDefault": "设为应用默认账号",
         "bindAgentLabel": "交给哪位助手",
         "unassigned": "未绑定",
         "mainAccount": "主账号",
@@ -60,14 +54,6 @@
         "invalidId": "账号 ID 不能为空",
         "invalidCanonicalId": "账号 ID 仅支持小写字母、数字、连字符和下划线；必须以字母或数字开头，且最长 64 个字符。",
         "idLabel": "ID: {{id}}",
-        "boundTo": "绑定对象：{{agent}}",
-        "handledBy": "由 {{agent}} 处理",
-        "bindingStatusLabel": "绑定状态：{{status}}",
-        "connectionStatusLabel": "连接状态：{{status}}",
-        "bindingStatus": {
-            "bound": "已绑定",
-            "unbound": "未绑定"
-        },
         "connectionStatus": {
             "connected": "已连接",
             "connecting": "连接中",
@@ -75,7 +61,6 @@
             "disconnected": "未连接",
             "error": "连接失败"
         },
-        "accountIdPrompt": "请输入该应用的新账号 ID",
         "accountIdExists": "账号 ID {{accountId}} 已存在"
     },
     "dialog": {
@@ -92,17 +77,13 @@
         "whatsappScanHint": "在手机 WhatsApp 中打开「已关联的设备」→「关联设备」，扫描下方二维码。",
         "refreshCode": "刷新代码",
         "loadingConfig": "正在加载配置...",
-        "existingHint": "您已配置过此应用",
         "howToConnect": "如何连接",
         "viewDocs": "查看文档",
         "channelName": "应用名称",
         "channelNamePlaceholder": "我的 {{name}}",
-        "enableChannel": "启用应用",
-        "enableChannelDesc": "关闭后会保存配置，但不会启动该应用",
         "credentialsVerified": "凭证已验证",
         "validationFailed": "验证失败",
         "warnings": "警告",
-        "back": "返回",
         "validating": "正在验证...",
         "validateConfig": "验证配置",
         "generatingQR": "正在生成二维码...",
@@ -137,10 +118,7 @@
         "validationErrors": {
             "feishuAppIdRequired": "请填写 App ID。",
             "feishuAppSecretRequired": "请填写 App Secret。",
-            "feishuAppSecretReenter": "请重新输入 App Secret 后再更新。Gateway 运行时不会回显已保存的密钥。",
-            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同。请到飞书开发者后台 → 凭证与基础信息 复制 App Secret。",
-            "feishuRejected": "飞书拒绝了该凭证：{{error}}。请核对开发者后台中的 App ID / App Secret。",
-            "feishuConnectionError": "无法连接飞书验证凭证：{{error}}"
+            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同。请到飞书开发者后台 → 凭证与基础信息 复制 App Secret。"
         }
     },
     "health": {

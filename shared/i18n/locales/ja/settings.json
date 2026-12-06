@@ -20,24 +20,9 @@
     "launchAtStartupDesc": "ログイン時に ClawX を自動的に起動します"
   },
   "aiProviders": {
-    "title": "モデルサービス",
     "description": "テキスト会話に使用するプロバイダーと利用可能なモデルを管理します。",
     "overview": {
-      "title": "プロバイダーアカウント",
-      "description": "現在設定されているプロバイダーアカウントとモデルの概要です。",
-      "noModelSelected": "モデル未選択",
-      "multiAccountReady": "複数アカウント対応",
-      "singletonVendor": "単一アカウントのプロバイダー"
-    },
-    "authModes": {
-      "apiKey": "API キー",
-      "oauthDevice": "OAuth デバイス",
-      "oauthBrowser": "OAuth ブラウザ",
-      "local": "ローカル"
-    },
-    "sections": {
-      "model": "モデル設定",
-      "fallback": "フォールバック設定"
+      "noModelSelected": "モデル未選択"
     },
     "add": "サービスを追加",
     "custom": "カスタム",
@@ -63,7 +48,6 @@
       "modelId": "モデル ID",
       "configuredModels": "設定済みモデル",
       "singleModelHint": "モデル ID は 1 つのみ指定できます。",
-      "modelIdEditDisabled": "モデル ID は作成後に変更できません。別のモデル ID を使用するには、このプロバイダーを削除して再度追加してください。",
       "connectionPreset": "接続プリセット",
       "generalApiPreset": "汎用 API",
       "codePlanMode": "Code Plan",
@@ -72,7 +56,6 @@
       "advancedConfig": "詳細設定",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "空欄の場合は既定値を使用",
-      "fallbackModels": "フォールバックモデル",
       "fallbackProviders": "別プロバイダーへのフォールバック",
       "fallbackModelIds": "同一プロバイダーのフォールバックモデル ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
@@ -84,25 +67,14 @@
       "serviceList": "モデルサービス",
       "customService": "カスタムサービス",
       "customDoc": "ドキュメント",
-      "validate": "検証",
-      "failed": "失敗",
-      "search": "プロバイダーを検索…",
       "close": "閉じる",
       "showKey": "API キーを表示",
-      "hideKey": "API キーを非表示",
-      "noResults": "一致するプロバイダーがありません"
+      "hideKey": "API キーを非表示"
     },
     "card": {
-      "default": "デフォルト",
-      "configured": "構成済み",
       "noKey": "API キー未設定",
-      "none": "なし",
-      "fallbacks_one": "フォールバック: {{names}}",
-      "fallbacks_other": "フォールバック ({{count}}): {{names}}",
-      "setDefault": "デフォルトに設定",
       "editKey": "設定を編集",
-      "delete": "プロバイダーを削除",
-      "more": "その他の操作"
+      "delete": "プロバイダーを削除"
     },
     "protocols": {
       "openai": "OpenAI 互換",
@@ -115,7 +87,6 @@
       "failedAdd": "プロバイダーの追加に失敗しました",
       "deleted": "プロバイダーが削除されました",
       "failedDelete": "プロバイダーの削除に失敗しました",
-      "defaultUpdated": "デフォルトプロバイダーが更新されました",
       "failedDefault": "デフォルトの設定に失敗しました",
       "updated": "プロバイダーが更新されました",
       "failedUpdate": "プロバイダーの更新に失敗しました",
@@ -132,10 +103,8 @@
       "getApiKey": "API キーを取得",
       "openLoginPage": "ログインページを開く",
       "waitingApproval": "承認を待っています…",
-      "cancel": "キャンセル",
       "codeCopied": "コードをクリップボードにコピーしました",
       "authFailed": "認証に失敗しました",
-      "browserFlowUnavailable": "このプロバイダーのブラウザ OAuth はまだ接続されていません。",
       "tryAgain": "再試行",
       "enterDeviceCode": "ログインページでこの認証コードを入力してください。",
       "requestingCode": "認証コードを取得中…",
@@ -167,11 +136,8 @@
     "proxySave": "プロキシ設定を保存",
     "proxyFieldsHint": "空欄はデフォルトを継承します。host:port のみの場合は HTTP として扱います。",
     "proxyHttpServer": "HTTP プロキシ",
-    "proxyHttpServerHelp": "HTTP リクエスト用の高度な上書き設定です。空欄の場合はプロキシサーバーを使用します。",
     "proxyHttpsServer": "HTTPS プロキシ",
-    "proxyHttpsServerHelp": "HTTPS リクエスト用の高度な上書き設定です。空欄の場合はプロキシサーバーを使用します。",
     "proxyAllServer": "ALL_PROXY / SOCKS",
-    "proxyAllServerHelp": "SOCKS 対応クライアントや Telegram など向けの高度なフォールバックです。空欄の場合はプロキシサーバーを使用します。",
     "proxyBypass": "バイパスルール",
     "proxyBypassHelp": "直接接続するホストをセミコロン、カンマ、または改行で区切って指定します。",
     "proxySaved": "プロキシ設定を保存しました",
@@ -179,11 +145,7 @@
   },
   "updates": {
     "title": "アップデート",
-    "description": "ClawX を最新に保つ",
     "autoCheck": "起動時に更新を確認",
-    "autoCheckDesc": "起動時に更新を確認",
-    "autoDownload": "更新通知",
-    "autoDownloadDesc": "新しいバージョンが見つかったら通知し、選択後にのみダウンロードします",
     "status": {
       "checking": "更新を確認中...",
       "downloading": "更新をダウンロード中...",
@@ -215,12 +177,9 @@
       "downloadedTitle": "ClawX の更新準備ができました",
       "downloadedDescription": "バージョン v{{version}} のダウンロードが完了しました。再起動してインストールしてください。",
       "unknownVersion": "新しい"
-    },
-    "help": "ClawX は自動的に更新を確認し、ダウンロードやインストールの前に通知します。"
+    }
   },
   "advanced": {
-    "title": "詳細設定",
-    "description": "上級ユーザー向けオプション",
     "devMode": "開発者モード",
     "telemetry": "匿名利用データの収集",
     "telemetryDesc": "匿名の基本的な利用データを提供し、ClawX の改善に協力します",
@@ -320,9 +279,6 @@
     "revealFailed": "問題調査レポートをフォルダーに表示できませんでした"
   },
   "about": {
-    "title": "バージョン情報",
-    "appName": "ClawX",
-    "tagline": "グラフィカル AI アシスタント",
     "basedOn": "OpenClaw ベース",
     "version": "バージョン {{version}}",
     "docs": "公式サイト",
@@ -331,7 +287,6 @@
   },
   "asr": {
     "title": "音声入力",
-    "description": "入力欄での音声入力に使う音声認識プロバイダーを設定します。OpenAI Audio Transcriptions または Chat Completions プロトコル互換のエンドポイントに対応しています。",
     "protocol": {
       "label": "API タイプ",
       "transcriptions": "OpenAI Audio Transcriptions",
@@ -403,7 +358,6 @@
     "editService": "モデルサービスを編集",
     "editServiceHint": "接続先と認証情報を管理します。",
     "configure": "設定する",
-    "editConfiguration": "設定を編集",
     "notConfigured": "モデルは未設定です",
     "configured": "設定を保存済み",
     "needsConfiguration": "設定が必要です",

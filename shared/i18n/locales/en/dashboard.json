@@ -5,10 +5,6 @@
     "uptime": "Uptime",
     "port": "Port: {{port}}",
     "pid": "PID: {{pid}}",
-    "connectedOf": "{{connected}} of {{total}} connected",
-    "enabledOf": "{{enabled}} of {{total}} enabled",
-    "sinceRestart": "Since last restart",
-    "gatewayNotRunning": "Gateway not running",
     "models": {
         "title": "AI models",
         "subtitle": "Manage chat, voice, and image models and review usage",
@@ -19,23 +15,8 @@
             "usage": "Usage"
         }
     },
-    "quickActions": {
-        "title": "Quick Actions",
-        "description": "Common tasks and shortcuts",
-        "addProvider": "Add Provider",
-        "addChannel": "Add Channel",
-        "createCron": "Create Cron",
-        "installSkill": "Install Skill",
-        "openChat": "Open Chat",
-        "settings": "Settings",
-        "devConsole": "Dev Console"
-    },
-    "connectedChannels": "Connected Channels",
     "noChannels": "No channels configured",
-    "addFirst": "Add your first channel",
-    "activeSkills": "Active Skills",
     "noSkills": "No skills enabled",
-    "enableSome": "Enable some skills",
     "more": "+{{count}} more",
     "recentTokenHistory": {
         "title": "Recent Token Usage",
@@ -93,16 +74,13 @@
     },
     "imageGeneration": {
         "title": "Image Generation",
-        "description": "Configure one custom OpenAI Images-compatible endpoint for the image_generate tool. It is independent from chat providers.",
         "timeout": "Timeout (ms)",
         "defaultAgent": "default",
         "testAgent": "Test as agent",
         "testButton": "Test generate",
         "testing": "Generating…",
         "save": "Save",
-        "saving": "Saving…",
         "clear": "Delete service",
-        "clearing": "Clearing…",
         "clearConfirmTitle": "Delete image generation service?",
         "clearConfirmMessage": "This removes the custom image endpoint, model selection, and stored API key. Chat providers are not affected.",
         "clearConfirmAction": "Delete",
@@ -117,18 +95,11 @@
         },
         "openAiRelay": {
             "title": "Custom image endpoint",
-            "description": "Send image generation to a dedicated OpenAI Images-compatible endpoint (/v1/images/generations). This does not change any chat provider.",
-            "baseUrl": "Image Base URL",
-            "baseUrlHint": "e.g. https://api.example.com/v1 — /v1 is appended automatically when omitted.",
             "apiKey": "API key",
-            "apiKeyPlaceholder": "sk-...",
-            "apiKeyPlaceholderConfigured": "Already configured — leave blank to keep",
-            "model": "Model name"
+            "apiKeyPlaceholder": "sk-..."
         },
         "errors": {
             "invalidTimeout": "Timeout must be a positive number",
-            "relayBaseUrlRequired": "Image Base URL is required",
-            "relayApiKeyRequired": "API key is required",
             "relayModelRequired": "Model name is required",
             "relayModelInvalid": "Enter only the model name, for example gpt-image-2. Do not include provider/model."
         }

@@ -1,14 +1,7 @@
 {
-    "gatewayNotRunning": "ローカルサービスが停止中",
-    "gatewayRequired": "この機能にはローカルサービスが必要です。自動起動するか、設定 → 詳細設定で管理できます。",
     "welcome": {
         "title": "ClawX チャット",
         "subtitle": "今日は何を進めましょうか？",
-        "askQuestions": "タスク対応",
-        "askQuestionsDesc": "タスク指向の依頼に対応します",
-        "creativeTasks": "連続実行",
-        "creativeTasksDesc": "複数ステップの作業を継続して進めます",
-        "brainstorming": "マルチエージェント並列実行",
         "skills": {
             "docx": "文書作成",
             "xlsx": "表計算",
@@ -24,12 +17,8 @@
     "scrollToLatest": "最下部に戻る",
     "newSession": "新しい会話",
     "toolbar": {
-        "refresh": "チャットを更新",
         "currentAgent": "{{agent}}",
         "workspace": "ワークスペース"
-    },
-    "generatedFiles": {
-        "openFolder": "フォルダーを開く"
     },
     "fileActivity": {
         "created": "作成済み",
@@ -51,9 +40,6 @@
         "showInFileManager": "ファイルマネージャーに表示",
         "openWithFailed": "選択したアプリでファイルを開けませんでした",
         "revealFailed": "ファイルをフォルダーに表示できませんでした"
-    },
-    "runError": {
-        "title": "モデル呼び出しに失敗しました"
     },
     "acp": {
         "thought": "思考",
@@ -167,14 +153,12 @@
             "browser": "ワークスペース"
         },
         "actions": {
-            "back": "一覧に戻る",
             "maximize": "ワークスペースパネルを最大化",
             "restore": "ワークスペースパネルを元のサイズに戻す"
         },
         "changes": {
             "heading": "今回の変更（{{count}}）",
             "empty": "この会話には変更がありません",
-            "selectFileHint": "会話内のファイルカード、または「変更を表示」をクリックして diff を開きます。",
             "changeRecord": "変更 {{number}}",
             "diffUnavailable": "この変更の差分は利用できません。",
             "emptyHint": "この会話で作成・変更・削除したファイルがここに表示されます。"
@@ -233,14 +217,7 @@
             "cancel": "キャンセル"
         },
         "pdf": {
-            "loadFailed": "PDF の読み込みに失敗しました: {{error}}",
-            "prev": "前のページ",
-            "next": "次のページ",
-            "zoomIn": "拡大",
-            "zoomOut": "縮小",
-            "zoomReset": "幅に合わせる",
-            "pageInputAria": "現在のページ",
-            "singlePageHint": "ツールバーから {{total}} ページを切り替えできます"
+            "loadFailed": "PDF の読み込みに失敗しました: {{error}}"
         },
         "docx": {
             "loadFailed": "Word 文書の読み込みに失敗しました"
@@ -264,11 +241,7 @@
     "workspace": {
         "title": "ワークスペース",
         "defaultLabel": "既定のワークスペース",
-        "header": "Agent: {{agent}} · ディレクトリ: {{directory}}",
-        "freshBadge": "今回の実行で更新",
-        "pickFile": "左側のファイルを選択してプレビュー",
         "empty": "ワークスペースが空、またはアクセスできません",
-        "truncated": "ディレクトリが大きいため、5000 件までで切り詰めました",
         "unavailable": {
             "title": "ワークスペースを利用できません",
             "description": "このフォルダーは移動または削除された可能性があります。続行するには既存のフォルダーを選択してください: {{path}}",
@@ -390,7 +363,6 @@
         "loadMore": "もっと読み込む",
         "aiReplying": "AI が返信中",
         "unreadReply": "未読の返信",
-        "subagent": "サブエージェント",
         "loadMoreForWorkspace": "{{workspace}} でさらに {{count}} 件のセッションを読み込む",
         "workspaceToggle": "ワークスペース {{workspace}} を切り替え",
         "renameWorkspace": "ワークスペース {{workspace}} の名前を変更",
@@ -416,12 +388,6 @@
         "pinFailed": "ピン留めを保存できませんでした。もう一度お試しください。",
         "taskActions": "{{title}} の操作",
         "lastRunFailed": "前回の実行は完了していません"
-    },
-    "historyBuckets": {
-        "today": "今日",
-        "withinWeek": "過去7日間",
-        "withinMonth": "過去30日間",
-        "older": "それ以前"
     },
     "questionDirectory": {
         "title": "質問目次",
