@@ -5,7 +5,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Models } from '@/pages/Models/index';
 
 const hostApiFetchMock = vi.fn();
-const trackUiEventMock = vi.fn();
 
 const { gatewayState, settingsState } = vi.hoisted(() => ({
   gatewayState: {
@@ -39,10 +38,6 @@ vi.mock('@/lib/host-api', () => ({
       recentTokenHistory: () => hostApiFetchMock('/api/usage/recent-token-history'),
     },
   },
-}));
-
-vi.mock('@/lib/telemetry', () => ({
-  trackUiEvent: (...args: unknown[]) => trackUiEventMock(...args),
 }));
 
 vi.mock('@/components/settings/ProvidersSettings', () => ({

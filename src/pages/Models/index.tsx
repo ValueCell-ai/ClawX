@@ -9,7 +9,6 @@ import { useSettingsStore } from '@/stores/settings';
 import { useProviderStore } from '@/stores/providers';
 import { useAgentsStore } from '@/stores/agents';
 import { hostApi } from '@/lib/host-api';
-import { trackUiEvent } from '@/lib/telemetry';
 import { ProvidersSettings } from '@/components/settings/ProvidersSettings';
 import { ImageGenerationSettings } from '@/components/settings/ImageGenerationSettings';
 import { AsrSettings } from '@/components/settings/AsrSettings';
@@ -120,10 +119,6 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
   }, [fetchState.status]);
 
   useEffect(() => {
-    trackUiEvent('models.page_viewed');
-  }, []);
-
-  useEffect(() => {
     setSelectedManagementTab(requestedManagementTab);
   }, [requestedManagementTab]);
 
@@ -172,90 +167,38 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
     dispatchFetch({ type: 'start' });
     const generation = usageFetchGenerationRef.current + 1;
     usageFetchGenerationRef.current = generation;
-    const restartMarker = `${gatewayStatus.pid ?? 'na'}:${gatewayStatus.connectedAt ?? 'na'}`;
-    trackUiEvent('models.token_usage_fetch_started', {
-      generation,
-      restartMarker,
-    });
 
     // Safety timeout: if the fetch cycle hasn't resolved after 30 s,
     // force-resolve to "done" with empty data to avoid an infinite spinner.
     const safetyTimeout = setTimeout(() => {
       if (usageFetchGenerationRef.current !== generation) return;
-      trackUiEvent('models.token_usage_fetch_safety_timeout', {
-        generation,
-        restartMarker,
-      });
       dispatchFetch({ type: 'failed' });
     }, 30_000);
 
     const fetchUsageHistoryWithRetry = async (attempt: number) => {
-      trackUiEvent('models.token_usage_fetch_attempt', {
-        generation,
-        attempt,
-        restartMarker,
-      });
       try {
         const entries = await hostApi.usage.recentTokenHistory();
         if (usageFetchGenerationRef.current !== generation) return;
 
         const normalized = Array.isArray(entries) ? entries : [];
-        trackUiEvent('models.token_usage_fetch_succeeded', {
-          generation,
-          attempt,
-          records: normalized.length,
-          restartMarker,
-        });
 
         if (normalized.length === 0 && attempt < usageFetchMaxAttempts) {
-          trackUiEvent('models.token_usage_fetch_retry_scheduled', {
-            generation,
-            attempt,
-            reason: 'empty',
-            restartMarker,
-          });
           usageFetchTimerRef.current = setTimeout(() => {
             void fetchUsageHistoryWithRetry(attempt + 1);
           }, USAGE_FETCH_RETRY_DELAY_MS);
         } else {
-          if (normalized.length === 0) {
-            trackUiEvent('models.token_usage_fetch_exhausted', {
-              generation,
-              attempt,
-              reason: 'empty',
-              restartMarker,
-            });
-          }
           setUsageNow(Date.now());
           dispatchFetch({ type: 'done', data: normalized });
         }
-      } catch (error) {
+      } catch {
         if (usageFetchGenerationRef.current !== generation) return;
-        trackUiEvent('models.token_usage_fetch_failed_attempt', {
-          generation,
-          attempt,
-          restartMarker,
-          message: error instanceof Error ? error.message : String(error),
-        });
         if (attempt < usageFetchMaxAttempts) {
-          trackUiEvent('models.token_usage_fetch_retry_scheduled', {
-            generation,
-            attempt,
-            reason: 'error',
-            restartMarker,
-          });
           usageFetchTimerRef.current = setTimeout(() => {
             void fetchUsageHistoryWithRetry(attempt + 1);
           }, USAGE_FETCH_RETRY_DELAY_MS);
           return;
         }
         dispatchFetch({ type: 'failed' });
-        trackUiEvent('models.token_usage_fetch_exhausted', {
-          generation,
-          attempt,
-          reason: 'error',
-          restartMarker,
-        });
       }
     };
 

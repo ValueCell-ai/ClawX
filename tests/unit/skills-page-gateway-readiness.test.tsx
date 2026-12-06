@@ -65,10 +65,6 @@ vi.mock('@/lib/host-api', () => ({
   },
 }));
 
-vi.mock('@/lib/telemetry', () => ({
-  trackUiEvent: vi.fn(),
-}));
-
 vi.mock('@/extensions/registry', () => ({
   rendererExtensionRegistry: {
     getSkillDetailMetaComponents: () => [],
