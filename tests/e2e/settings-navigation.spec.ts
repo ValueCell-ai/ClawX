@@ -58,6 +58,10 @@ test('exposes core capabilities in the sidebar and separates app preferences', a
   await expect(settings.getByRole('complementary')).toHaveCount(0);
   const categories = settings.getByRole('tablist');
   await expect(categories).toHaveAttribute('aria-orientation', 'horizontal');
+  // General, Advanced and About must stay distinguishable at a glance: no shared glyph.
+  const tabIcons = await categories.locator('svg').evaluateAll((icons) => icons.map((icon) => icon.outerHTML));
+  expect(tabIcons).toHaveLength(3);
+  expect(new Set(tabIcons).size).toBe(3);
   await expect(categories.getByRole('tab', { selected: true, name: 'General' })).toBeVisible();
   await expect(settings.getByRole('tabpanel', { name: 'General' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('settings-general.png'), animations: 'disabled' });
@@ -80,21 +84,47 @@ test('exposes core capabilities in the sidebar and separates app preferences', a
   await page.getByRole('link', { name: 'Open advanced settings' }).click();
   await expect(page.getByTestId('settings-dev-mode-switch')).toBeVisible();
   await expect(page.getByTestId('settings-open-dev-console')).toHaveCount(0);
+  await expect(page.getByTestId('settings-app-logs-section')).toHaveCount(0);
+  await expect(page.getByTestId('settings-openclaw-dev-tools')).toHaveCount(0);
+  // Every ClawX-configuration row is developer content: locked, the collection is absent.
+  await expect(settings.getByTestId('settings-clawx-section')).toHaveCount(0);
   await page.getByTestId('settings-dev-mode-switch').click();
   await expect(page.getByTestId('settings-open-dev-console')).toBeVisible();
-  await expect(settings.getByRole('heading', { level: 2 })).toHaveText(['Service & privacy', 'Developer tools']);
-  const runtime = settings.getByTestId('settings-runtime-section');
+  // A standalone switch after Privacy gates the developer rows; collections group by owner.
+  await expect(settings.getByRole('heading', { level: 2 })).toHaveText(['Privacy', 'Developer tools', 'OpenClaw service', 'ClawX options']);
+  const openclawCard = settings.getByTestId('settings-openclaw-section');
+  const clawxCard = settings.getByTestId('settings-clawx-section');
+  await expect(settings.getByRole('region', { name: 'Privacy' }).locator('#settings-telemetry')).toBeVisible();
+  await expect(openclawCard.getByTestId('settings-gateway-section')).toBeVisible();
+  await expect(openclawCard.getByTestId('settings-proxy-section')).toBeVisible();
+  await expect(clawxCard.getByTestId('settings-proxy-section')).toHaveCount(0);
+  const runtime = openclawCard.getByTestId('settings-runtime-section');
   await expect(runtime.getByTestId('settings-open-dev-console')).toBeVisible();
   await expect(runtime.getByTestId('settings-developer-gateway-token')).toBeVisible();
-  const diagnostics = settings.getByTestId('settings-diagnostics-section');
-  await expect(diagnostics.getByRole('button', { name: 'Run Doctor', exact: true })).toBeVisible();
-  await expect(diagnostics.getByRole('button', { name: 'Run Doctor Fix', exact: true })).toBeVisible();
-  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toHaveCount(0);
-  await diagnostics.getByTestId('settings-telemetry-toggle').click();
-  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toBeVisible();
-  await diagnostics.getByTestId('settings-telemetry-toggle').click();
-  await expect(diagnostics.getByTestId('settings-telemetry-viewer')).toHaveCount(0);
-  await expect(settings.getByRole('region', { name: 'Service & privacy' }).locator('#settings-telemetry')).toBeVisible();
+  const doctor = openclawCard.getByTestId('settings-diagnostics-section');
+  await expect(doctor.getByRole('button', { name: 'Run Doctor', exact: true })).toBeVisible();
+  // The mutating repair run lives behind the split-button dropdown; the menu
+  // renders in a portal at the document root.
+  await doctor.getByTestId('settings-doctor-more').click();
+  const fixItem = page.getByRole('menuitem', { name: 'Run Doctor Fix' });
+  await expect(fixItem).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  // Radix renders boolean data attributes as an empty string when set.
+  await expect(fixItem).toHaveAttribute('data-highlighted', '');
+  await page.keyboard.press('Escape');
+  await expect(fixItem).toHaveCount(0);
+  // The app log belongs to ClawX configuration, not beside the OpenClaw service row.
+  const logsToggle = settings.getByTestId('settings-app-logs-toggle');
+  await expect(settings.getByTestId('settings-gateway-section').getByRole('button', { name: 'Logs', exact: true })).toHaveCount(0);
+  await expect(openclawCard.getByTestId('settings-app-logs-section')).toHaveCount(0);
+  await logsToggle.click();
+  const logPanel = settings.getByTestId('settings-app-logs').locator('pre');
+  await expect(logPanel).toBeVisible();
+  await expect.poll(async () => await logPanel.evaluate(
+    (panel) => panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1,
+  )).toBe(true);
+  await logsToggle.click();
+  await expect(settings.getByTestId('settings-app-logs')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('settings-advanced.png'), animations: 'disabled' });
 
   const advancedTab = page.getByTestId('settings-nav-advanced');

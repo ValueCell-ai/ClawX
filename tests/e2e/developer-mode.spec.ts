@@ -10,7 +10,7 @@ test.describe('ClawX developer-mode gated UI', () => {
     const devModeSwitch = page.getByTestId('settings-dev-mode-switch');
     if (await devModeSwitch.getAttribute('data-state') === 'checked') await devModeSwitch.click();
     await expect(page.getByTestId('settings-developer-section')).toBeVisible();
-    await expect(page.getByTestId('settings-developer-mode-desc')).toBeVisible();
+    await expect(page.getByTestId('settings-developer-mode-desc')).toHaveCount(0);
     await expect(page.getByTestId('settings-developer-advanced')).toHaveCount(0);
     await expect(page.getByTestId('settings-dev-mode-switch')).toHaveAttribute('data-state', 'unchecked');
     await expect(page.getByTestId('settings-open-dev-console')).toHaveCount(0);
@@ -49,12 +49,9 @@ test.describe('ClawX developer-mode gated UI', () => {
     await page.getByTestId('settings-dev-mode-switch').click();
     await expect(page.getByTestId('settings-dev-mode-switch')).toHaveAttribute('data-state', 'checked');
     await expect(page.getByTestId('settings-developer-section')).toBeVisible();
-    await expect(page.getByTestId('settings-developer-mode-desc')).toBeVisible();
+    await expect(page.getByTestId('settings-developer-mode-desc')).toHaveCount(0);
     await expect(page.getByTestId('settings-developer-advanced')).toBeVisible();
     await expect(page.getByTestId('settings-developer-gateway-token')).toBeVisible();
-    const compactionReserve = page.getByTestId('settings-developer-compaction-reserve');
-    await expect(compactionReserve).toBeVisible();
-    await expect(compactionReserve).toContainText('50,000 tokens when none is set');
     await expect(page.getByTestId('settings-open-dev-console')).toBeVisible();
     await expect(page.getByTestId('sidebar-nav-computer-use')).toBeVisible();
     await expect(page.getByTestId('sidebar-nav-dreams')).toHaveCount(0);

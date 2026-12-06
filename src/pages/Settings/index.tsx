@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Info, Settings2, SlidersHorizontal } from 'lucide-react';
+import { FlaskConical, Info, Settings2 } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,7 +9,7 @@ import { SettingsPreferences } from './Preferences';
 
 const categories = [
   { id: 'general', icon: Settings2 },
-  { id: 'advanced', icon: SlidersHorizontal },
+  { id: 'advanced', icon: FlaskConical },
   { id: 'about', icon: Info },
 ] as const;
 type SettingsCategory = typeof categories[number]['id'];

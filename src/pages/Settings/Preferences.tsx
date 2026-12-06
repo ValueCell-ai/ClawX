@@ -2,33 +2,26 @@
  * Settings Page
  * Application configuration
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Sun, Moon, Monitor, RefreshCw, ExternalLink, Copy, FileText, CircleQuestionMark, ChevronRight, ChevronDown, Loader2, Save } from 'lucide-react';
+import { Sun, Moon, Monitor, RefreshCw, ExternalLink, Copy, CircleQuestionMark, ChevronDown, Loader2, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import * as DropdownMenu from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { useSettingsStore } from '@/stores/settings';
 import { useGatewayStore } from '@/stores/gateway';
 import { UpdateSettings } from '@/components/settings/UpdateSettings';
 import { IssueReportExport } from '@/components/settings/IssueReportExport';
 import { toUserMessage } from '@/lib/error-message';
-import {
-  clearUiTelemetry,
-  getUiTelemetrySnapshot,
-  subscribeUiTelemetry,
-  trackUiEvent,
-  type UiTelemetryEntry,
-} from '@/lib/telemetry';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
 import {
   hostApi,
-  type OpenClawCompactionReserveResult,
   type OpenClawDoctorResult,
 } from '@/lib/host-api';
 import { hostEvents } from '@/lib/host-events';
@@ -53,8 +46,17 @@ function SettingsRow({ title, description, htmlFor, children }: {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3.5">
       <div className="min-w-0">
-        {htmlFor ? <Label htmlFor={htmlFor} className="text-sm font-medium">{title}</Label>
-          : <p className="text-sm font-medium">{title}</p>}
+        {htmlFor ? (
+          // `htmlFor` names the row's Switch. Keep the <label for> association so assistive
+          // tech still announces the switch by its title, but cancel the label's click
+          // activation: clicking, double-clicking or drag-selecting the title text must
+          // not toggle the switch; only the switch itself toggles.
+          <Label htmlFor={htmlFor} className="text-sm font-medium" onClick={(event) => event.preventDefault()}>
+            {title}
+          </Label>
+        ) : (
+          <p className="text-sm font-medium">{title}</p>
+        )}
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
@@ -77,6 +79,27 @@ function SettingsValueRow({ title, htmlFor, description, testId, children }: {
         {description && <p className="text-meta text-muted-foreground">{description}</p>}
       </div>
     </div>
+  );
+}
+
+/** Small "?" trigger that keeps a field's explanation off the page until it is needed. */
+function HintIcon({ hint, testId }: { hint: string; testId: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={hint}
+          data-testid={testId}
+        >
+          <CircleQuestionMark aria-hidden="true" className="size-3.5" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" align="start" className="max-w-xs" data-testid={`${testId}-tip`}>{hint}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -125,16 +148,14 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
   const [proxyBypassRulesDraft, setProxyBypassRulesDraft] = useState('');
   const [proxyEnabledDraft, setProxyEnabledDraft] = useState(false);
   const [savingProxy, setSavingProxy] = useState(false);
-  const [showTelemetryViewer, setShowTelemetryViewer] = useState(false);
-  const [telemetryEntries, setTelemetryEntries] = useState<UiTelemetryEntry[]>([]);
 
   const isWindows = window.electron.platform === 'win32';
   const showCliTools = true;
   const [showLogs, setShowLogs] = useState(false);
   const [logContent, setLogContent] = useState('');
+  const logPanelRef = useRef<HTMLPreElement>(null);
   const [doctorRunningMode, setDoctorRunningMode] = useState<'diagnose' | 'fix' | null>(null);
   const [doctorResult, setDoctorResult] = useState<OpenClawDoctorResult | null>(null);
-  const [compactionReserve, setCompactionReserve] = useState<OpenClawCompactionReserveResult | null>(null);
 
   const handleShowLogs = async () => {
     try {
@@ -157,6 +178,14 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
       // ignore
     }
   };
+
+  // The panel shows the tail of today's log, so open it at the newest line instead of
+  // the oldest one; re-expanding refetches and lands on the new end again.
+  useLayoutEffect(() => {
+    const panel = logPanelRef.current;
+    if (!showLogs || !panel) return;
+    panel.scrollTop = panel.scrollHeight;
+  }, [showLogs, logContent]);
 
   const handleRunOpenClawDoctor = async (mode: 'diagnose' | 'fix') => {
     setDoctorRunningMode(mode);
@@ -211,17 +240,6 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
     }
   };
 
-  const refreshControlUiInfo = async () => {
-    try {
-      const result = await hostApi.gateway.controlUi();
-      if (result.success && result.url && result.token && typeof result.port === 'number') {
-        setControlUiInfo({ url: result.url, token: result.token, port: result.port });
-      }
-    } catch {
-      // Ignore refresh errors
-    }
-  };
-
   const handleCopyGatewayToken = async () => {
     if (!controlUiInfo?.token) return;
     try {
@@ -259,23 +277,28 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
     };
   }, [devModeUnlocked, showCliTools]);
 
+  // Load the control-UI facts (token, port, URL) when the developer rows appear,
+  // and refetch on every gateway state change so the read-only facts stay fresh;
+  // the token itself is generated once and never rotates.
   useEffect(() => {
     if (!devModeUnlocked) {
-      setCompactionReserve(null);
+      setControlUiInfo(null);
       return;
     }
     let cancelled = false;
-    void hostApi.openclaw.getCompactionReserve()
+    void hostApi.gateway.controlUi()
       .then((result) => {
-        if (!cancelled) setCompactionReserve(result);
+        if (!cancelled && result.success && result.url && result.token && typeof result.port === 'number') {
+          setControlUiInfo({ url: result.url, token: result.token, port: result.port });
+        }
       })
       .catch(() => {
-        if (!cancelled) setCompactionReserve(null);
+        // Keep the placeholder; the next gateway state change retries.
       });
     return () => {
       cancelled = true;
     };
-  }, [devModeUnlocked]);
+  }, [devModeUnlocked, gatewayStatus.state]);
 
   useEffect(() => {
     const section = new URLSearchParams(location.search).get('section');
@@ -303,21 +326,6 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
       unsubscribe?.();
     };
   }, []);
-
-  useEffect(() => {
-    if (!devModeUnlocked) return;
-    setTelemetryEntries(getUiTelemetrySnapshot(200));
-    const unsubscribe = subscribeUiTelemetry((entry) => {
-      setTelemetryEntries((prev) => {
-        const next = [...prev, entry];
-        if (next.length > 200) {
-          next.splice(0, next.length - 200);
-        }
-        return next;
-      });
-    });
-    return unsubscribe;
-  }, [devModeUnlocked]);
 
   useEffect(() => {
     setProxyEnabledDraft(proxyEnabled);
@@ -392,90 +400,11 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
       setProxyEnabled(proxyEnabledDraft);
 
       toast.success(t('gateway.proxySaved'));
-      trackUiEvent('settings.proxy_saved', { enabled: proxyEnabledDraft });
     } catch (error) {
       toast.error(`${t('gateway.proxySaveFailed')}: ${toUserMessage(error)}`);
     } finally {
       setSavingProxy(false);
     }
-  };
-
-  const telemetryStats = useMemo(() => {
-    let errorCount = 0;
-    let slowCount = 0;
-    for (const entry of telemetryEntries) {
-      if (entry.event.endsWith('_error') || entry.event.includes('request_error')) {
-        errorCount += 1;
-      }
-      const durationMs = typeof entry.payload.durationMs === 'number' ? entry.payload.durationMs : Number.NaN;
-      if (Number.isFinite(durationMs) && durationMs >= 800) {
-        slowCount += 1;
-      }
-    }
-    return { total: telemetryEntries.length, errorCount, slowCount };
-  }, [telemetryEntries]);
-
-  const telemetryByEvent = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        event: string;
-        count: number;
-        errorCount: number;
-        slowCount: number;
-        totalDuration: number;
-        timedCount: number;
-        lastTs: string;
-      }
-    >();
-
-    for (const entry of telemetryEntries) {
-      const current = map.get(entry.event) ?? {
-        event: entry.event,
-        count: 0,
-        errorCount: 0,
-        slowCount: 0,
-        totalDuration: 0,
-        timedCount: 0,
-        lastTs: entry.ts,
-      };
-
-      current.count += 1;
-      current.lastTs = entry.ts;
-
-      if (entry.event.endsWith('_error') || entry.event.includes('request_error')) {
-        current.errorCount += 1;
-      }
-
-      const durationMs = typeof entry.payload.durationMs === 'number' ? entry.payload.durationMs : Number.NaN;
-      if (Number.isFinite(durationMs)) {
-        current.totalDuration += durationMs;
-        current.timedCount += 1;
-        if (durationMs >= 800) {
-          current.slowCount += 1;
-        }
-      }
-
-      map.set(entry.event, current);
-    }
-
-    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 12);
-  }, [telemetryEntries]);
-
-  const handleCopyTelemetry = async () => {
-    try {
-      const serialized = telemetryEntries.map((entry) => JSON.stringify(entry)).join('\n');
-      await navigator.clipboard.writeText(serialized);
-      toast.success(t('developer.telemetryCopied'));
-    } catch (error) {
-      toast.error(`${t('common:status.error')}: ${String(error)}`);
-    }
-  };
-
-  const handleClearTelemetry = () => {
-    clearUiTelemetry();
-    setTelemetryEntries([]);
-    toast.success(t('developer.telemetryCleared'));
   };
 
   const handleLanguageChange = (nextLanguage: string) => {
@@ -564,8 +493,31 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
 
       {section === 'advanced' && (
         <>
-          <section className={settingsCardClass} aria-labelledby="settings-service-privacy-title" data-testid="settings-service-privacy">
-            <h2 id="settings-service-privacy-title" className={settingsHeadingClass}>{t('advanced.servicesPrivacy')}</h2>
+          {/* Privacy: what ClawX itself shares with the outside world. */}
+          <section className={settingsCardClass} aria-labelledby="settings-privacy-title" data-testid="settings-privacy-section">
+            <h2 id="settings-privacy-title" className={settingsHeadingClass}>{t('advanced.privacy')}</h2>
+            <div className={cn('border-t border-border', settingsRowsClass)}>
+              <SettingsRow title={t('advanced.telemetry')} description={t('advanced.telemetryDesc')} htmlFor="settings-telemetry">
+                <Switch id="settings-telemetry" checked={telemetryEnabled} onCheckedChange={setTelemetryEnabled} />
+              </SettingsRow>
+            </div>
+          </section>
+
+          {/* The developer unlock stands outside the collections: it gates developer
+              rows in the OpenClaw collection and in the ClawX one, so it belongs to
+              neither. Plain heading, no <label for>: clicking the title must not
+              toggle the switch. */}
+          <section id="developer" tabIndex={-1} aria-labelledby="settings-developer-heading" data-testid="settings-developer-section" className={settingsCardClass}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3.5">
+              <h2 id="settings-developer-heading" data-testid="settings-developer-title" className="font-sans text-base font-medium tracking-normal text-foreground">{t('developer.title')}</h2>
+              <Switch id="settings-developer-mode" aria-label={t('advanced.devMode')} checked={devModeUnlocked} onCheckedChange={setDevModeUnlocked} data-testid="settings-dev-mode-switch" />
+            </div>
+          </section>
+
+          {/* OpenClaw: the local service and the tools that operate it. Developer
+              rows stay gated; the gateway rows above them are always visible. */}
+          <section className={settingsCardClass} aria-labelledby="settings-openclaw-title" data-testid="settings-openclaw-section">
+            <h2 id="settings-openclaw-title" className={settingsHeadingClass}>{t('advanced.openclawService')}</h2>
             <div className={cn('border-t border-border', settingsRowsClass)}>
               <div data-testid="settings-gateway-section">
                 <SettingsRow title={t('gateway.title')}>
@@ -576,225 +528,173 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
                   <Button variant="outline" size="sm" onClick={restartGateway}>
                     <RefreshCw aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.restart')}
                   </Button>
-                  <Button variant="outline" size="sm" aria-expanded={showLogs} onClick={showLogs ? () => setShowLogs(false) : handleShowLogs}>
-                    <FileText aria-hidden="true" className="mr-1.5 size-4" />{t('gateway.logs')}
-                  </Button>
                 </SettingsRow>
-                {showLogs && (
-                  <div className="space-y-2 pb-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{t('gateway.appLogs')}</p>
-                      <Button variant="outline" size="sm" onClick={handleOpenLogDir}>
-                        <ExternalLink aria-hidden="true" className="mr-1.5 size-4" />{t('gateway.openFolder')}
-                      </Button>
-                    </div>
-                    <pre className="clawx-scroll-fade max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface-input p-3 font-mono text-meta text-muted-foreground">
-                      {logContent || t('chat:noLogs')}
-                    </pre>
-                  </div>
-                )}
               </div>
               <SettingsRow title={t('gateway.autoStart')} htmlFor="settings-gateway-auto-start">
                 <Switch id="settings-gateway-auto-start" checked={gatewayAutoStart} onCheckedChange={setGatewayAutoStart} />
               </SettingsRow>
-              <SettingsRow title={t('advanced.telemetry')} description={t('advanced.telemetryDesc')} htmlFor="settings-telemetry">
-                <Switch id="settings-telemetry" checked={telemetryEnabled} onCheckedChange={setTelemetryEnabled} />
-              </SettingsRow>
-            </div>
-          </section>
-
-          <section id="developer" tabIndex={-1} aria-labelledby="settings-developer-heading" data-testid="settings-developer-section" className={settingsCardClass}>
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div className="min-w-0">
-                <h2 id="settings-developer-heading" data-testid="settings-developer-title" className="text-base font-medium">
-                  <Label htmlFor="settings-developer-mode" className="text-base font-medium">{t('developer.title')}</Label>
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground" data-testid="settings-developer-mode-desc">{t('advanced.devModeDesc')}</p>
-              </div>
-              <Switch id="settings-developer-mode" aria-label={t('advanced.devMode')} checked={devModeUnlocked} onCheckedChange={setDevModeUnlocked} data-testid="settings-dev-mode-switch" />
-            </div>
-            {devModeUnlocked && (
-              <div data-testid="settings-developer-advanced" className={cn('border-t border-border', settingsRowsClass)}>
-                <div data-testid="settings-proxy-section">
-                  <SettingsRow title={t('gateway.proxyTitle')}>
-                    <Switch id="settings-proxy-enabled" aria-label={t('gateway.proxyTitle')} checked={proxyEnabledDraft} onCheckedChange={setProxyEnabledDraft} data-testid="settings-proxy-toggle" />
-                    <Button size="sm" onClick={handleSaveProxySettings} disabled={savingProxy || !proxySettingsDirty} data-testid="settings-proxy-save-button">
-                      {savingProxy ? <Loader2 aria-hidden="true" className="mr-1.5 size-4 animate-spin" /> : <Save aria-hidden="true" className="mr-1.5 size-4" />}
-                      {savingProxy ? t('common:status.saving') : t('common:actions.save')}
-                    </Button>
-                  </SettingsRow>
-                  {proxyEnabledDraft && (
-                    <div className="space-y-4 py-3.5">
-                      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                        <div className="min-w-0 space-y-2">
-                          <Label htmlFor="proxy-server" className="text-sm font-medium">{t('gateway.proxyServer')}</Label>
-                          <Input id="proxy-server" value={proxyServerDraft} onChange={event => setProxyServerDraft(event.target.value)} placeholder="http://127.0.0.1:7890" className="h-9 bg-surface-modal text-sm" />
-                          <p className="text-meta text-muted-foreground">{t('gateway.proxyServerHelp')}</p>
-                        </div>
-                        <div className="min-w-0 space-y-2">
-                          <Label htmlFor="proxy-bypass" className="text-sm font-medium">{t('gateway.proxyBypass')}</Label>
-                          <Input id="proxy-bypass" value={proxyBypassRulesDraft} onChange={event => setProxyBypassRulesDraft(event.target.value)} placeholder="<local>;localhost;127.0.0.1;::1" className="h-9 bg-surface-modal text-sm" />
-                          <p className="text-meta text-muted-foreground">{t('gateway.proxyBypassHelp')}</p>
-                        </div>
-                      </div>
-                      <details className="group" data-testid="settings-proxy-overrides">
-                        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                          <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
-                          {t('gateway.proxyOverrides')}
-                        </summary>
-                        <div className="grid min-w-0 gap-4 pt-4 sm:grid-cols-2">
-                          {[
-                            { id: 'proxy-http-server', label: 'proxyHttpServer', value: proxyHttpServerDraft, update: setProxyHttpServerDraft, placeholder: 'http://127.0.0.1:7890' },
-                            { id: 'proxy-https-server', label: 'proxyHttpsServer', value: proxyHttpsServerDraft, update: setProxyHttpsServerDraft, placeholder: 'http://127.0.0.1:7890' },
-                            { id: 'proxy-all-server', label: 'proxyAllServer', value: proxyAllServerDraft, update: setProxyAllServerDraft, placeholder: 'socks5://127.0.0.1:7891' },
-                          ].map(field => (
-                            <div key={field.id} className="min-w-0 space-y-2">
-                              <Label htmlFor={field.id} className="text-sm font-medium">{t(`gateway.${field.label}`)}</Label>
-                              <Input id={field.id} value={field.value} onChange={event => field.update(event.target.value)} placeholder={proxyServerDraft || field.placeholder} className="h-9 bg-surface-modal text-sm" />
-                            </div>
-                          ))}
-                        </div>
-                        <p className="pt-2 text-meta text-muted-foreground">{t('gateway.proxyOverridesHelp')}</p>
-                      </details>
-                    </div>
-                  )}
-                </div>
-                <div data-testid="settings-runtime-section" className={settingsRowsClass}>
-                  <SettingsRow title={t('developer.console')}>
-                    <Button variant="outline" size="sm" data-testid="settings-open-dev-console"
-                      onClick={() => void hostApi.gateway.controlUi().then(async result => {
-                        if (!result.success || !result.url) throw new Error(result.error || t('developer.consoleUnavailable'));
-                        await hostApi.shell.openExternal(result.url);
-                      }).catch(error => toast.error(toUserMessage(error) || t('developer.consoleUnavailable')))}>
-                      <ExternalLink aria-hidden="true" className="mr-1.5 size-4" />{t('developer.openConsole')}
-                    </Button>
-                  </SettingsRow>
-                  <SettingsValueRow title={t('developer.gatewayToken')} htmlFor="settings-gateway-token">
-                    <Input id="settings-gateway-token" data-testid="settings-developer-gateway-token" readOnly value={controlUiInfo?.token || ''} placeholder={t('developer.tokenUnavailable')} className="h-9 min-w-0 flex-1 bg-surface-input font-mono text-sm" />
-                    <Button type="button" variant="outline" size="sm" onClick={refreshControlUiInfo} disabled={!devModeUnlocked}>
-                      <RefreshCw aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.load')}
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={handleCopyGatewayToken} disabled={!controlUiInfo?.token}>
-                      <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
-                    </Button>
-                  </SettingsValueRow>
-                  {showCliTools && (
-                    <SettingsValueRow title={t('developer.cli')} htmlFor="settings-cli-command" description={isWindows ? t('developer.cliPowershell') : undefined}>
-                      <Input id="settings-cli-command" readOnly value={openclawCliCommand} placeholder={openclawCliError || t('developer.cmdUnavailable')} className="h-9 min-w-0 flex-1 bg-surface-input font-mono text-sm" />
-                      <Button type="button" variant="outline" size="sm" onClick={handleCopyCliCommand} disabled={!openclawCliCommand}>
-                        <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
-                      </Button>
-                    </SettingsValueRow>
-                  )}
-                  <SettingsValueRow testId="settings-developer-compaction-reserve" title={t('developer.compactionReserve')} htmlFor="settings-compaction-reserve" description={t('developer.compactionReserveDesc')}>
-                    <Input id="settings-compaction-reserve" readOnly value={compactionReserve?.reserveTokensFloor?.toLocaleString() || ''} placeholder={t('developer.compactionReserveUnavailable')} className="h-9 min-w-0 flex-1 bg-surface-input font-mono text-sm" />
-                  </SettingsValueRow>
-                </div>
-                <div data-testid="settings-diagnostics-section" className={settingsRowsClass}>
-                  <div>
-                    <SettingsRow title={t('developer.doctor')}>
-                      <Button type="button" variant="outline" size="sm" onClick={() => void handleRunOpenClawDoctor('diagnose')} disabled={doctorRunningMode !== null}>
-                        <RefreshCw aria-hidden="true" className={cn('mr-1.5 size-4', doctorRunningMode === 'diagnose' && 'animate-spin')} />
-                        {doctorRunningMode === 'diagnose' ? t('common:status.running') : t('developer.runDoctor')}
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" onClick={() => void handleRunOpenClawDoctor('fix')} disabled={doctorRunningMode !== null}>
-                        <RefreshCw aria-hidden="true" className={cn('mr-1.5 size-4', doctorRunningMode === 'fix' && 'animate-spin')} />
-                        {doctorRunningMode === 'fix' ? t('common:status.running') : t('developer.runDoctorFix')}
-                      </Button>
-                      {doctorResult && <Button type="button" variant="outline" size="sm" onClick={handleCopyDoctorOutput}>
-                        <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
-                      </Button>}
+              {devModeUnlocked && (
+                <div data-testid="settings-openclaw-dev-tools" className={settingsRowsClass}>
+                  <div data-testid="settings-proxy-section">
+                    <SettingsRow title={t('gateway.proxyTitle')} description={t('gateway.proxyDesc')}>
+                      <Switch id="settings-proxy-enabled" aria-label={t('gateway.proxyTitle')} checked={proxyEnabledDraft} onCheckedChange={setProxyEnabledDraft} data-testid="settings-proxy-toggle" />
                     </SettingsRow>
-                    {doctorResult && (
-                      <div className="space-y-3 pb-3.5" data-testid="settings-doctor-result">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-muted-foreground">
-                          <Badge variant={doctorResult.success ? 'success' : 'destructive'}>
-                            {doctorResult.mode === 'fix' ? doctorResult.success ? t('developer.doctorFixOk') : t('developer.doctorFixIssue') : doctorResult.success ? t('developer.doctorOk') : t('developer.doctorIssue')}
-                          </Badge>
-                          <span>{t('developer.doctorExitCode')}: {doctorResult.exitCode ?? '—'}</span>
-                          <span>{t('developer.doctorDuration')}: {Math.round(doctorResult.durationMs)} ms</span>
-                        </div>
-                        <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta text-muted-foreground">
-                          <dt>{t('developer.doctorCommand')}</dt><dd className="break-all font-mono">{doctorResult.command}</dd>
-                          <dt>{t('developer.doctorWorkingDir')}</dt><dd className="break-all font-mono">{doctorResult.cwd || '—'}</dd>
-                          {doctorResult.error && <><dt>{t('developer.doctorError')}</dt><dd className="break-words text-destructive">{doctorResult.error}</dd></>}
-                        </dl>
-                        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-                          {[['doctorStdout', doctorResult.stdout], ['doctorStderr', doctorResult.stderr]].map(([label, output]) => (
-                            <div key={label} className="min-w-0 space-y-2">
-                              <p className="text-sm font-medium">{t(`developer.${label}`)}</p>
-                              <pre className="clawx-scroll-fade max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface-input p-3 font-mono text-meta text-muted-foreground">{output.trim() || t('developer.doctorOutputEmpty')}</pre>
-                            </div>
+                    {proxyEnabledDraft && (
+                      <div className="pb-3.5">
+                        {/* One row per scope: the default, then the per-protocol overrides that
+                            inherit it. Empty overrides show the inherited value as their placeholder. */}
+                        <div className="grid min-w-0 grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+                          {[
+                            { id: 'proxy-server', label: t('gateway.proxyScopeDefault'), hint: t('gateway.proxyFieldsHint'), value: proxyServerDraft, update: setProxyServerDraft, placeholder: 'http://127.0.0.1:7890' },
+                            { id: 'proxy-http-server', hint: undefined, label: t('gateway.proxyHttpServer'), value: proxyHttpServerDraft, update: setProxyHttpServerDraft, placeholder: proxyServerDraft || 'http://127.0.0.1:7890' },
+                            { id: 'proxy-https-server', hint: undefined, label: t('gateway.proxyHttpsServer'), value: proxyHttpsServerDraft, update: setProxyHttpsServerDraft, placeholder: proxyServerDraft || 'http://127.0.0.1:7890' },
+                            { id: 'proxy-all-server', hint: undefined, label: t('gateway.proxyAllServer'), value: proxyAllServerDraft, update: setProxyAllServerDraft, placeholder: proxyServerDraft || 'socks5://127.0.0.1:7891' },
+                            { id: 'proxy-bypass', label: t('gateway.proxyBypass'), hint: t('gateway.proxyBypassHelp'), value: proxyBypassRulesDraft, update: setProxyBypassRulesDraft, placeholder: '<local>;localhost;127.0.0.1;::1' },
+                          ].map(field => (
+                            <Fragment key={field.id}>
+                              <div className="flex min-w-0 items-center gap-1">
+                                <Label htmlFor={field.id} className="text-sm font-medium">{field.label}</Label>
+                                {field.hint && <HintIcon hint={field.hint} testId={`proxy-hint-${field.id}`} />}
+                              </div>
+                              <Input id={field.id} value={field.value} onChange={event => field.update(event.target.value)} placeholder={field.placeholder} className="h-9 bg-surface-modal text-sm" />
+                            </Fragment>
                           ))}
                         </div>
                       </div>
                     )}
+                    {/* The save action exists only while the draft differs from the
+                        saved settings; a clean form shows no button at all. */}
+                    {proxySettingsDirty && (
+                      <div className="flex justify-end pb-3.5">
+                        <Button variant="outline" size="sm" onClick={handleSaveProxySettings} disabled={savingProxy} data-testid="settings-proxy-save-button">
+                          {savingProxy ? <Loader2 aria-hidden="true" className="mr-1.5 size-4 animate-spin" /> : <Save aria-hidden="true" className="mr-1.5 size-4" />}
+                          {savingProxy ? t('common:status.saving') : t('gateway.proxySave')}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <SettingsRow title={t('developer.telemetryViewer')} description={t('developer.telemetryViewerDesc')}>
-                      <Button type="button" variant="outline" size="sm" aria-expanded={showTelemetryViewer} onClick={() => setShowTelemetryViewer(prev => !prev)} data-testid="settings-telemetry-toggle">
-                        {showTelemetryViewer ? t('common:actions.hide') : t('common:actions.show')}
-                        <ChevronDown aria-hidden="true" className={cn('ml-1.5 size-4 transition-transform motion-reduce:transition-none', showTelemetryViewer && 'rotate-180')} />
+                  <div data-testid="settings-runtime-section" className={settingsRowsClass}>
+                    <SettingsRow title={t('developer.console')}>
+                      <Button variant="outline" size="sm" data-testid="settings-open-dev-console"
+                        onClick={() => void hostApi.gateway.controlUi().then(async result => {
+                          if (!result.success || !result.url) throw new Error(result.error || t('developer.consoleUnavailable'));
+                          await hostApi.shell.openExternal(result.url);
+                        }).catch(error => toast.error(toUserMessage(error) || t('developer.consoleUnavailable')))}>
+                        <ExternalLink aria-hidden="true" className="mr-1.5 size-4" />{t('developer.openConsole')}
                       </Button>
                     </SettingsRow>
-                    {showTelemetryViewer && (
-                      <div className="space-y-3 pb-3.5" data-testid="settings-telemetry-viewer">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted-foreground">
-                            {[[t('developer.telemetryTotal'), telemetryStats.total], [t('developer.telemetryErrors'), telemetryStats.errorCount], [t('developer.telemetrySlow'), telemetryStats.slowCount]].map(([label, value]) => (
-                              <div key={label} className="flex gap-1.5"><dt>{label}</dt><dd className="font-medium text-foreground tabular-nums">{value}</dd></div>
-                            ))}
-                          </dl>
-                          <div className="flex gap-2">
-                            <Button type="button" variant="outline" size="sm" onClick={handleCopyTelemetry}>
-                              <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
-                            </Button>
-                            <Button type="button" variant="outline" size="sm" onClick={handleClearTelemetry}>{t('common:actions.clear')}</Button>
-                          </div>
+                    <SettingsValueRow title={t('developer.gatewayToken')} htmlFor="settings-gateway-token">
+                      <Input id="settings-gateway-token" data-testid="settings-developer-gateway-token" readOnly value={controlUiInfo?.token || ''} placeholder={t('developer.tokenUnavailable')} className="h-9 min-w-0 flex-1 bg-surface-input font-mono text-sm" />
+                      <Button type="button" variant="outline" size="sm" onClick={handleCopyGatewayToken} disabled={!controlUiInfo?.token}>
+                        <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
+                      </Button>
+                    </SettingsValueRow>
+                    {showCliTools && (
+                      <SettingsValueRow title={t('developer.cli')} htmlFor="settings-cli-command" description={isWindows ? t('developer.cliPowershell') : undefined}>
+                        <Input id="settings-cli-command" readOnly value={openclawCliCommand} placeholder={openclawCliError || t('developer.cmdUnavailable')} className="h-9 min-w-0 flex-1 bg-surface-input font-mono text-sm" />
+                        <Button type="button" variant="outline" size="sm" onClick={handleCopyCliCommand} disabled={!openclawCliCommand}>
+                          <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
+                        </Button>
+                      </SettingsValueRow>
+                    )}
+                  </div>
+                  <div data-testid="settings-diagnostics-section" className={settingsRowsClass}>
+                    <div>
+                      <SettingsRow title={t('developer.doctor')}>
+                        {/* Split button: diagnosing is the everyday action; the mutating
+                            repair run lives behind the dropdown. */}
+                        <div className="flex items-stretch">
+                          <Button type="button" variant="outline" size="sm" className="rounded-r-none border-r-0" onClick={() => void handleRunOpenClawDoctor('diagnose')} disabled={doctorRunningMode !== null}>
+                            <RefreshCw aria-hidden="true" className={cn('mr-1.5 size-4', doctorRunningMode === 'diagnose' && 'animate-spin')} />
+                            {doctorRunningMode === 'diagnose' ? t('common:status.running') : t('developer.runDoctor')}
+                          </Button>
+                          <DropdownMenu.Root>
+                            <DropdownMenu.Trigger asChild>
+                              <Button type="button" variant="outline" size="sm" className="rounded-l-none px-2" aria-label={t('developer.doctorMoreActions')} title={t('developer.doctorMoreActions')} disabled={doctorRunningMode !== null} data-testid="settings-doctor-more">
+                                <ChevronDown aria-hidden="true" className="size-4" />
+                              </Button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                              <DropdownMenu.Content align="end" sideOffset={6} className="clawx-menu-list min-w-44 rounded-xl border border-border bg-surface-modal p-1.5 shadow-xl">
+                                <DropdownMenu.Item className="clawx-menu-item flex h-9 items-center gap-2 text-sm" onSelect={() => void handleRunOpenClawDoctor('fix')} data-testid="settings-doctor-fix">
+                                  <RefreshCw aria-hidden="true" className={cn('size-4', doctorRunningMode === 'fix' && 'animate-spin')} />
+                                  {t('developer.runDoctorFix')}
+                                </DropdownMenu.Item>
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
                         </div>
-                        <div className="clawx-scroll-fade max-h-80 overflow-auto rounded-lg border border-border bg-surface-input">
-                          {telemetryByEvent.length > 0 && (
-                            <div className="border-b border-border p-3">
-                              <p className="mb-2 text-sm font-medium">{t('developer.telemetryAggregated')}</p>
-                              <table className="w-full table-fixed text-meta">
-                                <thead className="text-left text-muted-foreground"><tr>
-                                  <th scope="col" className="w-2/5 pb-2 font-normal">{t('developer.telemetryEvent')}</th>
-                                  <th scope="col" className="pb-2 text-right font-normal">{t('developer.telemetryTotal')}</th>
-                                  <th scope="col" className="pb-2 text-right font-normal">{t('developer.telemetryAverage')}</th>
-                                  <th scope="col" className="pb-2 text-right font-normal">{t('developer.telemetrySlow')}</th>
-                                  <th scope="col" className="pb-2 text-right font-normal">{t('developer.telemetryErrors')}</th>
-                                </tr></thead>
-                                <tbody className="divide-y divide-border">
-                                  {telemetryByEvent.map(item => <tr key={item.event}>
-                                    <td className="break-all py-1.5 pr-2 font-mono">{item.event}</td>
-                                    <td className="py-1.5 text-right tabular-nums">{item.count}</td>
-                                    <td className="py-1.5 text-right tabular-nums">{item.timedCount > 0 ? Math.round(item.totalDuration / item.timedCount) : 0} ms</td>
-                                    <td className="py-1.5 text-right tabular-nums">{item.slowCount}</td>
-                                    <td className="py-1.5 text-right tabular-nums">{item.errorCount}</td>
-                                  </tr>)}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                          <div className="divide-y divide-border font-mono text-meta">
-                            {telemetryEntries.length === 0 ? <p className="p-4 text-center text-muted-foreground">{t('developer.telemetryEmpty')}</p> : telemetryEntries.slice().reverse().map(entry => (
-                              <div key={entry.id} className="space-y-2 p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                  <span className="break-all font-medium">{entry.event}</span>
-                                  <span className="text-muted-foreground">{entry.ts}</span>
-                                </div>
-                                <pre className="whitespace-pre-wrap break-words text-muted-foreground">{JSON.stringify({ count: entry.count, ...entry.payload }, null, 2)}</pre>
+                        {doctorResult && <Button type="button" variant="outline" size="sm" onClick={handleCopyDoctorOutput}>
+                          <Copy aria-hidden="true" className="mr-1.5 size-4" />{t('common:actions.copy')}
+                        </Button>}
+                      </SettingsRow>
+                      {doctorResult && (
+                        <div className="space-y-3 pb-3.5" data-testid="settings-doctor-result">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-muted-foreground">
+                            <Badge variant={doctorResult.success ? 'success' : 'destructive'}>
+                              {doctorResult.mode === 'fix' ? doctorResult.success ? t('developer.doctorFixOk') : t('developer.doctorFixIssue') : doctorResult.success ? t('developer.doctorOk') : t('developer.doctorIssue')}
+                            </Badge>
+                            <span>{t('developer.doctorExitCode')}: {doctorResult.exitCode ?? '—'}</span>
+                            <span>{t('developer.doctorDuration')}: {Math.round(doctorResult.durationMs)} ms</span>
+                          </div>
+                          <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                            <dt>{t('developer.doctorCommand')}</dt><dd className="break-all font-mono">{doctorResult.command}</dd>
+                            <dt>{t('developer.doctorWorkingDir')}</dt><dd className="break-all font-mono">{doctorResult.cwd || '—'}</dd>
+                            {doctorResult.error && <><dt>{t('developer.doctorError')}</dt><dd className="break-words text-destructive">{doctorResult.error}</dd></>}
+                          </dl>
+                          <div className="grid min-w-0 gap-3 md:grid-cols-2">
+                            {[['doctorStdout', doctorResult.stdout], ['doctorStderr', doctorResult.stderr]].map(([label, output]) => (
+                              <div key={label} className="min-w-0 space-y-2">
+                                <p className="text-sm font-medium">{t(`developer.${label}`)}</p>
+                                <pre className="clawx-scroll-fade max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface-input p-3 font-mono text-meta text-muted-foreground">{output.trim() || t('developer.doctorOutputEmpty')}</pre>
                               </div>
                             ))}
                           </div>
                         </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ClawX configuration: ClawX's own diagnostics. Every row here is
+              developer content, so the whole collection appears only unlocked. */}
+          {devModeUnlocked && (
+            <section className={settingsCardClass} aria-labelledby="settings-clawx-title" data-testid="settings-clawx-section">
+              <h2 id="settings-clawx-title" className={settingsHeadingClass}>{t('advanced.clawxConfig')}</h2>
+              <div className={cn('border-t border-border', settingsRowsClass)}>
+                <div data-testid="settings-developer-advanced" className={settingsRowsClass}>
+                  <div data-testid="settings-app-logs-section">
+                    <SettingsRow title={t('gateway.appLogs')} description={t('developer.appLogsDesc')}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={showLogs}
+                        onClick={showLogs ? () => setShowLogs(false) : handleShowLogs}
+                        data-testid="settings-app-logs-toggle"
+                      >
+                        {showLogs ? t('common:actions.hide') : t('common:actions.show')}
+                        <ChevronDown aria-hidden="true" className={cn('ml-1.5 size-4 transition-transform motion-reduce:transition-none', showLogs && 'rotate-180')} />
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={handleOpenLogDir}>
+                        <ExternalLink aria-hidden="true" className="mr-1.5 size-4" />{t('gateway.openFolder')}
+                      </Button>
+                    </SettingsRow>
+                    {showLogs && (
+                      <div className="space-y-2 pb-3.5" data-testid="settings-app-logs">
+                        <pre ref={logPanelRef} className="clawx-scroll-fade max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface-input p-3 font-mono text-meta text-muted-foreground">
+                          {logContent || t('chat:noLogs')}
+                        </pre>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
 

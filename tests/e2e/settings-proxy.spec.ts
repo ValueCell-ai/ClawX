@@ -34,28 +34,38 @@ test.describe('ClawX developer proxy settings', () => {
 
     await expect(proxySection).toBeVisible();
     await expect(proxyToggle).toBeVisible();
-    await expect(proxySaveButton).toBeVisible();
+    // The save action exists only while the draft is dirty; a clean form shows none.
+    await expect(proxySaveButton).toHaveCount(0);
 
     await ensureSwitchState(proxyToggle, true);
+    // Every scope is on screen at once: no fold to discover, overrides inherit via placeholder.
+    for (const id of ['proxy-server', 'proxy-http-server', 'proxy-https-server', 'proxy-all-server', 'proxy-bypass']) {
+      await expect(page.locator(`#${id}`)).toBeVisible();
+    }
     await expect(page.locator('#proxy-server')).toHaveCSS('height', '36px');
     await expect(page.locator('label[for="proxy-server"]')).toHaveCSS('font-size', '14px');
-    const overrides = proxySection.getByTestId('settings-proxy-overrides');
-    await expect(page.locator('#proxy-http-server')).toBeHidden();
-    await overrides.locator('summary').click();
+    // Every field explanation lives in a "?" tooltip; focusing the trigger opens it too.
+    await page.getByTestId('proxy-hint-proxy-server').focus();
+    const formatTip = page.getByTestId('proxy-hint-proxy-server-tip');
+    await expect(formatTip).toBeVisible();
+    await expect(formatTip).toContainText('Empty rows inherit the default; a bare host:port is treated as HTTP.');
+    await page.getByTestId('proxy-hint-proxy-bypass').focus();
+    await expect(page.getByTestId('proxy-hint-proxy-bypass-tip')).toContainText('Semicolon, comma, or newline separated hosts that should connect directly.');
+    await page.locator('#proxy-server').fill('http://127.0.0.1:7890');
+    await expect(page.locator('#proxy-http-server')).toHaveAttribute('placeholder', 'http://127.0.0.1:7890');
     await page.locator('#proxy-http-server').fill('http://127.0.0.1:7892');
-    await overrides.locator('summary').click();
-    await expect(page.locator('#proxy-http-server')).toBeHidden();
-    await overrides.locator('summary').click();
-    await expect(page.locator('#proxy-http-server')).toHaveValue('http://127.0.0.1:7892');
-    await overrides.locator('summary').click();
+    await expect(proxySaveButton).toBeVisible();
     await expect(proxySaveButton).toBeEnabled();
     await proxySaveButton.click();
     await expect.poll(async () => await readProxyEnabled(page)).toBe(true);
+    await expect(page.locator('#proxy-http-server')).toHaveValue('http://127.0.0.1:7892');
+    await expect(proxySaveButton).toHaveCount(0);
 
     await ensureSwitchState(proxyToggle, false);
     await expect(proxySaveButton).toBeVisible();
     await expect(proxySaveButton).toBeEnabled();
     await proxySaveButton.click();
     await expect.poll(async () => await readProxyEnabled(page)).toBe(false);
+    await expect(proxySaveButton).toHaveCount(0);
   });
 });

@@ -308,8 +308,8 @@ spacing:
   button and input into one height.
 - Standard single-line dropdown options have a 28px minimum height, four-pixel
   vertical padding and four-pixel gaps. Use `clawx-menu-item` and
-  `clawx-menu-list`. Description rows grow naturally. Larger text must not be
-  clipped or forced into a fixed-height row.
+  `clawx-menu-list`. Description rows grow
+  naturally. Larger text must not be clipped or forced into a fixed-height row.
 - Separate groups more than options within a group. Align group labels with the
   popup heading and the leading edge of option content; leading icons and names
   stay grouped inside option rows. Small size differences cannot repair broken
@@ -477,12 +477,21 @@ modes rather than adding a new color for each page:
 
 ### Forms, information and copy
 
-- Advanced settings use two collections: service/privacy preferences and
-  developer tools. Keep one-item features as unboxed rows within the collection,
+- Advanced settings group rows by what they belong to: privacy, the local
+  OpenClaw service and its operating tools, and ClawX's own diagnostics (app
+  logs). The developer switch stands outside the
+  collections because it gates developer rows in more than one of them; a
+  collection whose rows are all developer content appears only while unlocked.
+  Keep one-item features as unboxed rows within the collection,
   rather than creating a card and heading for each one. Developer-only rows
-  remain gated. Align read-only facts and keep diagnostics behind their existing
-  actions. Protocol proxy overrides may be folded without losing draft or saved
-  values. Do not nest decorative cards for individual output records.
+  remain gated inside their collection. Align read-only facts and keep
+  diagnostics behind their existing actions. The network proxy form is one
+  aligned scope table: the default proxy
+  first, then the per-protocol rows whose empty inputs show the inherited value,
+  with bypass rules in the same column, field explanations in "?" tooltips, and a
+  single save action at the end of the block that appears only while the draft is
+  dirty. Keep drafts across the enable
+  switch. Do not nest decorative cards for individual output records.
 - Group related fields without adding decorative layers. For compact desktop
   forms, labels and controls may share a row with a consistent, reasonably narrow
   label column; stack them when space or localization requires it. Align labels,
