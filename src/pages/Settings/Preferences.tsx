@@ -4,7 +4,8 @@
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Sun, Moon, Monitor, RefreshCw, ExternalLink, Copy, CircleQuestionMark, ChevronDown, Loader2, Save } from 'lucide-react';
+import { Sun, Moon, Monitor, RefreshCw, ExternalLink, Copy, CircleQuestionMark, ChevronDown, Loader2, Save, Globe, Github } from 'lucide-react';
+import logoSvg from '@/assets/logo.svg';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -17,6 +18,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useGatewayStore } from '@/stores/gateway';
 import { UpdateSettings } from '@/components/settings/UpdateSettings';
 import { IssueReportExport } from '@/components/settings/IssueReportExport';
+import { BrandWordmark } from '@/components/layout/BrandWordmark';
 import { toUserMessage } from '@/lib/error-message';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
@@ -712,18 +714,32 @@ export function SettingsPreferences({ section }: { section: 'general' | 'advance
           <section className={settingsCardClass} data-testid="settings-support-section">
             <h2 className={settingsHeadingClass}>{t('support.title')}</h2>
             <div className="border-t border-border">
-              <SettingsRow title={t('about.appName')} description={t('about.basedOn')}>
-                <Button variant="outline" size="sm" onClick={() => window.electron.openExternal('https://claw-x.com')}>
-                  {t('about.docs')}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => window.electron.openExternal('https://github.com/ValueCell-ai/ClawX')}>
-                  {t('about.github')}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() =>
-                  window.electron.openExternal('https://icnnp7d0dymg.feishu.cn/wiki/UyfOwQ2cAiJIP6kqUW8cte5Bnlc')}>
-                  {t('about.faq')}
-                </Button>
-              </SettingsRow>
+              {/* Brand lockup matches the sidebar header scale; the attribution
+                  sits beside it like a subtitle. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div role="img" aria-label="ClawX" className="flex shrink-0 items-center gap-2">
+                    <img src={logoSvg} alt="" className="h-[25.2px] w-auto" />
+                    <BrandWordmark className="h-[17.1px] w-[68.4px]" />
+                  </div>
+                  <p className="min-w-0 text-sm text-muted-foreground">{t('about.basedOn')}</p>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => window.electron.openExternal('https://claw-x.com')}>
+                    <Globe aria-hidden="true" className="mr-1.5 size-4" />
+                    {t('about.docs')}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => window.electron.openExternal('https://github.com/ValueCell-ai/ClawX')}>
+                    <Github aria-hidden="true" className="mr-1.5 size-4" />
+                    {t('about.github')}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() =>
+                    window.electron.openExternal('https://icnnp7d0dymg.feishu.cn/wiki/UyfOwQ2cAiJIP6kqUW8cte5Bnlc')}>
+                    <CircleQuestionMark aria-hidden="true" className="mr-1.5 size-4" />
+                    {t('about.faq')}
+                  </Button>
+                </div>
+              </div>
             </div>
             <div className="border-t border-border py-3.5">
               <IssueReportExport />

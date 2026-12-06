@@ -193,7 +193,7 @@
       "failed": "检查更新失败",
       "latest": "您已拥有最新版本",
       "check": "检查更新以获取最新功能",
-      "devUnavailable": "开发版本不支持应用内更新。",
+      "devUnavailable": "开发版本不支持应用内更新",
       "progress": "已下载 {{percent}}%"
     },
     "action": {
@@ -281,7 +281,7 @@
   },
   "issueReport": {
     "actionTitle": "导出问题现场",
-    "actionDescription": "在桌面生成诊断 ZIP。",
+    "actionDescription": "在桌面生成诊断 ZIP",
     "open": "查看并导出",
     "dialogTitle": "导出问题现场",
     "dialogDescription": "查看将要导出的内容，并按需选择会话。ZIP 将保存到桌面。",
@@ -289,19 +289,19 @@
     "contents": {
       "transcripts": {
         "title": "会话记录",
-        "description": "所选会话（如有）的完整 JSONL 文件。"
+        "description": "所选会话（如有）的完整 JSONL 文件"
       },
       "config": {
         "title": "OpenClaw 配置",
-        "description": "已移除凭证值的 openclaw.json 副本。"
+        "description": "已移除凭证值的 openclaw.json 副本"
       },
       "logs": {
         "title": "诊断日志",
-        "description": "可用的 ClawX 和 OpenClaw 日志。"
+        "description": "可用的 ClawX 和 OpenClaw 日志"
       },
       "manifest": {
         "title": "清单",
-        "description": "记录已包含和缺失的文件。"
+        "description": "记录已包含和缺失的文件"
       }
     },
     "sessionsTitle": "会话（可选）",
