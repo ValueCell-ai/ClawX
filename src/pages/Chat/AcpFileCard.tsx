@@ -212,8 +212,8 @@ export function AcpFileOpenWith({
       : t('fileCard.showInFileManager');
   const hasApplicationSection = loading || handlers.length > 0;
   const itemClassName = cn(
-    'clawx-menu-item flex cursor-default select-none items-center gap-2 text-sm outline-none',
-    'data-[highlighted]:bg-black/5 data-[highlighted]:text-foreground dark:data-[highlighted]:bg-white/10',
+    'clawx-menu-item flex items-center gap-2 text-sm',
+    'data-[highlighted]:text-foreground dark:data-[highlighted]:bg-white/10',
   );
 
   return (

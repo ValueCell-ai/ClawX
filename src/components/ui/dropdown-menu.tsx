@@ -37,14 +37,16 @@ Content.displayName = 'DropdownMenuContent';
 
 export const Item = React.forwardRef<React.ComponentRef<typeof Primitive.Item>, React.ComponentPropsWithoutRef<typeof Primitive.Item>>(
   ({ className, ...props }, ref) => (
-    <Primitive.Item ref={ref} className={cn('outline-none data-[highlighted]:bg-black/5 dark:data-[highlighted]:bg-white/5', className)} {...props} />
+    // Menu rows are actions, not text: the default cursor and no selection keep
+    // pointer and drag interactions feeling like a control, matching Button.
+    <Primitive.Item ref={ref} className={cn('cursor-default select-none outline-none data-[highlighted]:bg-black/5 dark:data-[highlighted]:bg-white/5', className)} {...props} />
   ),
 );
 Item.displayName = 'DropdownMenuItem';
 
 export const RadioItem = React.forwardRef<React.ComponentRef<typeof Primitive.RadioItem>, React.ComponentPropsWithoutRef<typeof Primitive.RadioItem>>(
   ({ className, ...props }, ref) => (
-    <Primitive.RadioItem ref={ref} className={cn('outline-none data-[highlighted]:bg-black/5 dark:data-[highlighted]:bg-white/5 data-[state=checked]:bg-primary/10', className)} {...props} />
+    <Primitive.RadioItem ref={ref} className={cn('cursor-default select-none outline-none data-[highlighted]:bg-black/5 dark:data-[highlighted]:bg-white/5 data-[state=checked]:bg-primary/10', className)} {...props} />
   ),
 );
 RadioItem.displayName = 'DropdownMenuRadioItem';

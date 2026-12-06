@@ -308,7 +308,8 @@ spacing:
   button and input into one height.
 - Standard single-line dropdown options have a 28px minimum height, four-pixel
   vertical padding and four-pixel gaps. Use `clawx-menu-item` and
-  `clawx-menu-list`. Description rows grow
+  `clawx-menu-list`. Menu rows are actions, not text: the shared menu items
+  carry the default cursor and are not text-selectable. Description rows grow
   naturally. Larger text must not be clipped or forced into a fixed-height row.
 - Separate groups more than options within a group. Align group labels with the
   popup heading and the leading edge of option content; leading icons and names
