@@ -126,6 +126,9 @@ jobs:
       - name: Verify the direct 0.6.1 scheduled worker upgrade on Windows
         run: pnpm exec vitest run tests/unit/openclaw-061-cron-upgrade.test.ts
 
+      - name: Verify scheduled skill admission and deadlines on Windows
+        run: pnpm exec vitest run tests/unit/openclaw-cron-run-context.test.ts tests/unit/openclaw-windows-cron-descendants.test.ts
+
       - name: Verify scheduled worker completion with the native Windows Job
         run: node scripts/test-windows-cron-worker.mjs
 

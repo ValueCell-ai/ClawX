@@ -68,13 +68,16 @@ const { r: createExecTool } = await import(new URL('bash-tools-B7jTXO_k.mjs', di
 const { runClawxCronJob } = await import(new URL('clawx-cron-run-context.mjs', dist));
 const { createCronAgentWatchdog } = await import(new URL(schedulerBundle, dist));
 
-async function start(options = {}, nativeJob = true, { beginWorkerWait, hasDescendants = true } = {}) {
+async function start(options = {}, nativeJob = true, { beginWorkerWait, hasDescendants = true, launchTimeoutSeconds } = {}) {
   job = { nativeJob, hasDescendants, launcher: Promise.withResolvers(), extinction: Promise.withResolvers(), kills: [] };
   const scheduler = new AbortController();
   const run = await runExec({
     command: 'test-launcher', workdir: process.cwd(), env: process.env, warnings: [],
     cleanupMs: 1_000, maxOutput: 10_000, pendingMaxOutput: 10_000, timeoutSec: 20,
-    clawxCronLauncher: { command: 'test-launcher', signal: scheduler.signal, timeoutSeconds: options.timeoutSec ?? 20, beginWorkerWait }, ...options,
+    clawxCronLauncher: {
+      command: 'test-launcher', signal: scheduler.signal,
+      timeoutSeconds: options.timeoutSec ?? 20, launchTimeoutSeconds, beginWorkerWait,
+    }, ...options,
   });
   return { ...job, scheduler, run };
 }
@@ -123,6 +126,29 @@ test('a launcher still running at its deadline gets no worker budget', async () 
   assert.equal(result.timedOut, true);
   assert.ok(job.kills.length);
   assert.deepEqual(starts, []);
+});
+
+test('the foreground deadline expires unless a successful root hands off to a live worker', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const advance = ms => { now += ms; t.mock.timers.tick(ms); };
+  for (const handoff of [false, true]) {
+    const done = t.mock.fn();
+    const begin = t.mock.fn(() => done);
+    const job = await start({ timeoutSec: 5 }, true, { launchTimeoutSeconds: 1, beginWorkerWait: begin });
+    advance(500);
+    if (handoff) await exitLauncher(job);
+    advance(600);
+    advance(1); // The supervisor defers its timeout decision by one event-loop turn.
+    assert.equal(begin.mock.callCount(), handoff ? 1 : 0);
+    assert.equal(job.kills.length > 0, !handoff);
+    if (handoff) job.extinction.resolve({ status: 'confirmed' });
+    const result = await job.run.promise;
+    assert.equal(result.status, handoff ? 'completed' : 'failed');
+    if (!handoff) assert.match(result.reason, /timed out after 1 second/);
+    assert.equal(done.mock.callCount(), handoff ? 1 : 0);
+  }
 });
 
 test('the worker clock can be granted once and returns the unused part of the initial minute', t => {
@@ -268,6 +294,41 @@ test('a verified launcher waits in the real exec tool with and without the proce
     }, { command, timeoutSeconds: 3600 });
   }
 });
+
+test('a scheduled skill guard with no worker returns in the original workspace without borrowing time',
+  { skip: process.platform !== 'win32' }, async t => {
+    const spawn = t.mock.method(getSupervisor(), 'spawn');
+    const skillDir = join(process.env.OPENCLAW_STATE_DIR, 'skills', 'tile-cache', 'scripts');
+    await mkdir(skillDir, { recursive: true });
+    const command = `uv run python "${join(skillDir, 'guard.py')}"`;
+    const request = {
+      job: { sessionTarget: 'isolated', payload: { kind: 'agentTurn', message: command, timeoutSeconds: 180 } },
+      abortSignal: new AbortController().signal, executionIdentity: { onPostAdmission() {} },
+      clawxBeginWorkerWait: t.mock.fn(() => assert.fail('empty Job borrowed worker time')),
+    };
+    await runClawxCronJob(request, async scheduled => {
+      const operationalRunInstance = Object.freeze({ runId: 'guard-run', instanceId: 'instance' });
+      await scheduled.executionIdentity.onPostAdmission({ operationalRunInstance });
+      const exec = createExecTool({
+        operationalRunInstance, cwd: process.cwd(), config: {}, host: 'gateway', mode: 'full',
+        security: 'full', ask: 'off', notifyOnExit: false, processToolAvailabilityRef: { value: true },
+      });
+      job = {
+        nativeJob: true, hasDescendants: false, started: Promise.withResolvers(),
+        launcher: Promise.withResolvers(), extinction: Promise.withResolvers(), kills: [],
+      };
+      const result = exec.execute('guard', { command, timeoutSeconds: 180 });
+      await Promise.race([job.started.promise, result.then(() => assert.fail('exec completed before spawn'))]);
+      const options = spawn.mock.calls.at(-1).arguments[0];
+      assert.equal(realpathSync(options.cwd), realpathSync(process.cwd()));
+      assert.equal(options.waitForWindowsCronDescendants, true);
+      job.extinction.resolve({ status: 'confirmed' });
+      await exitLauncher(job);
+      assert.equal((await result).details.status, 'completed');
+      assert.equal(request.clawxBeginWorkerWait.mock.callCount(), 0);
+      assert.deepEqual(job.kills, []);
+    });
+  });
 
 test('only an explicitly awaited exec from an isolated agent job waits for workers in its custom workdir', async (t) => {
   const spawn = t.mock.method(getSupervisor(), 'spawn');

@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,9 +26,12 @@ const { runClawxCronJob, getClawxCronLauncher } = await bundle('clawx-cron-run-c
 };
 type StartupLauncher = { command: string; workdir: string; workerTimeoutSeconds: number };
 const { resolveClawxStartupLauncher, matchesClawxStartupLauncher } = await bundle('clawx-cron-startup-launcher.mjs') as {
-  resolveClawxStartupLauncher: (job: Request['job']) => StartupLauncher | undefined;
-  matchesClawxStartupLauncher: (launcher: StartupLauncher | undefined, params: { command: string }, cwd: string) => boolean;
+  resolveClawxStartupLauncher: (job: Request['job'], stateDir?: string) => StartupLauncher | undefined;
+  matchesClawxStartupLauncher: (
+    launcher: StartupLauncher | undefined, params: { command: string; workdir?: string }, cwd: string, isDefaultWorkdir?: boolean,
+  ) => boolean;
 };
+const { r: maxTimerSeconds } = await bundle('number-coercion-CkhMiRw8.mjs') as { r: number };
 const workdir = 'D:\\fixtures\\tile-cache';
 const script = workdir + '\\tiles.py';
 const command = `python.exe ${script} --start --scan-timeout-seconds 11 --index-timeout-seconds 75`;
@@ -35,6 +39,13 @@ const savedLauncherJob = {
   sessionTarget: 'isolated',
   payload: { kind: 'agentTurn', timeoutSeconds: 60, message: `Build the tile index.\n${command}` },
 };
+const stateDir = 'D:\\fixtures\\custom-state';
+const guardDir = path.win32.join(stateDir, 'skills', 'tile-cache', 'scripts');
+const guardCommand = `uv run python "${guardDir}\\guard.py"`;
+const guardJob = (command: string, timeoutSeconds = 180) => ({
+  sessionTarget: 'isolated',
+  payload: { kind: 'agentTurn', timeoutSeconds, message: `运行瓦片补发守护。只执行：${command}。\n返回结果。` },
+});
 const { t: prepareCronRunAdmission } = await bundle('run-admission-BttHm5Ts.mjs') as {
   t: (params: Record<string, unknown>) => {
     preparedRunAdmission: { admit: (runtime: string) => Promise<Admitted> };
@@ -74,6 +85,7 @@ describe('OpenClaw scheduled exec ownership', () => {
     expect(launcher?.workerTimeoutSeconds).toBeGreaterThan(60);
     expect(Number.isSafeInteger(launcher?.workerTimeoutSeconds)).toBe(true);
     expect(matchesClawxStartupLauncher(launcher, { command }, workdir)).toBe(true);
+    expect(matchesClawxStartupLauncher(launcher, { command }, 'D:\\agents\\workspace', true)).toBe(true);
     expect(matchesClawxStartupLauncher(launcher, { command: command.replaceAll('\\', '/') }, workdir.replaceAll('\\', '/'))).toBe(true);
     expect(matchesClawxStartupLauncher(launcher, { command }, workdir + '\\other')).toBe(false);
     for (const actual of [
@@ -98,6 +110,42 @@ describe('OpenClaw scheduled exec ownership', () => {
     }
     expect(resolveClawxStartupLauncher({ ...savedLauncherJob, sessionTarget: 'current' })).toBeUndefined();
     expect(resolveClawxStartupLauncher({ ...savedLauncherJob, payload: { ...payload, kind: 'script' } })).toBeUndefined();
+  });
+
+  it('recognizes a single installed skill script from a nondefault state directory', () => {
+    const launcher = resolveClawxStartupLauncher(guardJob(guardCommand), stateDir);
+    expect(launcher).toMatchObject({ command: guardCommand, workdir: guardDir, workerTimeoutSeconds: 3600 });
+    const workspace = path.win32.join(stateDir, 'workspace');
+    expect(matchesClawxStartupLauncher(launcher, { command: guardCommand }, workspace, true)).toBe(true);
+    expect(matchesClawxStartupLauncher(launcher, { command: guardCommand }, workspace, false)).toBe(false);
+    expect(matchesClawxStartupLauncher(launcher, { command: guardCommand, workdir: workspace }, workspace, true)).toBe(false);
+    const params = { command: guardCommand.replaceAll('\\', '/'), workdir: guardDir };
+    expect(matchesClawxStartupLauncher(launcher, params, guardDir)).toBe(true);
+    for (const changed of [guardCommand + ' --status', guardCommand + ' && echo done',
+      guardCommand.replace('guard.py', 'refresh.py'), guardCommand.replace('uv run ', '')]) {
+      expect(matchesClawxStartupLauncher(launcher, { command: changed }, workspace, true)).toBe(false);
+    }
+  });
+
+  it('declines ordinary no-argument scripts, ambiguous saved commands and invalid deadlines', () => {
+    for (const unsafe of [
+      'uv run python guard.py', guardCommand.replace(stateDir, 'C:\\another-state'),
+      guardCommand.replace('skills', 'skills-copy'), guardCommand.replace('scripts', 'other'),
+      guardCommand.replace('guard.py', 'extra\\guard.py'), guardCommand.replace('scripts', '..\\other\\scripts'),
+      guardCommand + ' --status', guardCommand + ' | more', guardCommand + '\n' + guardCommand,
+      guardCommand + '\n' + command,
+    ]) {
+      expect(resolveClawxStartupLauncher(guardJob(unsafe), stateDir), unsafe).toBeUndefined();
+    }
+    for (const timeoutSeconds of [undefined, 0, -1, 0.5, Number.MAX_SAFE_INTEGER]) {
+      const original = guardJob(guardCommand);
+      const job = { ...original, payload: { ...original.payload, timeoutSeconds } };
+      expect(resolveClawxStartupLauncher(job, stateDir)).toBeUndefined();
+    }
+    expect(resolveClawxStartupLauncher(guardJob(guardCommand, 90), stateDir)?.workerTimeoutSeconds).toBe(3600);
+    const nearMax = resolveClawxStartupLauncher(guardJob(guardCommand, maxTimerSeconds - 10), stateDir);
+    expect(nearMax?.workerTimeoutSeconds).toBe(10);
+    expect(resolveClawxStartupLauncher(guardJob(guardCommand, maxTimerSeconds), stateDir)).toBeUndefined();
   });
 
   it('installs the wrapper on the scheduler’s isolated agent runner', async () => {
@@ -228,6 +276,10 @@ describe('OpenClaw scheduled exec ownership', () => {
         const launcher = getClawxCronLauncher(tool, params, 1800, false, workdir);
         expect(launcher).toBeDefined();
         expect(launcher?.signal.aborted).toBe(false);
+        const fromWorkspace = (timeoutSeconds: number) =>
+          getClawxCronLauncher(tool, { command, timeoutSeconds }, 1800, true, 'D:\\agents\\workspace');
+        expect(fromWorkspace(60)?.timeoutSeconds).toBe(launcher?.timeoutSeconds);
+        expect(fromWorkspace(120)?.timeoutSeconds).toBe(120);
         expect(getClawxCronLauncher(tool, { ...params, timeoutSeconds: 45 }, 1800, false, workdir)?.timeoutSeconds).toBe(45);
         expect(getClawxCronLauncher(tool, { ...params, awaitResults: true }, 1800, false, workdir)?.beginWorkerWait).toBeTypeOf('function');
         expect(getClawxCronLauncher(tool, params, 1800, false, workdir + '\\other')).toBeUndefined();
@@ -257,6 +309,41 @@ describe('OpenClaw scheduled exec ownership', () => {
     await runClawxCronJob(request, (scheduled) => throughAdmission(randomUUID(), scheduled, async (tool) => {
       expect(getClawxCronLauncher(tool, { command, workdir }, 1800, false, workdir)).toBeUndefined();
     }));
+  });
+
+  it.runIf(process.platform === 'win32')('keeps command and configured limits when a skill runs from the default workspace', async () => {
+    const state = await mkdtemp(path.join(tmpdir(), 'clawx-scheduled-guard-'));
+    const savedCommand = `uv run python "${path.join(state, 'skills', 'tile-cache', 'scripts', 'guard.py')}"`;
+    vi.stubEnv('OPENCLAW_STATE_DIR', state);
+    try {
+      const finish = vi.fn();
+      const request = {
+        job: guardJob(savedCommand), abortSignal: new AbortController().signal,
+        executionIdentity: { onPostAdmission: vi.fn() }, clawxBeginWorkerWait: vi.fn(() => finish),
+      };
+      const workspace = path.join(state, 'workspace');
+      await runClawxCronJob(request, (scheduled) => throughAdmission(randomUUID(), scheduled, async (tool) => {
+        const find = (params: Record<string, unknown>, configured?: number) => getClawxCronLauncher(
+          { ...tool, timeoutSec: configured }, { command: savedCommand, ...params }, configured ?? 1800, true, workspace,
+        );
+        expect(find({})?.timeoutSeconds).toBe(3780);
+        const mirrored = find({ timeoutSeconds: 180 });
+        expect(mirrored?.timeoutSeconds).toBe(3780);
+        expect(find({ timeoutSeconds: 45 })?.timeoutSeconds).toBe(45);
+        expect(find({ timeoutSeconds: 45 }, 0)?.timeoutSeconds).toBe(45);
+        expect(find({ timeoutSeconds: 180 }, 90)?.timeoutSeconds).toBe(90);
+        expect(find({ timeoutSeconds: 180 }, 180)?.timeoutSeconds).toBe(180);
+        expect(find({}, 180)?.timeoutSeconds).toBe(180);
+        expect(find({ command: savedCommand + ' --status' })).toBeUndefined();
+        expect(find({ workdir: workspace })).toBeUndefined();
+        expect(request.clawxBeginWorkerWait).not.toHaveBeenCalled();
+        expect(mirrored?.beginWorkerWait?.()).toBe(finish);
+        expect(request.clawxBeginWorkerWait).toHaveBeenCalledWith(3_600_000);
+      }));
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(state, { recursive: true, force: true });
+    }
   });
 
   it.each([

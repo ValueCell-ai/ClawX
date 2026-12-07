@@ -26,12 +26,10 @@ const root = await mkdtemp(join(cache, 'cron-worker-scheduler-'));
 const state = join(root, '.openclaw');
 const workspace = join(state, 'workspace');
 const fixtureDir = join(workspace, 'counter');
+const guardDir = join(state, 'skills', 'counter-fixture', 'scripts');
 const configPath = join(state, 'openclaw.json');
-const launcher = join(fixtureDir, 'start_counter.py');
-const receipt = join(fixtureDir, 'count.json');
-const launchReceipt = join(fixtureDir, 'launcher.json');
 const agentDir = join(state, 'agents/main/agent');
-for (const folder of [workspace, fixtureDir, agentDir, join(root, 'tmp'), join(root, 'local'), join(root, 'roaming')]) {
+for (const folder of [workspace, fixtureDir, guardDir, agentDir, join(root, 'tmp'), join(root, 'local'), join(root, 'roaming')]) {
   await mkdir(folder, { recursive: true });
 }
 console.log('Isolated scheduler fixture:', root);
@@ -51,8 +49,15 @@ Object.assign(env, {
   UV_PYTHON_DOWNLOADS: 'never', CI: '1', NO_COLOR: '1',
 });
 
-// The counter needs thirteen five-second ticks, longer than the launch deadline.
-await writeFile(join(fixtureDir, 'counter.py'), `import ctypes, json, os, sys, time
+const fixtures = [
+  { key: 'fixture-guard', dir: guardDir, script: 'guard.py', timeout: 30, ticks: 7,
+    arguments: '', awaitResults: true, output: 'Guard relaunched counter' },
+  { key: 'fixture-counter', dir: fixtureDir, script: 'start_counter.py', timeout: 60, ticks: 13,
+    arguments: ' --start --count-timeout-seconds 90', output: 'Counter queued' },
+];
+for (const fixture of fixtures) {
+  // Each worker lives beyond both the original cron budget and its matching exec timeout.
+  await writeFile(join(fixture.dir, 'counter.py'), `import ctypes, json, os, sys, time
 from pathlib import Path
 
 in_job = ctypes.c_int()
@@ -61,7 +66,7 @@ if not ctypes.windll.kernel32.IsProcessInJob(ctypes.c_void_p(-1), None, ctypes.b
 started = time.monotonic()
 deadline = started + int(sys.argv[1])
 count = 0
-while count < 13:
+while count < ${fixture.ticks}:
     time.sleep(5)
     if time.monotonic() >= deadline:
         raise TimeoutError("counter timed out")
@@ -70,7 +75,7 @@ result = dict(count=count, seconds=time.monotonic() - started, pid=os.getpid(),
               parent=os.getppid(), inJob=bool(in_job.value))
 Path(__file__).with_name("count.json").write_text(json.dumps(result))
 `);
-await writeFile(launcher, `import argparse, json, subprocess, sys
+  await writeFile(join(fixture.dir, 'start_counter.py'), `import argparse, json, subprocess, sys
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
@@ -80,23 +85,40 @@ options = parser.parse_args()
 child = subprocess.Popen([sys.executable, Path(__file__).with_name("counter.py"), str(options.count_timeout_seconds)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS)
-Path(__file__).with_name("launcher.json").write_text(json.dumps(dict(child=child.pid)))
+with Path(__file__).with_name("launches.jsonl").open("a") as launches:
+    print(json.dumps(dict(child=child.pid)), file=launches)
 print("Counter queued", flush=True)
 `);
-const scriptPath = launcher.replaceAll('\\', '/');
-const command = `uv run python "${scriptPath}" --start --count-timeout-seconds 90`;
-const message = `Run the counter fixture.\n${command}`;
+  fixture.scriptPath = join(fixture.dir, fixture.script).replaceAll('\\', '/');
+  const shellPath = /\s/u.test(fixture.scriptPath) ? `"${fixture.scriptPath}"` : fixture.scriptPath;
+  fixture.command = `uv run python ${shellPath}${fixture.arguments}`;
+}
+await writeFile(join(guardDir, 'guard.py'), `import subprocess
+from pathlib import Path
+
+launcher = Path(__file__).with_name("start_counter.py")
+subprocess.run(["uv", "run", "python", str(launcher), "--start", "--count-timeout-seconds", "90"],
+               cwd=launcher.parent, check=True)
+print("Guard relaunched counter", flush=True)
+`);
 const calls = [];
 const model = createServer(async (request, response) => {
   if (request.url !== '/v1/chat/completions') return response.writeHead(404).end();
   let body = '';
   for await (const chunk of request) body += chunk;
   const input = JSON.parse(body);
+  const fixture = fixtures.find(item => input.messages.some(message =>
+    message.role === 'user' && JSON.stringify(message.content).includes(item.scriptPath)));
+  if (!fixture) return response.writeHead(400).end('No fixture command in request');
   const results = input.messages.filter(item => item.role === 'tool');
-  calls.push({ at: Date.now(), results, receiptExists: existsSync(receipt) });
+  calls.push({ key: fixture.key, at: Date.now(), results, receiptExists: existsSync(join(fixture.dir, 'count.json')) });
+  // The field report used the agent's default cwd and explicitly repeated the cron deadline.
+  const execArgs = {
+    command: fixture.command, timeoutSeconds: fixture.timeout, yieldMs: 30000, awaitResults: fixture.awaitResults,
+  };
   const delta = results.length ? { content: 'Synthetic worker finished.' } : { tool_calls: [{
     index: 0, id: 'worker_call', type: 'function',
-    function: { name: 'exec', arguments: JSON.stringify({ command, workdir: fixtureDir }) },
+    function: { name: 'exec', arguments: JSON.stringify(execArgs) },
   }] };
   response.writeHead(200, { 'Content-Type': 'text/event-stream' });
   const id = randomUUID();
@@ -179,46 +201,54 @@ try {
   } }));
   await cli(['doctor', '--fix', '--yes', '--non-interactive']);
   await startGateway();
-  await cron(['add', '--declaration-key', 'fixture-counter', '--name', 'Counter smoke test',
-    '--agent', 'main', '--session', 'isolated', '--every', '6h', '--no-deliver', '--tools', 'exec',
-    '--timeout-seconds', '60', '--message', message, '--json']);
-  const savedJob = () => {
+  const savedJob = (key) => {
     const db = new DatabaseSync(join(state, 'state/openclaw.sqlite'), { readOnly: true });
     try {
       const row = db.prepare("SELECT job_json FROM cron_jobs WHERE json_extract(job_json, '$.declarationKey') = ?")
-        .get('fixture-counter');
+        .get(key);
       assert.ok(row, 'Declaration should be persisted');
       const { state: _runState, updatedAtMs: _updatedAt, ...definition } = JSON.parse(row.job_json);
       return definition;
     } finally { db.close(); }
   };
-  const before = savedJob();
-  assert.equal(before.payload.timeoutSeconds, 60);
+  for (const fixture of fixtures) {
+    await cron(['add', '--declaration-key', fixture.key, '--name', fixture.key,
+      '--agent', 'main', '--session', 'isolated', '--every', '6h', '--no-deliver', '--tools', 'exec',
+      '--timeout-seconds', String(fixture.timeout), '--message', `Run the fixture.\n${fixture.command}`, '--json']);
+    fixture.definition = savedJob(fixture.key);
+    assert.equal(fixture.definition.payload.timeoutSeconds, fixture.timeout);
+  }
   await stopGateway();
   await startGateway();
-  console.log('Running saved job %s with timeoutSeconds=%d', before.id, before.payload.timeoutSeconds);
-  const run = await cron(['run', before.id, '--expect-final', '--timeout', '145000']);
-  const until = Date.now() + 145_000;
-  let completion;
-  do {
-    const history = await cron(['runs', '--id', before.id, '--limit', '5']);
-    completion = history.entries.find(row => row.runId === run.runId);
-    if (!completion) await delay(500);
-  } while (!completion && Date.now() < until);
-  assert.equal(completion?.status, 'ok', JSON.stringify(completion));
-  assert.deepEqual(savedJob(), before, 'Cron configuration changed');
-  const started = JSON.parse(await readFile(launchReceipt, 'utf8'));
-  const worker = JSON.parse(await readFile(receipt, 'utf8'));
-  assert.equal(worker.inJob, true);
-  assert.equal(worker.count, 13);
-  assert.ok(worker.seconds >= 60, 'Worker must outlive the configured cron timeout');
-  assert.ok([worker.pid, worker.parent].includes(started.child), 'Launcher PID must identify the worker or its interpreter shim');
-  assert.equal(calls.filter(call => !call.results.length).length, 1, 'Launcher should run once');
-  const response = calls.find(call => call.results.length);
-  assert.ok(response?.receiptExists, 'Agent received tool result before worker completion');
-  assert.match(JSON.stringify(response.results), /Counter queued/);
-  console.log(JSON.stringify({ cronStatus: completion.status, unchangedTimeoutSeconds: before.payload.timeoutSeconds,
-    workerSeconds: worker.seconds, launcherChildPid: started.child, workerPid: worker.pid }));
+  for (const fixture of fixtures) {
+    const before = fixture.definition;
+    console.log('Running %s with timeoutSeconds=%d', fixture.key, fixture.timeout);
+    const run = await cron(['run', before.id, '--expect-final', '--timeout', '145000']);
+    const until = Date.now() + 145_000;
+    let completion;
+    do {
+      const history = await cron(['runs', '--id', before.id, '--limit', '5']);
+      completion = history.entries.find(row => row.runId === run.runId);
+      if (!completion) await delay(500);
+    } while (!completion && Date.now() < until);
+    assert.equal(completion?.status, 'ok', JSON.stringify(completion));
+    assert.deepEqual(savedJob(fixture.key), before, 'Cron configuration changed');
+    const modelCalls = calls.filter(call => call.key === fixture.key);
+    assert.equal(modelCalls.filter(call => !call.results.length).length, 1, 'Exec should run once');
+    const response = modelCalls.find(call => call.results.length);
+    assert.ok(response?.receiptExists, 'Agent received tool result before worker completion');
+    assert.ok(JSON.stringify(response.results).includes(fixture.output), 'Missing successful script output');
+    const launches = (await readFile(join(fixture.dir, 'launches.jsonl'), 'utf8')).trim().split(/\r?\n/u);
+    assert.equal(launches.length, 1, 'Expected exactly one worker launch');
+    const { child } = JSON.parse(launches[0]);
+    const worker = JSON.parse(await readFile(join(fixture.dir, 'count.json'), 'utf8'));
+    assert.equal(worker.inJob, true);
+    assert.equal(worker.count, fixture.ticks);
+    assert.ok(worker.seconds > fixture.timeout, 'Worker must outlive the configured cron timeout');
+    assert.ok([worker.pid, worker.parent].includes(child), 'Launcher PID must identify the worker or its interpreter shim');
+    console.log(JSON.stringify({ fixture: fixture.key, cronStatus: completion.status, unchangedTimeoutSeconds: fixture.timeout,
+      workerSeconds: worker.seconds, launcherChildPid: child, workerPid: worker.pid }));
+  }
 } finally {
   await stopGateway();
   model.closeAllConnections();

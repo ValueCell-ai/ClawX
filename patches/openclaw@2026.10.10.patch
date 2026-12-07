@@ -3737,7 +3737,7 @@ index f8bae0b..9586dad 100644
  				});
  				if (!workdir) throw new Error("exec internal error: local execution requires a resolved workdir");
 +				const clawxCronLauncher = host === "gateway" && process.platform === "win32" && !secretEgressEnabled
-+					? getClawxCronLauncher(defaults, params, defaultTimeoutSec, !params.workdir || workdir === resolveExistingHostWorkdir(defaults?.cwd ?? safeCurrentCwd()), workdir) : void 0;
++					? getClawxCronLauncher(defaults, params, defaultTimeoutSec, workdir === resolveExistingHostWorkdir(defaults?.cwd ?? safeCurrentCwd()), workdir) : void 0;
  				const githubProfileDir = host === "gateway" && preparedRunEnvironment.managedLocalIdentity ? preparedRunEnvironment.localIdentityEnv.GH_CONFIG_DIR : void 0;
  				if (host === "gateway" && !bypassApprovals) {
  					gatewayApproval = await processGatewayAllowlist({
@@ -3767,7 +3767,7 @@ diff --git a/dist/bash-tools.exec-runtime-DV-8QM6d.mjs b/dist/bash-tools.exec-ru
 index 5b443be..b266384 100644
 --- a/dist/bash-tools.exec-runtime-DV-8QM6d.mjs
 +++ b/dist/bash-tools.exec-runtime-DV-8QM6d.mjs
-@@ -762,7 +762,14 @@ function buildExecRuntimeErrorOutcome(params) {
+@@ -762,7 +762,15 @@ function buildExecRuntimeErrorOutcome(params) {
  }
  /** Starts a host or sandbox exec process and registers it for polling/backgrounding. */
  async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: initialOnUpdate, beforeSpawn: initialBeforeSpawn, assertCurrent: initialAssertCurrent, initiateSpawn: initialInitiateSpawn, releaseSpawn: initialReleaseSpawn, onSettledBeforeNotify: initialOnSettledBeforeNotify, ...opts }) {
@@ -3777,13 +3777,14 @@ index 5b443be..b266384 100644
 +	const candidate = opts.clawxCronLauncher;
 +	const launcher = candidate && !opts.usePty && !opts.sandbox && !opts.secretEgressBindings && (opts.execCommand ?? opts.command).trim() === candidate.command ? candidate : void 0;
 +	if (launcher) opts.timeoutSec = launcher.timeoutSeconds;
++	let effectiveTimeoutSec = launcher?.launchTimeoutSeconds ? Math.min(launcher.launchTimeoutSeconds, opts.timeoutSec) : opts.timeoutSec;
 +	const timeoutMs = resolveExecTimeoutMs(opts.timeoutSec);
 +	const cronSignal = launcher?.signal;
 +	const requestSignal = execRequestAbortSignal(opts.requestOwners, cronSignal);
  	const startupSignal = requestSignal && initialStartupSignal ? AbortSignal.any([requestSignal, initialStartupSignal]) : requestSignal ?? initialStartupSignal;
  	let assertSourceActive = captureAgentToolSourceExecutionGuard(startupSignal);
  	let operatorAuthority = getGatewayToolCallerIdentity()?.operatorAuthority;
-@@ -846,7 +853,6 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
+@@ -846,7 +854,6 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
  			emitUpdate();
  		}
  	};
@@ -3791,7 +3792,7 @@ index 5b443be..b266384 100644
  	let sandboxFinalizeToken;
  	let assertSandboxCurrent;
  	let sandboxPrepared = false;
-@@ -888,7 +894,7 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
+@@ -888,7 +895,7 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
  				managedRun.cancel();
  				const extinction = await managedRun.waitForExtinction();
  				session.cleanupUncertain = extinction?.status === "uncertain";
@@ -3800,16 +3801,28 @@ index 5b443be..b266384 100644
  			}
  			if (outcome.exitReason !== "exit") beginSandboxTermination();
  			await sandboxTermination;
-@@ -1032,6 +1038,8 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
+@@ -1032,6 +1039,13 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
  			cwd: spawnSpec.cwd ?? opts.workdir,
  			env: spawnSpec.env,
  			timeoutMs,
 +			waitForWindowsCronDescendants: Boolean(cronSignal),
-+			beginWindowsCronWorkerWait: launcher?.beginWorkerWait,
++			beginWindowsCronWorkerWait: launcher?.beginWorkerWait && (() => {
++				const release = launcher.beginWorkerWait();
++				if (release) effectiveTimeoutSec = opts.timeoutSec;
++				return release;
++			}),
++			windowsCronLauncherTimeoutMs: resolveExecTimeoutMs(launcher?.launchTimeoutSeconds),
  			captureOutput: false,
  			onStdout: handleOutput("stdout", sanitizeStdout),
  			onStderr: handleOutput("stderr", sanitizeStderr)
-@@ -1107,6 +1115,7 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
+@@ -1091,5 +1105,5 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
+ 					aggregated: session.aggregated.trim(),
+ 					durationMs: Date.now() - startedAt,
+-					timeoutSec: opts.timeoutSec,
++					timeoutSec: effectiveTimeoutSec,
+ 					processContinuationAvailable: opts.processContinuationAvailable !== false
+ 				});
+@@ -1107,6 +1121,7 @@ async function runExecProcess({ startupSignal: initialStartupSignal, onUpdate: i
  	});
  	return {
  		session,
@@ -3843,7 +3856,7 @@ new file mode 100644
 index 0000000..1d3f2a4
 --- /dev/null
 +++ b/dist/clawx-cron-run-context.mjs
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,56 @@
 +import { resolveClawxStartupLauncher, matchesClawxStartupLauncher } from "./clawx-cron-startup-launcher.mjs";
 +
 +// Each local exec tool holds the same host-issued instance as its admitted agent.
@@ -3855,12 +3868,17 @@ index 0000000..1d3f2a4
 +	if (!run || typeof params.command !== "string" || params.background === true || params.pty === true || params.env && Object.keys(params.env).length > 0) return;
 +	const command = params.command.trim();
 +	const migrated = matchesLegacyWorkdir && run.migratedLauncher?.command === command;
-+	if (matchesClawxStartupLauncher(run.startupLauncher, params, resolvedWorkdir)) {
-+		const workerTimeout = run.startupLauncher.workerTimeoutSeconds;
++	if (matchesClawxStartupLauncher(run.startupLauncher, params, resolvedWorkdir, matchesLegacyWorkdir)) {
++		const { launchTimeoutSeconds, workerTimeoutSeconds } = run.startupLauncher;
++		// The repeated launch deadline applies until root exit. Any other positive
++		// command limit and the configured host limit remain whole-process caps.
++		const commandCap = params.timeoutSeconds > 0 && params.timeoutSeconds !== launchTimeoutSeconds ? params.timeoutSeconds : run.runnerBudgetSeconds;
++		const configuredCap = defaults?.timeoutSec !== void 0 && configuredTimeoutSec > 0 ? configuredTimeoutSec : run.runnerBudgetSeconds;
 +		return {
 +			command, signal: run.signal,
-+			timeoutSeconds: params.timeoutSeconds ?? (defaults?.timeoutSec === void 0 ? run.runnerBudgetSeconds : configuredTimeoutSec),
-+			beginWorkerWait: () => run.signal.aborted ? void 0 : run.beginWorkerWait(workerTimeout * 1000)
++			launchTimeoutSeconds,
++			timeoutSeconds: Math.min(commandCap, configuredCap, run.runnerBudgetSeconds),
++			beginWorkerWait: () => run.signal.aborted ? void 0 : run.beginWorkerWait(workerTimeoutSeconds * 1000)
 +		};
 +	}
 +	if (!migrated && !(run.isolatedAgentTurn && params.awaitResults === true)) return;
@@ -3995,16 +4013,33 @@ diff --git a/dist/supervisor-D58YpK8r.mjs b/dist/supervisor-D58YpK8r.mjs
 index 6ceca57..1400d91 100644
 --- a/dist/supervisor-D58YpK8r.mjs
 +++ b/dist/supervisor-D58YpK8r.mjs
-@@ -506,6 +506,19 @@ function createProcessSupervisor() {
+@@ -347,2 +347,5 @@ function createProcessSupervisor() {
+ 		const overallDeadline = createDeadline("overall-timeout", input.timeoutMs);
++		const launcherDeadline = input.windowsCronLauncherTimeoutMs < input.timeoutMs
++			? createDeadline("overall-timeout", input.windowsCronLauncherTimeoutMs)
++			: void 0;
+ 		const outputDeadline = createDeadline("no-output-timeout", input.noOutputTimeoutMs);
+@@ -356,2 +359,3 @@ function createProcessSupervisor() {
+ 			overallDeadline.clear();
++			launcherDeadline?.clear();
+ 			outputDeadline.clear();
+@@ -371,2 +375,3 @@ function createProcessSupervisor() {
+ 			overallDeadline.reset();
++			launcherDeadline?.reset();
+ 			outputDeadline.reset();
+@@ -506,6 +511,22 @@ function createProcessSupervisor() {
  			};
  			const waitPromise = (async () => {
  				const result = await adapter.wait();
++				const rootDeadline = launcherDeadline ?? overallDeadline;
++				if (input.windowsCronLauncherTimeoutMs && !forcedReason && rootDeadline.deadlineMs !== null && performance.now() >= rootDeadline.deadlineMs) requestCancel("overall-timeout");
 +				// A scheduled launcher can exit while its Job still owns a worker. Retain the
 +				// original deadline, cancellation and native ownership until the Job is empty.
 +				if (input.waitForWindowsCronDescendants && adapter.windowsJobExtinction && !forcedReason && result.code === 0 && result.signal == null) {
 +					const beforeExecDeadline = overallDeadline.deadlineMs === null || performance.now() < overallDeadline.deadlineMs;
 +					const releaseWorkerWait = beforeExecDeadline && input.beginWindowsCronWorkerWait && adapter.hasWindowsJobDescendants?.()
 +						? input.beginWindowsCronWorkerWait() : void 0;
++					if (releaseWorkerWait) launcherDeadline?.clear();
 +					try {
 +						await adapter.windowsJobExtinction;
 +					} finally {
@@ -5549,29 +5584,34 @@ new file mode 100644
 index 0000000..a7ebf5d
 --- /dev/null
 +++ b/dist/clawx-cron-startup-launcher.mjs
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,65 @@
 +import { win32 } from "node:path";
++import { r as MAX_TIMER_TIMEOUT_SECONDS } from "./number-coercion-CkhMiRw8.mjs";
++import { r as resolveStateDir } from "./state-dir-C8s3cOPX.mjs";
 +
 +const launchSeconds = 60;
-+const maxWorkerSeconds = 4 * 60 * 60;
++const stagedWorkerSeconds = 4 * 60 * 60;
++const skillWorkerSeconds = 60 * 60;
 +
-+// Accept a single literal Python launcher. Shell expressions and interpreter options
-+// would make it impossible to compare the authorized command with the saved task.
++// Accept one literal command. Preserve the interpreter and arguments when comparing
++// the approved exec call with the command declared by the saved job.
 +function parseLauncher(command) {
 +	if (typeof command !== "string" || /[\r\n\x60$%&|;<>()^!*?]/u.test(command)) return;
-+	const match = /^((?:uv(?:\.exe)?[ \t]+run[ \t]+)?python3?(?:\.exe)?)[ \t]+(?:"([^"]+)"|'([^']+)'|([\p{L}\p{N}_.:\\/\-]+))[ \t]+(.+)$/iu.exec(command.trim());
++	const match = /^((?:uv(?:\.exe)?[ \t]+run[ \t]+)?python3?(?:\.exe)?)[ \t]+(?:"([^"]+)"|'([^']+)'|([\p{L}\p{N}_.:\\/\-]+))(?:[ \t]+(.+))?$/iu.exec(command.trim());
 +	if (!match) return;
 +	const script = match[2] ?? match[3] ?? match[4];
 +	if (!/^(?:[a-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+[\\/])/iu.test(script) || !/\.py$/iu.test(script) || /(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(script)) return;
-+	const args = match[5].split(/[ \t]+/u);
-+	if (args[0] !== "--start" || args.length < 3 || args.length % 2 === 0) return;
-+	let longestStage = 0;
-+	for (let index = 1; index < args.length; index += 2) {
-+		const seconds = Number(args[index + 1]);
-+		if (!/^--[a-z][a-z0-9-]*-timeout-seconds$/u.test(args[index]) || !/^[1-9]\d*$/u.test(args[index + 1]) || !Number.isSafeInteger(seconds)) return;
-+		longestStage = Math.max(longestStage, seconds);
++	const args = match[5]?.split(/[ \t]+/u) ?? [];
++	if (args.length) {
++		if (args[0] !== "--start" || args.length < 3 || args.length % 2 === 0) return;
++		let longestStage = 0;
++		for (let index = 1; index < args.length; index += 2) {
++			const seconds = Number(args[index + 1]);
++			if (!/^--[a-z][a-z0-9-]*-timeout-seconds$/u.test(args[index]) || !/^[1-9]\d*$/u.test(args[index + 1]) || !Number.isSafeInteger(seconds)) return;
++			longestStage = Math.max(longestStage, seconds);
++		}
++		if (longestStage <= launchSeconds) return;
 +	}
-+	if (longestStage <= launchSeconds) return;
 +	return {
 +		interpreter: match[1].toLowerCase().replace(/[ \t]+/gu, " "),
 +		script: win32.normalize(script),
@@ -5579,22 +5619,33 @@ index 0000000..a7ebf5d
 +	};
 +}
 +
-+export function resolveClawxStartupLauncher(job) {
++export function resolveClawxStartupLauncher(job, stateDir = resolveStateDir()) {
 +	const payload = job?.payload;
-+	if (job?.sessionTarget !== "isolated" || payload?.kind !== "agentTurn" || payload.timeoutSeconds !== launchSeconds || typeof payload.message !== "string") return;
++	if (job?.sessionTarget !== "isolated" || payload?.kind !== "agentTurn" || typeof payload.message !== "string") return;
++	const launchTimeoutSeconds = payload.timeoutSeconds;
++	if (!Number.isSafeInteger(launchTimeoutSeconds) || launchTimeoutSeconds <= 0 || launchTimeoutSeconds >= MAX_TIMER_TIMEOUT_SECONDS) return;
 +	let launcher;
 +	for (const segment of payload.message.split(/\r?\n|[：。；]|:[ \t]+/u)) {
 +		const line = segment.trim().replace(/^\x60([^\x60]+)\x60$/u, "$1");
 +		const parsed = parseLauncher(line);
 +		if (!parsed) continue;
 +		if (launcher) return;
-+		launcher = { command: line, workdir: win32.dirname(parsed.script), workerTimeoutSeconds: maxWorkerSeconds };
++		if (parsed.args) {
++			if (launchTimeoutSeconds !== launchSeconds) return;
++		} else {
++			const relative = win32.relative(win32.join(stateDir, "skills"), parsed.script);
++			if (!/^(?!\.\.?\\)[^\\/:]+\\scripts\\[^\\/:]+\.py$/iu.test(relative)) return;
++		}
++		const workerTimeoutSeconds = Math.min(parsed.args ? stagedWorkerSeconds : skillWorkerSeconds, MAX_TIMER_TIMEOUT_SECONDS - launchTimeoutSeconds);
++		launcher = { command: line, workdir: win32.dirname(parsed.script), launchTimeoutSeconds, workerTimeoutSeconds };
 +	}
 +	return launcher;
 +}
 +
-+export function matchesClawxStartupLauncher(candidate, params, resolvedWorkdir) {
-+	if (!candidate || typeof resolvedWorkdir !== "string" || win32.normalize(resolvedWorkdir).toLowerCase() !== candidate.workdir.toLowerCase()) return false;
++export function matchesClawxStartupLauncher(candidate, params, resolvedWorkdir, isDefaultWorkdir = false) {
++	if (!candidate || typeof resolvedWorkdir !== "string") return false;
++	const usingDefaultWorkdir = params?.workdir === void 0 && isDefaultWorkdir;
++	if (!usingDefaultWorkdir && win32.normalize(resolvedWorkdir).toLowerCase() !== candidate.workdir.toLowerCase()) return false;
 +	const saved = parseLauncher(candidate.command);
 +	const actual = parseLauncher(params?.command);
 +	return Boolean(saved && actual && saved.interpreter === actual.interpreter && saved.script === actual.script && saved.args === actual.args);
