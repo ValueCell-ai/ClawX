@@ -5,10 +5,10 @@
     "refresh": "Refresh",
     "gatewayWarning": "Start the local service to manage scheduled tasks.",
     "stats": {
-        "total": "All",
-        "active": "Enabled",
-        "paused": "Paused",
-        "failed": "Failed"
+        "total": "All ({{count}})",
+        "active": "Enabled ({{count}})",
+        "paused": "Paused ({{count}})",
+        "failed": "Failed ({{count}})"
     },
     "empty": {
         "title": "No scheduled tasks",

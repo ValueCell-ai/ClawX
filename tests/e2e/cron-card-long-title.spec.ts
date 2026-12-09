@@ -103,7 +103,7 @@ test.describe('Cron job card layout', () => {
     expect(titleRight).toBeLessThanOrEqual(switchBox.x + 0.5);
 
     const summary = page.getByTestId('cron-task-summary');
-    await expect(summary.locator('div').filter({ hasText: 'Enabled' }).locator('dd')).toHaveText('1');
+    await expect(summary.getByRole('button', { name: 'Enabled (1)', exact: true })).toHaveText('Enabled (1)');
     await expect(summary).not.toContainText('Last run failed');
     // Status chips double as filters: pausing hides the enabled card.
     const pausedChip = summary.getByRole('button', { name: /Paused/ });

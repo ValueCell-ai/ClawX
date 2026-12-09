@@ -5,10 +5,10 @@
     "refresh": "更新",
     "gatewayWarning": "定期タスクを管理するにはローカルサービスを起動してください。",
     "stats": {
-        "total": "すべて",
-        "active": "有効",
-        "paused": "停止中",
-        "failed": "失敗"
+        "total": "すべて ({{count}})",
+        "active": "有効 ({{count}})",
+        "paused": "停止中 ({{count}})",
+        "failed": "失敗 ({{count}})"
     },
     "empty": {
         "title": "定期タスクがありません",

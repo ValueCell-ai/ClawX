@@ -5,10 +5,10 @@
     "refresh": "刷新",
     "gatewayWarning": "本地服务启动后即可管理定时任务",
     "stats": {
-        "total": "全部",
-        "active": "已启用",
-        "paused": "已暂停",
-        "failed": "失败"
+        "total": "全部 ({{count}})",
+        "active": "已启用 ({{count}})",
+        "paused": "已暂停 ({{count}})",
+        "failed": "失败 ({{count}})"
     },
     "empty": {
         "title": "暂无定时任务",

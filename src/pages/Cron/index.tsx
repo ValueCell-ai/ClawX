@@ -1497,7 +1497,38 @@ export function Cron() {
               </Button>
             </>
           )}
-        />
+        >
+          {/* Status filter doubles as the list summary: the same ghost-button
+              group as the skills list, with the counts riding in the labels. */}
+          {safeJobs.length > 0 && (
+            <div data-testid="cron-task-summary" className="flex flex-wrap items-center gap-1">
+              {([
+                { key: 'all', label: t('stats.total', { count: safeJobs.length }) },
+                { key: 'active', label: t('stats.active', { count: activeJobs.length }) },
+                { key: 'paused', label: t('stats.paused', { count: pausedJobs.length }) },
+                { key: 'failed', label: t('stats.failed', { count: failedJobs.length }) },
+              ] as const).map(({ key, label }) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid={`cron-filter-${key}`}
+                  aria-pressed={taskFilter === key}
+                  onClick={() => setTaskFilter(key)}
+                  className={cn(
+                    'h-8 rounded-lg px-3 text-sm font-medium shadow-none',
+                    taskFilter === key
+                      ? 'bg-black/5 dark:bg-white/10 text-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5',
+                  )}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </ManagementPageHeader>
 
         {/* Content Area */}
         <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
@@ -1517,47 +1548,6 @@ export function Cron() {
             </div>
           )}
 
-          {safeJobs.length > 0 && (
-            <dl className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3 text-sm text-muted-foreground" data-testid="cron-task-summary">
-              {([
-                { key: 'all', label: t('stats.total'), count: safeJobs.length, danger: false },
-                { key: 'active', label: t('stats.active'), count: activeJobs.length, danger: false },
-                { key: 'paused', label: t('stats.paused'), count: pausedJobs.length, danger: false },
-                { key: 'failed', label: t('stats.failed'), count: failedJobs.length, danger: true },
-              ] as const).map(({ key, label, count, danger }) => {
-                const selected = taskFilter === key;
-                return (
-                  <div
-                    key={key}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={selected}
-                    data-testid={`cron-filter-${key}`}
-                    onClick={() => setTaskFilter(key)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setTaskFilter(key);
-                      }
-                    }}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors',
-                      selected
-                        ? danger
-                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                          : 'border-foreground/30 bg-foreground/5 text-foreground'
-                        : danger
-                          ? 'border-transparent text-destructive/80 hover:text-destructive'
-                          : 'border-transparent hover:text-foreground',
-                    )}
-                  >
-                    <dt>{label}</dt>
-                    <dd className="font-medium tabular-nums text-inherit">{count}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          )}
 
           {/* Jobs List */}
           {safeJobs.length === 0 ? (
