@@ -127,6 +127,9 @@ pnpm run init
 # 以开发模式启动
 pnpm dev
 ```
+
+Windows 分发构建使用 SSL.com eSigner，在生成更新元数据之前签署应用、NSIS 卸载器和安装器。仓库配置、候选包验证及自动更新验收见 [Windows 生产签名](harness/reference/windows-production-signing.md)。
+
 ### 首次启动
 
 首次启动 ClawX 时，**设置向导** 将引导你完成以下步骤：
