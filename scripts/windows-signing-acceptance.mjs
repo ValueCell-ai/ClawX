@@ -18,6 +18,10 @@ const CANDIDATE_A_SHA256 = '0a50df370571803aeb9f127957f0c581ab7d5740e4293c757d1f
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const cleanEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !['psmodulepath', 'electron_run_as_node'].includes(name.toLowerCase())));
 
+export function normalizeWindowsProductVersion(value) {
+  return value.trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1');
+}
+
 export function assertOwnedPath(root, target) {
   const base = path.resolve(root);
   const resolved = path.resolve(target);
@@ -137,10 +141,10 @@ async function verifyInstalled(installation, version) {
     files.push({ name, sha256: await hashFile(file), ...signature });
   }
   const installedVersion = await powershell('(Get-Item -LiteralPath $env:CI_ACCEPTANCE_EXE).VersionInfo.ProductVersion', { CI_ACCEPTANCE_EXE: path.join(installation, 'ClawX.exe') });
-  assert.equal(installedVersion, version);
+  assert.equal(normalizeWindowsProductVersion(installedVersion), version);
   const machine = await machineSnapshot();
   assert.ok(machine.entries.some(entry => entry.DisplayVersion === version && path.resolve(entry.InstallLocation).toLowerCase() === installation.toLowerCase()), 'Installed registry version/path does not match.');
-  return { version, installation, files, machine };
+  return { version, windowsProductVersion: installedVersion, installation, files, machine };
 }
 
 async function launchInstalled(installation, reportDirectory, label) {

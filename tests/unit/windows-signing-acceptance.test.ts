@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
-import { assertOwnedPath, parseByteRange, startAcceptanceFeed } from '../../scripts/windows-signing-acceptance.mjs';
+import { assertOwnedPath, normalizeWindowsProductVersion, parseByteRange, startAcceptanceFeed } from '../../scripts/windows-signing-acceptance.mjs';
 
 const roots: string[] = [];
 const servers: Array<{ close: () => Promise<void> }> = [];
@@ -29,6 +29,11 @@ async function candidate() {
 }
 
 describe('Windows installed acceptance boundaries', () => {
+  it('compares Windows four-part product versions without dropping a nonzero revision', () => {
+    expect(normalizeWindowsProductVersion('0.7.1.0')).toBe('0.7.1');
+    expect(normalizeWindowsProductVersion('0.7.0')).toBe('0.7.0');
+    expect(normalizeWindowsProductVersion('0.7.1.1')).toBe('0.7.1.1');
+  });
   it('rejects installation targets outside the owned root', () => {
     const root = path.resolve(tmpdir(), 'clawx-owned');
     expect(assertOwnedPath(root, path.join(root, 'installed'))).toBe(path.join(root, 'installed'));
