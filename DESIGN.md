@@ -314,6 +314,16 @@ spacing:
   every wheel event outside its own subtree, so a body portal cannot be
   scrolled. Such dialogs use `overflow-visible` so the menu may open past the
   dialog edge over the backdrop instead of being clipped or squeezed.
+- Two-column dialogs separate writing from configuration with surface, not a
+  divider: the configuration side is a recessed `bg-surface-input` tray that
+  runs edge to edge between the header and footer lines, with its own scroll
+  viewport. The boundary carries the same margin on both sides (the writing
+  side's trailing padding equals the tray's leading padding); stacked layouts
+  show the tray as a rounded card instead. `clawx-scroll-fade` masks the
+  element it is on, including its background, so the tray's fill sits on the
+  wrapper and the fade on the viewport inside. Controls whose own track is
+  `bg-surface-input` (segmented controls) get an inset ring so they stay
+  visible on the tray.
 - Standard single-line dropdown options have a 28px minimum height, four-pixel
   vertical padding and four-pixel gaps. Use `clawx-menu-item` and
   `clawx-menu-list`. Menu rows are actions, not text: the shared menu items

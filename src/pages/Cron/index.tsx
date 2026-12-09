@@ -232,6 +232,8 @@ interface SelectFieldProps extends SelectProps {
 }
 
 const cronFieldClass = 'h-9 rounded-lg bg-surface-modal text-sm shadow-none';
+// The track shares the recessed tray's fill, so it needs its own inset edge there.
+const cronSegmentTrackClass = 'flex w-full gap-1 rounded-lg bg-surface-input p-1 ring-1 ring-inset ring-border/70';
 const cronSegmentClass = 'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-surface-modal aria-pressed:text-foreground aria-pressed:shadow-sm';
 
 function SelectField({ className, children, ...props }: SelectFieldProps) {
@@ -809,9 +811,9 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
           </>
         }
       >
-        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-x-4 gap-y-5 overflow-hidden px-5 py-3 md:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-x-4 gap-y-5 overflow-hidden px-5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-x-0 md:pr-0">
           {/* Left: task identity and the instruction editor */}
-          <div className="flex min-w-0 flex-col gap-4 md:pr-1">
+          <div className="flex min-w-0 flex-col gap-4 md:pr-5">
             {/* Name */}
             <div className="space-y-2.5">
               <Label htmlFor="name" className="text-sm font-medium">
@@ -878,11 +880,22 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             </div>
           </div>
 
-          {/* Vertical divider, inset from the top and bottom edges */}
-          <div aria-hidden="true" className="my-3 hidden w-px self-stretch bg-border md:block" />
-
-          {/* Right: assistant, schedule and delivery configuration */}
-          <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto md:pl-4 md:pr-1">
+          {/* Right: assistant, schedule and delivery configuration on a recessed
+              tray that runs edge to edge between the header and footer lines, so
+              the two halves read as "write" and "configure". The boundary gets
+              the same margin on both sides (20px of writing side, 20px of tray
+              padding). The surface sits on the wrapper; the scroll viewport
+              inside carries the fade mask, which would otherwise fade the
+              tray's own background. Stacked layouts keep it as a rounded card. */}
+          <div className="flex min-h-0 min-w-0 flex-col rounded-xl bg-surface-input p-4 md:-my-3 md:rounded-none md:p-0 md:pl-5 md:pr-3">
+            <div className="clawx-scroll-fade -mr-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2 md:py-3">
+            {/* Enabled first: the one decision that is not about what or when */}
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="cron-enable-task" className="text-sm font-medium">
+                {t(job ? 'dialog.enableTask' : 'dialog.enableImmediately')}
+              </Label>
+              <Switch id="cron-enable-task" checked={enabled} onCheckedChange={setEnabled} />
+            </div>
             {/* Agent */}
             <div className="space-y-2.5">
               <Label htmlFor="agent" className="text-sm font-medium">
@@ -907,7 +920,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
               <Label className="text-sm font-medium">{t('dialog.schedule')}</Label>
 
               {/* Mode tabs */}
-              <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
+              <div className={cronSegmentTrackClass}>
                 {(['recurring', 'once'] as ScheduleMode[]).map((mode) => (
                   <button
                     key={mode}
@@ -1058,7 +1071,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             {/* Delivery */}
             <div className="space-y-3 ">
               <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
-              <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
+              <div className={cronSegmentTrackClass}>
                 {(['none', 'announce'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -1160,9 +1173,6 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="cron-enable-task" className="text-sm font-medium">{t('dialog.enableImmediately')}</Label>
-              <Switch id="cron-enable-task" checked={enabled} onCheckedChange={setEnabled} />
             </div>
           </div>
         </div>
