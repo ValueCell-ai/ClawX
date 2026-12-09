@@ -41,9 +41,13 @@ function getSessionHistory(cache: Map<string, HistoryState>, key: string): Histo
 }
 const RESTORE = 'clawx-draft-restore';
 const NAMESPACE = 'clawx-composer';
+/** A slash query being typed ("/", "/foo") at the start of the message's first text node. */
+const SLASH_QUERY = /^\/([^\s/\\:]*)$/u;
 export interface ComposerEditorHandle {
   focus(): void;
   insertText(text: string): void;
+  /** Opens the inline skill menu anchored at the selection end. */
+  openSkillMenu(): void;
   insertSkill(skill: Pick<QuickAccessSkill, 'name'>, prepend?: boolean): void;
 }
 interface Props {
@@ -105,6 +109,9 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
   const [query, setQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const dismissedQuery = useRef<string | null>(null);
+  // While true, the update listener keeps the (empty-query) skill menu open
+  // instead of closing it on updates without a slash prefix.
+  const programmaticMenu = useRef(false);
   const caretAnchor = useRef({ getBoundingClientRect: () => editor.getRootElement()?.getBoundingClientRect() ?? new DOMRect() });
   const listId = useId();
   const matches = useMemo(() => filterQuickAccessSkills(props.skills, query ?? '', t), [props.skills, query, t]);
@@ -166,7 +173,12 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       if (replaceQuery) {
         const node = selection.anchor.getNode();
         if (!$isTextNode(node)) return;
-        selection.setTextNodeRange(node, 0, node, selection.anchor.offset);
+        // Only the slash query the menu was opened from ("/foo", always at the
+        // node start) is replaced. The programmatic 技能 menu has no query, and
+        // a node holding the whole message must survive the insertion.
+        if (SLASH_QUERY.test(node.getTextContent().slice(0, selection.anchor.offset))) {
+          selection.setTextNodeRange(node, 0, node, selection.anchor.offset);
+        }
       }
       const before = selection.anchor.getNode();
       const offset = selection.anchor.offset;
@@ -190,6 +202,15 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
         const selection = $getSelection();
         if ($isRangeSelection(selection)) selection.insertRawText(text);
       }, { discrete: true, tag: HISTORY_PUSH_TAG });
+      editor.focus();
+    },
+    openSkillMenu() {
+      programmaticMenu.current = true;
+      dismissedQuery.current = null;
+      editor.update(() => {
+        $getRoot().selectEnd();
+      }, { discrete: true });
+      setQuery('');
       editor.focus();
     },
   }), [editor, insertSkill, restoreSelection]);
@@ -220,8 +241,11 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       const first = $getRoot().getFirstDescendant();
       const prefix = $isTextNode(node) && node === first && !$isSkillNode(node)
         ? node.getTextContent().slice(0, selection.anchor.offset) : '';
-      const match = /^\/([^\s/\\:]*)$/u.exec(prefix);
-      if (!match) { dismissedQuery.current = null; setQuery(null); return; }
+      const match = SLASH_QUERY.exec(prefix);
+      if (!match) {
+        if (!programmaticMenu.current) { dismissedQuery.current = null; setQuery(null); }
+        return;
+      }
       if (dismissedQuery.current === match[1]) { setQuery(null); return; }
       dismissedQuery.current = null;
       if (!latest.current.skillMenuAnchorRef) {
@@ -306,7 +330,13 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     }, COMMAND_PRIORITY_HIGH),
   ), [editor, insertSkill]);
 
-  const close = () => { dismissedQuery.current = query; setQuery(null); };
+  const close = () => { programmaticMenu.current = false; dismissedQuery.current = query; setQuery(null); };
+  // A modal Radix Dialog cancels every wheel event whose target is outside its
+  // own subtree (react-remove-scroll), so a menu portaled to <body> can never
+  // be scrolled there. Resolve the enclosing dialog from the editor's own DOM
+  // on each render (the root element attaches after the first one) and portal
+  // the menu into it instead.
+  const skillMenuContainer = editor.getRootElement()?.closest<HTMLElement>('[role="dialog"]') ?? null;
   return <>
     <HistoryPlugin externalHistoryState={history} />
     <div className={cn("relative text-base leading-relaxed", props.className?.includes("text-sm") && "text-sm leading-5")}>
@@ -326,6 +356,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     <Popover open={menuOpen} onOpenChange={open => { if (!open) close(); }} modal={false}>
       <ComposerSkillPopoverContent
         composerRef={props.skillMenuAnchorRef}
+        portalContainer={skillMenuContainer}
         caretAnchor={caretAnchor}
         skills={matches}
         skillsLoading={props.skillsLoading}

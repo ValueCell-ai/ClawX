@@ -1,11 +1,18 @@
 import * as React from 'react';
+import type { ComponentPropsWithoutRef } from 'react';
 import * as Primitive from '@radix-ui/react-popover';
 import { cn } from '@/lib/utils';
 
 export { Root as Popover, Trigger as PopoverTrigger, Anchor as PopoverAnchor } from '@radix-ui/react-popover';
-export const PopoverContent = React.forwardRef<React.ComponentRef<typeof Primitive.Content>, React.ComponentPropsWithoutRef<typeof Primitive.Content>>(
-  ({ className, sideOffset = 8, collisionPadding = 12, ...props }, ref) => (
-    <Primitive.Portal>
+export type PopoverContentProps = ComponentPropsWithoutRef<typeof Primitive.Content> & {
+  /** Portal into this element instead of document.body (e.g. inside a modal
+   * dialog's scroll-lock shield, so wheel events over the menu are not swallowed). */
+  container?: HTMLElement | null;
+};
+
+export const PopoverContent = React.forwardRef<React.ElementRef<typeof Primitive.Content>, PopoverContentProps>(
+  ({ className, sideOffset = 8, collisionPadding = 12, container, ...props }, ref) => (
+    <Primitive.Portal container={container}>
       <Primitive.Content ref={ref} sideOffset={sideOffset} collisionPadding={collisionPadding}
         data-slot="popover-content"
         className={cn('clawx-floating-surface clawx-popover-surface z-[80] max-w-[calc(100vw-24px)] outline-none', className)} {...props} />

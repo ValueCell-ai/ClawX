@@ -27,6 +27,8 @@ type SkillListNavigation = {
 
 type Props = Omit<ComponentPropsWithoutRef<typeof PopoverContent>, 'children' | 'side' | 'align' | 'sideOffset' | 'className'> & SkillOptions & {
   composerRef?: RefObject<HTMLElement | null>;
+  /** Portal target inside a modal dialog's scroll-lock scope (set by ComposerEditor); `null` portals to <body>. */
+  portalContainer?: HTMLElement | null;
   caretAnchor?: VirtualAnchor;
   navigation?: SkillListNavigation;
 };
@@ -53,7 +55,7 @@ function SkillResults({
         role="listbox"
         aria-label={t('composer.pickSkill')}
         aria-busy={skillsLoading || undefined}
-        className={cn('clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain', composer && 'motion-safe:scroll-smooth')}
+        className={cn('clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain')}
         onMouseDown={event => event.preventDefault()}
       >
         {!status && skills.map((skill, index) => (
@@ -135,7 +137,7 @@ function SearchableSkillResults({ composer, ...options }: SkillOptions & { compo
 }
 
 export function ComposerSkillPopoverContent({
-  composerRef, caretAnchor, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill, ...props
+  composerRef, caretAnchor, portalContainer, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill, ...props
 }: Props) {
   const anchor = useMemo(() => ({
     get current() {
@@ -149,6 +151,7 @@ export function ComposerSkillPopoverContent({
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
         {...props}
+        container={portalContainer ?? undefined}
         side="top"
         align="start"
         sideOffset={composerRef ? 4 : 8}
