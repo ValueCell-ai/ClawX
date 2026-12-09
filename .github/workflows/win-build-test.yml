@@ -132,8 +132,6 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
-      ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
     steps:
       - name: Checkout acceptance harness
         uses: actions/checkout@v6
@@ -156,9 +154,12 @@ jobs:
           name: signed-win-exe-${{ inputs.candidate_a_run }}-1
           run-id: ${{ inputs.candidate_a_run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ env.ACCEPTANCE_A }}
+          path: ${{ runner.temp }}/clawx-signing-inputs/a
       - name: Validate signed install uninstall and reinstall
         shell: bash
+        env:
+          ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
+          ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
         run: node scripts/windows-signing-acceptance.mjs lifecycle "$ACCEPTANCE_A"
       - name: Upload installed acceptance evidence
         if: always()
@@ -179,8 +180,6 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
-      ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
     steps:
       - name: Checkout acceptance harness
         uses: actions/checkout@v6
@@ -203,16 +202,19 @@ jobs:
           name: signed-win-exe-${{ inputs.candidate_a_run }}-1
           run-id: ${{ inputs.candidate_a_run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ env.ACCEPTANCE_A }}
+          path: ${{ runner.temp }}/clawx-signing-inputs/a
       - name: Download signed candidate B
         uses: actions/download-artifact@v4
         with:
           name: signed-win-exe-${{ inputs.candidate_b_run || github.run_id }}-1
           run-id: ${{ inputs.candidate_b_run || github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ env.ACCEPTANCE_B }}
+          path: ${{ runner.temp }}/clawx-signing-inputs/b
       - name: Validate real two-hop automatic updates
         shell: bash
+        env:
+          ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
+          ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
         run: node scripts/windows-signing-acceptance.mjs two-hop "$ACCEPTANCE_A" "$ACCEPTANCE_B"
       - name: Upload installed acceptance evidence
         if: always()
