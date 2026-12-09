@@ -17,6 +17,8 @@ import {
   Trash2,
   RefreshCw,
   Calendar,
+  Pencil,
+  Sparkles,
   AlertCircle,
   CheckCircle2,
   XCircle,
@@ -24,13 +26,10 @@ import {
   Loader2,
   Timer,
   History,
-  ChevronDown,
   Bot,
-  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { hasFloatingSurface } from '@/components/ui/floating-ui';
 import { MenuSelectionIndicator } from '@/components/ui/menu-selection';
 import { menuOptionStateClass } from '@/components/ui/menu-selection-styles';
 import { Switch } from '@/components/ui/switch';
@@ -55,10 +54,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { FeedbackState } from '@/components/common/FeedbackState';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
 import cronHeaderIllustration from '@/assets/illustrations/cron-header.webp';
-import { formatRelativeTime, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
-import { getQuickSkillSourceLabel } from '@/lib/skill-source-label';
-import { QuickSkillOption } from '@/components/skills/QuickSkillOption';
 import { toast } from 'sonner';
 import type { CronJob, CronJobCreateInput, CronSchedule, ScheduleType } from '@/types/cron';
 import type { QuickAccessSkill } from '@/types/skill';
@@ -235,7 +232,7 @@ interface SelectFieldProps extends SelectProps {
 }
 
 const cronFieldClass = 'h-9 rounded-lg bg-surface-modal text-sm shadow-none';
-const cronSegmentClass = 'flex-1 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-surface-modal aria-pressed:text-foreground aria-pressed:shadow-sm';
+const cronSegmentClass = 'flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-surface-modal aria-pressed:text-foreground aria-pressed:shadow-sm';
 
 function SelectField({ className, children, ...props }: SelectFieldProps) {
   return <Select className={cn(cronFieldClass, className)} {...props}>{children}</Select>;
@@ -524,12 +521,13 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   const [selectedDeliveryAccountId, setSelectedDeliveryAccountId] = useState(job?.delivery?.accountId || '');
   const [channelTargetOptions, setChannelTargetOptions] = useState<ChannelTargetOption[]>([]);
   const [loadingChannelTargets, setLoadingChannelTargets] = useState(false);
-  const [skillPickerOpen, setSkillPickerOpen] = useState(false);
-  const [skillQuery, setSkillQuery] = useState('');
   const [quickSkills, setQuickSkills] = useState<QuickAccessSkill[]>([]);
   const [skillsLoading, setSkillsLoading] = useState(false);
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const messageRef = useRef<ComposerEditorHandle>(null);
+  // Anchors the inline slash menu to the message field, matching the chat composer.
+  const messageContainerRef = useRef<HTMLDivElement>(null);
+  // Anchors the message tools strip (and its skill picker) to the editor box.
   const nameRef = useRef<HTMLInputElement>(null);
   const [prevOpen, setPrevOpen] = useState(open);
 
@@ -548,8 +546,6 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
       setSelectedDeliveryAccountId(job?.delivery?.accountId || '');
       setChannelTargetOptions([]);
       setLoadingChannelTargets(false);
-      setSkillPickerOpen(false);
-      setSkillQuery('');
       setQuickSkills([]);
       setSkillsError(null);
       setSkillsLoading(false);
@@ -560,17 +556,6 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
     () => agents.find((agent) => agent.id === selectedAgentId) ?? null,
     [agents, selectedAgentId],
   );
-  const filteredQuickSkills = useMemo(() => {
-    const query = skillQuery.trim().toLowerCase();
-    if (!query) return quickSkills;
-    return quickSkills.filter(
-      (skill) =>
-        skill.name.toLowerCase().includes(query) ||
-        skill.description.toLowerCase().includes(query) ||
-        getQuickSkillSourceLabel(skill.source, t).toLowerCase().includes(query) ||
-        skill.sourceLabel.toLowerCase().includes(query),
-    );
-  }, [quickSkills, skillQuery, t]);
 
   const loadQuickSkills = useCallback(async () => {
     if (!selectedAgent) {
@@ -600,22 +585,10 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   // Reset the skill list whenever the target agent changes so stale skills
   // from a previous agent are not offered for insertion.
   useEffect(() => {
-    setSkillPickerOpen(false);
-    setSkillQuery('');
     setQuickSkills([]);
     setSkillsError(null);
   }, [selectedAgentId]);
 
-  useEffect(() => {
-    if (!skillPickerOpen) return;
-    void loadQuickSkills();
-  }, [skillPickerOpen, loadQuickSkills]);
-
-  const handleInsertSkill = useCallback((skill: QuickAccessSkill) => {
-    messageRef.current?.insertSkill(skill);
-    setSkillPickerOpen(false);
-    setSkillQuery('');
-  }, []);
   const updateSchedule = useCallback(
     (patch: Partial<ScheduleFormState>) => setScheduleForm((prev) => ({ ...prev, ...patch })),
     [],
@@ -801,8 +774,11 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !saving && onClose()}>
       <ConfigDialogContent
         data-testid="cron-task-dialog"
-        title={job ? t('dialog.editTitle') : t('dialog.createTitle')}
-        description={t('dialog.description')}
+        layout="split"
+        // overflow-visible: the skill menu portals into the dialog (scroll lock)
+        // and opens upward past the dialog's top edge over the backdrop.
+        className="h-[min(40rem,calc(100vh-4rem))] max-w-[min(60rem,calc(100vw-4rem))] w-[min(60rem,calc(100vw-4rem))] overflow-visible"
+        title={job ? t('dialog.editTitle', { name: job.name }) : t('dialog.createTitle')}
         closeLabel={t('common:actions.close')}
         closeDisabled={saving}
         onClose={onClose}
@@ -821,387 +797,373 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
               {t('common:actions.cancel')}
             </Button>
-            <Button size="sm" onClick={handleSubmit} disabled={saving}>
+            <Button
+              size="sm"
+              onClick={handleSubmit}
+              disabled={saving || !name.trim() || !message.trim()}
+              title={!name.trim() || !message.trim() ? t('dialog.submitHint') : undefined}
+            >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {saving ? t('common:status.saving', 'Saving...') : job ? t('dialog.saveChanges') : t('dialog.createTitle')}
             </Button>
           </>
         }
       >
-        <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-          {/* Name */}
-          <div className="space-y-2.5">
-            <Label htmlFor="name" className="text-sm font-medium">
-              {t('dialog.taskName')}
-            </Label>
-            <Input
-              id="name"
-              ref={nameRef}
-              placeholder={t('dialog.taskNamePlaceholder')}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={cronFieldClass}
-            />
-          </div>
-
-          {/* Agent */}
-          <div className="space-y-2.5">
-            <Label htmlFor="agent" className="text-sm font-medium">
-              {t('dialog.agent')}
-            </Label>
-            <SelectField
-              id="agent"
-              value={selectedAgentId}
-              onValueChange={(value) => {
-                setSelectedAgentId(value);
-              }}
-            >
-              {agents.map((agent) => (
-                <SelectItem key={agent.id} value={agent.id}>
-                  {agent.name}
-                </SelectItem>
-              ))}
-            </SelectField>
-          </div>
-
-          {/* Message */}
-          <div className="space-y-2.5 sm:col-span-2">
-            <Label htmlFor="message" className="text-sm font-medium">
-              {t('dialog.message')}
-            </Label>
-            <div className="relative rounded-lg border border-input bg-surface-modal px-3 pt-2 pb-1 transition-all focus-within:ring-1 focus-within:ring-foreground/10 focus-within:border-foreground/30">
-              <ComposerEditor
-                ref={messageRef} id="message" value={message} onChange={setMessage}
-                skills={quickSkills} skillsLoading={skillsLoading} skillsError={skillsError}
-                onRequestSkills={loadQuickSkills} disabled={saving} suspendSuggestions={skillPickerOpen}
-                placeholder={t('dialog.messagePlaceholder')} tokenTestId="cron-skill-token"
-                testId="cron-message-input" className="min-h-[60px] max-h-[200px] text-sm leading-5"
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-x-4 gap-y-5 overflow-hidden px-5 py-3 md:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)]">
+          {/* Left: task identity and the instruction editor */}
+          <div className="flex min-w-0 flex-col gap-4 md:pr-1">
+            {/* Name */}
+            <div className="space-y-2.5">
+              <Label htmlFor="name" className="text-sm font-medium">
+                {t('dialog.taskName')}
+              </Label>
+              <Input
+                id="name"
+                ref={nameRef}
+                placeholder={t('dialog.taskNamePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={cronFieldClass}
               />
+            </div>
+            {/* Message */}
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+              <Label htmlFor="message" className="text-sm font-medium">
+                {t('dialog.message')}
+              </Label>
+              <div
+                ref={messageContainerRef}
+                className="relative flex min-h-0 flex-1 cursor-text flex-col overflow-hidden rounded-lg border border-input bg-surface-modal px-3 pt-2 transition-all focus-within:ring-1 focus-within:ring-foreground/10 focus-within:border-foreground/30 [&>div:first-child]:flex [&>div:first-child]:min-h-0 [&>div:first-child]:flex-1 [&>div:first-child]:flex-col [&>div:first-child>div]:min-h-0 [&>div:first-child>div]:flex-1"
+                // The Lexical editable is a small element inside this tall box:
+                // route clicks on the padding/empty area into the editor.
+                onClick={(event) => {
+                  const target = event.target as HTMLElement;
+                  // Buttons and open pickers manage their own focus; only bare
+                  // clicks on the editor's empty area focus the message editor.
+                  if (target.closest('#message') || target.closest('button') || target.closest('[data-radix-popper-content-wrapper]')) return;
+                  event.preventDefault();
+                  messageRef.current?.focus();
+                }}
+              >
+                <ComposerEditor
+                  ref={messageRef} id="message" value={message} onChange={setMessage}
+                  skills={quickSkills} skillsLoading={skillsLoading} skillsError={skillsError}
+                  onRequestSkills={loadQuickSkills} disabled={saving}
+                  skillMenuAnchorRef={messageContainerRef}
+                  placeholder={t('dialog.messagePlaceholder')} tokenTestId="cron-skill-token"
+                  testId="cron-message-input" className="min-h-0 flex-1 overflow-y-auto text-sm leading-5"
+                />
 
-              {/* Action Row */}
-              <div className="mt-1.5 flex items-center gap-1">
-                <div className="shrink-0">
-                  <Popover open={skillPickerOpen} onOpenChange={setSkillPickerOpen}>
-                  <PopoverTrigger asChild>
+                {/* Action strip: pinned to the bottom, a dedicated gray row for message tools.
+                    Inserting a skill types a leading slash, which opens the same inline
+                    skill menu as typing one. */}
+                <div className="-mx-3 mt-auto flex shrink-0 items-center gap-1 rounded-b-lg border-t border-border/60 bg-surface-input/70 px-2 py-1">
                   <button
                     type="button"
                     data-testid="cron-skill-button"
                     title={t('dialog.pickSkill')}
-                    className={cn(
-                      'inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-0',
-                      skillPickerOpen && 'text-foreground',
-                    )}
-                  >
-                    <span>{t('dialog.skillButton')}</span>
-                    <ChevronDown
-                      className={cn('h-3.5 w-3.5 transition-transform', skillPickerOpen && 'rotate-180')}
-                    />
-                  </button>
-                  </PopoverTrigger>
-                    <PopoverContent side="bottom" align="start" data-testid="cron-skill-picker-menu"
-                      onCloseAutoFocus={event => { event.preventDefault(); if (hasFloatingSurface('open')) return; const active = document.activeElement; if (!active || active === document.body || active.closest('[data-slot="popover-content"]')) messageRef.current?.focus(); }}
-                      className="w-96 overflow-hidden rounded-2xl border border-black/10 bg-surface-modal p-1.5 shadow-xl dark:border-white/10">
-                      <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
-                        <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                        <input
-                          value={skillQuery}
-                          onChange={(event) => setSkillQuery(event.target.value)}
-                          placeholder={t('dialog.skillSearchPlaceholder')}
-                          className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
-                          autoFocus
-                        />
-                      </div>
-                      <div className="px-3 py-1.5 text-sm font-normal text-muted-foreground">
-                        {t('dialog.skillPickerTitle', { agent: selectedAgent?.name ?? '' })}
-                      </div>
-                      <div className="clawx-menu-list clawx-scroll-fade max-h-64 overflow-y-auto">
-                        {skillsLoading ? (
-                          <div className="px-3 py-4 text-sm text-muted-foreground">{t('dialog.skillLoading')}</div>
-                        ) : skillsError ? (
-                          <div className="px-3 py-4 text-sm text-destructive">{skillsError}</div>
-                        ) : filteredQuickSkills.length === 0 ? (
-                          <div className="px-3 py-4 text-sm text-muted-foreground">{t('dialog.skillEmpty')}</div>
-                        ) : (
-                          filteredQuickSkills.map((skill) => (
-                            <QuickSkillOption
-                              key={`${skill.source}:${skill.name}`}
-                              skill={skill}
-                              testId={`cron-skill-option-${skill.name}`}
-                              onSelect={() => handleInsertSkill(skill)}
-                            />
-                          ))
-                        )}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Schedule */}
-          <div className="space-y-2.5 sm:col-span-2">
-            <Label className="text-sm font-medium">{t('dialog.schedule')}</Label>
-
-            {/* Mode tabs */}
-            <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
-              {(['recurring', 'once'] as ScheduleMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  data-testid={`cron-schedule-tab-${mode}`}
-                  aria-pressed={scheduleForm.mode === mode}
-                  onClick={() => updateSchedule({ mode })}
-                  className={cronSegmentClass}
-                >
-                  {t(`dialog.scheduleMode.${mode}` as const)}
-                </button>
-              ))}
-            </div>
-
-            {scheduleForm.mode === 'recurring' ? (
-              <div className={cn('grid gap-2.5', showRecurringTime && 'sm:grid-cols-2')}>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cron-recurrence" className="text-meta font-medium text-foreground/70">
-                    {t('dialog.frequency')}
-                  </Label>
-                  <SelectField
-                    id="cron-recurrence"
-                    data-testid="cron-recurrence-select"
-                    value={scheduleForm.recurrence}
-                    onValueChange={(value) => updateSchedule({ recurrence: value as RecurrenceKind })}
-                  >
-                    {RECURRENCE_KINDS.map((kind) => (
-                      <SelectItem key={kind} value={kind}>
-                        {t(`dialog.recurrence.${kind}` as const)}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
-                </div>
-
-                {scheduleForm.recurrence === 'hourly' && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cron-hourly-minute" className="text-meta text-foreground/70 font-medium">
-                      {t('dialog.minuteLabel')}
-                    </Label>
-                    <Input
-                      id="cron-hourly-minute"
-                      type="number"
-                      min={0}
-                      max={59}
-                      value={scheduleForm.hourlyMinute}
-                      onChange={(e) =>
-                        updateSchedule({
-                          hourlyMinute: Math.min(59, Math.max(0, Math.floor(Number(e.target.value) || 0))),
-                        })
-                      }
-                      className={cronFieldClass}
-                    />
-                  </div>
-                )}
-
-                {showRecurringTime && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cron-time" className="text-meta text-foreground/70 font-medium">
-                      {t('dialog.timeLabel')}
-                    </Label>
-                    <ScheduleTimePicker
-                      id="cron-time"
-                      value={scheduleForm.timeOfDay}
-                      onChange={(next) => updateSchedule({ timeOfDay: next })}
-                    />
-                  </div>
-                )}
-
-                {scheduleForm.recurrence === 'weekly' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="cron-weekday" className="text-meta text-foreground/70 font-medium">
-                        {t('dialog.weekdayLabel')}
-                      </Label>
-                      <SelectField
-                        id="cron-weekday"
-                        data-testid="cron-weekday-select"
-                        value={String(scheduleForm.weekday)}
-                        onValueChange={(value) => updateSchedule({ weekday: Number(value) })}
-                      >
-                        {WEEKDAY_KEYS.map((key, index) => (
-                          <SelectItem key={key} value={String(index)}>
-                            {t(`weekdays.${key}` as const)}
-                          </SelectItem>
-                        ))}
-                      </SelectField>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="cron-weekly-time" className="text-meta text-foreground/70 font-medium">
-                        {t('dialog.timeLabel')}
-                      </Label>
-                      <ScheduleTimePicker
-                        id="cron-weekly-time"
-                        value={scheduleForm.timeOfDay}
-                        onChange={(next) => updateSchedule({ timeOfDay: next })}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {scheduleForm.recurrence === 'custom' && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cron-custom-expression" className="text-meta text-foreground/70 font-medium">{t('dialog.cronExpressionLabel')}</Label>
-                    <Input
-                      id="cron-custom-expression"
-                      data-testid="cron-custom-input"
-                      placeholder={t('dialog.cronPlaceholder')}
-                      value={scheduleForm.customCron}
-                      onChange={(e) => updateSchedule({ customCron: e.target.value })}
-                      className={cronFieldClass}
-                    />
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="cron-once-time" className="text-meta text-foreground/70 font-medium">
-                    {t('dialog.timeLabel')}
-                  </Label>
-                  <ScheduleTimePicker
-                    id="cron-once-time"
-                    value={scheduleForm.onceTime}
-                    onChange={(next) => updateSchedule({ onceTime: next })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cron-once-date" className="text-meta text-foreground/70 font-medium">
-                    {t('dialog.dateLabel')}
-                    {onceWeekdayLabel ? ` · ${onceWeekdayLabel}` : ''}
-                  </Label>
-                  <Input
-                    id="cron-once-date"
-                    type="date"
-                    min={toDateInputValue(new Date())}
-                    value={scheduleForm.onceDate}
-                    onChange={(e) => updateSchedule({ onceDate: e.target.value })}
-                    className={cronFieldClass}
-                  />
-                </div>
-              </div>
-            )}
-
-            <p className="mt-2 text-xs text-muted-foreground/80 font-medium">
-              {schedulePreview ? `${t('card.next')}: ${schedulePreview}` : t('dialog.cronPlaceholder')}
-            </p>
-          </div>
-
-          {/* Delivery */}
-          <div className="space-y-3 sm:col-span-2">
-            <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
-            <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
-              {(['none', 'announce'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={deliveryMode === mode}
-                  onClick={() => setDeliveryMode(mode)}
-                  className={cronSegmentClass}
-                >
-                  {t(mode === 'none' ? 'dialog.deliveryModeNone' : 'dialog.deliveryModeAnnounce')}
-                </button>
-              ))}
-            </div>
-
-            {deliveryMode === 'announce' && (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label htmlFor="delivery-channel" className="text-sm font-medium">
-                    {t('dialog.deliveryChannel')}
-                  </Label>
-                  <SelectField
-                    id="delivery-channel"
-                    value={effectiveDeliveryChannel}
-                    onValueChange={(value) => {
-                      setDeliveryChannel(value);
-                      setSelectedDeliveryAccountId('');
-                      setDeliveryTarget('');
+                    disabled={saving}
+                    className="inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      messageRef.current?.focus();
+                      messageRef.current?.openSkillMenu();
                     }}
                   >
-                    <SelectItem value="">{t('dialog.selectChannel')}</SelectItem>
-                    {availableChannels.map((group) => (
-                      <SelectItem key={group.channelType} value={group.channelType}>
-                        {!isSupportedCronDeliveryChannel(group.channelType)
-                          ? `${getChannelDisplayName(group.channelType)} (${t('dialog.channelUnsupportedTag')})`
-                          : getChannelDisplayName(group.channelType)}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
-                  {availableChannels.length === 0 && (
-                    <p className="text-xs text-muted-foreground">{t('dialog.noChannels')}</p>
-                  )}
-                  {unsupportedDeliveryChannel && (
-                    <p className="text-xs text-destructive">
-                      {t('dialog.deliveryChannelUnsupported', {
-                        channel: getChannelDisplayName(effectiveDeliveryChannel),
-                      })}
-                    </p>
-                  )}
+                    <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>{t('dialog.skillButton')}</span>
+                  </button>
                 </div>
+              </div>
+            </div>
+          </div>
 
-                {showsAccountSelector && (
-                  <div className="space-y-2">
-                    <Label htmlFor="delivery-account" className="text-sm font-medium">
-                      {t('dialog.deliveryAccount')}
+          {/* Vertical divider, inset from the top and bottom edges */}
+          <div aria-hidden="true" className="my-3 hidden w-px self-stretch bg-border md:block" />
+
+          {/* Right: assistant, schedule and delivery configuration */}
+          <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto md:pl-4 md:pr-1">
+            {/* Agent */}
+            <div className="space-y-2.5">
+              <Label htmlFor="agent" className="text-sm font-medium">
+                {t('dialog.agent')}
+              </Label>
+              <SelectField
+                id="agent"
+                value={selectedAgentId}
+                onValueChange={(value) => {
+                  setSelectedAgentId(value);
+                }}
+              >
+                {agents.map((agent) => (
+                  <SelectItem key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </SelectItem>
+                ))}
+              </SelectField>
+            </div>
+            {/* Schedule */}
+            <div className="space-y-2.5 ">
+              <Label className="text-sm font-medium">{t('dialog.schedule')}</Label>
+
+              {/* Mode tabs */}
+              <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
+                {(['recurring', 'once'] as ScheduleMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    data-testid={`cron-schedule-tab-${mode}`}
+                    aria-pressed={scheduleForm.mode === mode}
+                    onClick={() => updateSchedule({ mode })}
+                    className={cronSegmentClass}
+                  >
+                    {t(`dialog.scheduleMode.${mode}` as const)}
+                  </button>
+                ))}
+              </div>
+
+              {scheduleForm.mode === 'recurring' ? (
+                <div className={'grid gap-2.5'}>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cron-recurrence" className="text-meta font-medium text-foreground/70">
+                      {t('dialog.frequency')}
                     </Label>
                     <SelectField
-                      id="delivery-account"
-                      value={effectiveDeliveryAccountId}
-                      onValueChange={(value) => {
-                        setSelectedDeliveryAccountId(value);
-                        setDeliveryTarget('');
-                      }}
-                      disabled={deliveryAccountOptions.length === 0}
+                      id="cron-recurrence"
+                      data-testid="cron-recurrence-select"
+                      value={scheduleForm.recurrence}
+                      onValueChange={(value) => updateSchedule({ recurrence: value as RecurrenceKind })}
                     >
-                      <SelectItem value="">{t('dialog.selectDeliveryAccount')}</SelectItem>
-                      {deliveryAccountOptions.map((option) => (
-                        <SelectItem key={option.accountId} value={option.accountId}>
-                          {option.displayName}
+                      {RECURRENCE_KINDS.map((kind) => (
+                        <SelectItem key={kind} value={kind}>
+                          {t(`dialog.recurrence.${kind}` as const)}
                         </SelectItem>
                       ))}
                     </SelectField>
                   </div>
-                )}
 
-                <div className="space-y-2">
-                  <Label htmlFor="delivery-target-select" className="text-sm font-medium">
-                    {t('dialog.deliveryTarget')}
-                  </Label>
-                  <SelectField
-                    id="delivery-target-select"
-                    value={deliveryTarget}
-                    onValueChange={(value) => setDeliveryTarget(value)}
-                    disabled={loadingChannelTargets || availableTargetOptions.length === 0}
-                  >
-                    <SelectItem value="">
-                      {loadingChannelTargets ? t('dialog.loadingTargets') : t('dialog.selectDeliveryTarget')}
-                    </SelectItem>
-                    {availableTargetOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectField>
-                  {!loadingChannelTargets && availableTargetOptions.length === 0 && effectiveDeliveryChannel && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('dialog.noDeliveryTargets', { channel: getChannelDisplayName(effectiveDeliveryChannel) })}
-                    </p>
+                  {scheduleForm.recurrence === 'hourly' && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cron-hourly-minute" className="text-meta text-foreground/70 font-medium">
+                        {t('dialog.minuteLabel')}
+                      </Label>
+                      <Input
+                        id="cron-hourly-minute"
+                        type="number"
+                        min={0}
+                        max={59}
+                        value={scheduleForm.hourlyMinute}
+                        onChange={(e) =>
+                          updateSchedule({
+                            hourlyMinute: Math.min(59, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                          })
+                        }
+                        className={cronFieldClass}
+                      />
+                    </div>
+                  )}
+
+                  {showRecurringTime && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cron-time" className="text-meta text-foreground/70 font-medium">
+                        {t('dialog.timeLabel')}
+                      </Label>
+                      <ScheduleTimePicker
+                        id="cron-time"
+                        value={scheduleForm.timeOfDay}
+                        onChange={(next) => updateSchedule({ timeOfDay: next })}
+                      />
+                    </div>
+                  )}
+
+                  {scheduleForm.recurrence === 'weekly' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cron-weekday" className="text-meta text-foreground/70 font-medium">
+                          {t('dialog.weekdayLabel')}
+                        </Label>
+                        <SelectField
+                          id="cron-weekday"
+                          data-testid="cron-weekday-select"
+                          value={String(scheduleForm.weekday)}
+                          onValueChange={(value) => updateSchedule({ weekday: Number(value) })}
+                        >
+                          {WEEKDAY_KEYS.map((key, index) => (
+                            <SelectItem key={key} value={String(index)}>
+                              {t(`weekdays.${key}` as const)}
+                            </SelectItem>
+                          ))}
+                        </SelectField>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cron-weekly-time" className="text-meta text-foreground/70 font-medium">
+                          {t('dialog.timeLabel')}
+                        </Label>
+                        <ScheduleTimePicker
+                          id="cron-weekly-time"
+                          value={scheduleForm.timeOfDay}
+                          onChange={(next) => updateSchedule({ timeOfDay: next })}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {scheduleForm.recurrence === 'custom' && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cron-custom-expression" className="text-meta text-foreground/70 font-medium">{t('dialog.cronExpressionLabel')}</Label>
+                      <Input
+                        id="cron-custom-expression"
+                        data-testid="cron-custom-input"
+                        placeholder={t('dialog.cronPlaceholder')}
+                        value={scheduleForm.customCron}
+                        onChange={(e) => updateSchedule({ customCron: e.target.value })}
+                        className={cronFieldClass}
+                      />
+                    </div>
                   )}
                 </div>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cron-once-time" className="text-meta text-foreground/70 font-medium">
+                      {t('dialog.timeLabel')}
+                    </Label>
+                    <ScheduleTimePicker
+                      id="cron-once-time"
+                      value={scheduleForm.onceTime}
+                      onChange={(next) => updateSchedule({ onceTime: next })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cron-once-date" className="text-meta text-foreground/70 font-medium">
+                      {t('dialog.dateLabel')}
+                      {onceWeekdayLabel ? ` · ${onceWeekdayLabel}` : ''}
+                    </Label>
+                    <Input
+                      id="cron-once-date"
+                      type="date"
+                      min={toDateInputValue(new Date())}
+                      value={scheduleForm.onceDate}
+                      onChange={(e) => updateSchedule({ onceDate: e.target.value })}
+                      className={cronFieldClass}
+                    />
+                  </div>
+                </div>
+              )}
 
-          <div className="flex items-center justify-between gap-3 sm:col-span-2">
-            <Label htmlFor="cron-enable-task" className="text-sm font-medium">{t('dialog.enableImmediately')}</Label>
-            <Switch id="cron-enable-task" checked={enabled} onCheckedChange={setEnabled} />
+              <p className="mt-2 text-xs text-muted-foreground/80 font-medium">
+                {schedulePreview ? `${t('card.next')}: ${schedulePreview}` : t('dialog.cronPlaceholder')}
+              </p>
+            </div>
+            {/* Delivery */}
+            <div className="space-y-3 ">
+              <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
+              <div className="flex w-full gap-1 rounded-lg bg-surface-input p-1">
+                {(['none', 'announce'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={deliveryMode === mode}
+                    onClick={() => setDeliveryMode(mode)}
+                    className={cronSegmentClass}
+                  >
+                    {t(mode === 'none' ? 'dialog.deliveryModeNone' : 'dialog.deliveryModeAnnounce')}
+                  </button>
+                ))}
+              </div>
+
+              {deliveryMode === 'announce' && (
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="delivery-channel" className="text-sm font-medium">
+                      {t('dialog.deliveryChannel')}
+                    </Label>
+                    <SelectField
+                      id="delivery-channel"
+                      value={effectiveDeliveryChannel}
+                      onValueChange={(value) => {
+                        setDeliveryChannel(value);
+                        setSelectedDeliveryAccountId('');
+                        setDeliveryTarget('');
+                      }}
+                    >
+                      <SelectItem value="">{t('dialog.selectChannel')}</SelectItem>
+                      {availableChannels.map((group) => (
+                        <SelectItem key={group.channelType} value={group.channelType}>
+                          {!isSupportedCronDeliveryChannel(group.channelType)
+                            ? `${getChannelDisplayName(group.channelType)} (${t('dialog.channelUnsupportedTag')})`
+                            : getChannelDisplayName(group.channelType)}
+                        </SelectItem>
+                      ))}
+                    </SelectField>
+                    {availableChannels.length === 0 && (
+                      <p className="text-xs text-muted-foreground">{t('dialog.noChannels')}</p>
+                    )}
+                    {unsupportedDeliveryChannel && (
+                      <p className="text-xs text-destructive">
+                        {t('dialog.deliveryChannelUnsupported', {
+                          channel: getChannelDisplayName(effectiveDeliveryChannel),
+                        })}
+                      </p>
+                    )}
+                  </div>
+
+                  {showsAccountSelector && (
+                    <div className="space-y-2">
+                      <Label htmlFor="delivery-account" className="text-sm font-medium">
+                        {t('dialog.deliveryAccount')}
+                      </Label>
+                      <SelectField
+                        id="delivery-account"
+                        value={effectiveDeliveryAccountId}
+                        onValueChange={(value) => {
+                          setSelectedDeliveryAccountId(value);
+                          setDeliveryTarget('');
+                        }}
+                        disabled={deliveryAccountOptions.length === 0}
+                      >
+                        <SelectItem value="">{t('dialog.selectDeliveryAccount')}</SelectItem>
+                        {deliveryAccountOptions.map((option) => (
+                          <SelectItem key={option.accountId} value={option.accountId}>
+                            {option.displayName}
+                          </SelectItem>
+                        ))}
+                      </SelectField>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label htmlFor="delivery-target-select" className="text-sm font-medium">
+                      {t('dialog.deliveryTarget')}
+                    </Label>
+                    <SelectField
+                      id="delivery-target-select"
+                      value={deliveryTarget}
+                      onValueChange={(value) => setDeliveryTarget(value)}
+                      disabled={loadingChannelTargets || availableTargetOptions.length === 0}
+                    >
+                      <SelectItem value="">
+                        {loadingChannelTargets ? t('dialog.loadingTargets') : t('dialog.selectDeliveryTarget')}
+                      </SelectItem>
+                      {availableTargetOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectField>
+                    {!loadingChannelTargets && availableTargetOptions.length === 0 && effectiveDeliveryChannel && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('dialog.noDeliveryTargets', { channel: getChannelDisplayName(effectiveDeliveryChannel) })}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="cron-enable-task" className="text-sm font-medium">{t('dialog.enableImmediately')}</Label>
+              <Switch id="cron-enable-task" checked={enabled} onCheckedChange={setEnabled} />
+            </div>
           </div>
         </div>
       </ConfigDialogContent>
@@ -1213,31 +1175,24 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
 interface CronJobCardProps {
   job: CronJob;
   deliveryAccountName?: string;
+  triggering: boolean;
   onToggle: (enabled: boolean) => void;
   onEdit: (opener: HTMLButtonElement) => void;
   onDelete: (opener: HTMLButtonElement) => void;
-  onTrigger: () => Promise<void>;
+  onTriggerRequest: (opener?: HTMLButtonElement) => void;
 }
 
-function CronJobCard({ job, deliveryAccountName, onToggle, onEdit, onDelete, onTrigger }: CronJobCardProps) {
+function CronJobCard({ job, deliveryAccountName, triggering, onToggle, onEdit, onDelete, onTriggerRequest }: CronJobCardProps) {
   const { t } = useTranslation('cron');
-  const [triggering, setTriggering] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
   const agents = useAgentsStore((s) => s.agents);
   const agentName = agents.find((a) => a.id === job.agentId)?.name ?? job.agentId;
 
-  const handleTrigger = async (e: React.MouseEvent) => {
+  const handleTrigger = (e: React.MouseEvent) => {
+    // Running a task has real effects (a new session, possibly outbound
+    // messages), so the page asks for confirmation before triggering.
     e.stopPropagation();
-    setTriggering(true);
-    try {
-      await onTrigger();
-      toast.success(t('toast.triggered'));
-    } catch (error) {
-      console.error('Failed to trigger cron job:', error);
-      toast.error(t('toast.failedTrigger', { error: error instanceof Error ? error.message : String(error) }));
-    } finally {
-      setTriggering(false);
-    }
+    onTriggerRequest(e.currentTarget as HTMLButtonElement);
   };
 
   const handleDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1297,7 +1252,7 @@ function CronJobCard({ job, deliveryAccountName, onToggle, onEdit, onDelete, onT
       <div className="flex min-w-0 flex-1 flex-col pl-12">
         <div className="mb-2 flex min-w-0 items-start gap-2">
           <MessageSquare className="h-3.5 w-3.5 mt-0.5 text-muted-foreground shrink-0" />
-          <p className="text-sm text-muted-foreground line-clamp-2 leading-[1.5] min-w-0 flex-1 break-all">
+          <p className="text-sm text-muted-foreground line-clamp-2 leading-[1.5] min-w-0 flex-1 break-all" title={job.message}>
             {job.message}
           </p>
         </div>
@@ -1319,11 +1274,15 @@ function CronJobCard({ job, deliveryAccountName, onToggle, onEdit, onDelete, onT
           {job.lastRun && (
             <span className="flex items-center gap-1.5">
               <History className="h-3.5 w-3.5" />
-              {t('card.last')}: {formatRelativeTime(job.lastRun.time)}
+              {t('card.last')}: {new Date(job.lastRun.time).toLocaleString()}
               {job.lastRun.success ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                <span role="img" aria-label={t('card.lastRunSuccess')} title={t('card.lastRunSuccess')}>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                </span>
               ) : (
-                <XCircle className="h-3.5 w-3.5 text-red-500" />
+                <span role="img" aria-label={t('card.lastRunFailure')} title={t('card.lastRunFailure')}>
+                  <XCircle className="h-3.5 w-3.5 text-red-500" />
+                </span>
               )}
             </span>
           )}
@@ -1337,7 +1296,7 @@ function CronJobCard({ job, deliveryAccountName, onToggle, onEdit, onDelete, onT
 
           <span className="flex items-center gap-1.5">
             <Bot className="h-3.5 w-3.5" />
-            {agentName}
+            {t('card.agentName', { name: agentName })}
           </span>
         </div>
 
@@ -1368,6 +1327,16 @@ function CronJobCard({ job, deliveryAccountName, onToggle, onEdit, onDelete, onT
           <Button
             variant="ghost"
             size="icon"
+            onClick={edit}
+            aria-label={t('card.editTask', { name: job.name })}
+            title={t('card.editTask', { name: job.name })}
+            className="h-8 w-8 text-muted-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={handleDelete}
             aria-label={t('common:actions.delete')}
             title={t('common:actions.delete')}
@@ -1391,7 +1360,10 @@ export function Cron() {
   const [jobToDelete, setJobToDelete] = useState<{ id: string } | null>(null);
   const deleteOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [configuredChannels, setConfiguredChannels] = useState<DeliveryChannelGroup[]>([]);
-
+  const [taskFilter, setTaskFilter] = useState<'all' | 'active' | 'paused' | 'failed'>('all');
+  const [jobToRun, setJobToRun] = useState<CronJob | null>(null);
+  const [runningJobId, setRunningJobId] = useState<string | null>(null);
+  const runOpenerRef = useRef<HTMLButtonElement | null>(null);
   const isGatewayRunning = gatewayStatus.state === 'running';
   const showGatewayUnavailableWarning = isGatewayStopped(gatewayStatus);
 
@@ -1420,10 +1392,27 @@ export function Cron() {
   }, [fetchConfiguredChannels]);
 
   // Statistics
-  const safeJobs = Array.isArray(jobs) ? jobs : [];
-  const activeJobs = safeJobs.filter((j) => j.enabled);
-  const pausedJobs = safeJobs.filter((j) => !j.enabled);
-  const failedJobs = safeJobs.filter((j) => j.lastRun && !j.lastRun.success);
+  const safeJobs = useMemo(() => (Array.isArray(jobs) ? jobs : []), [jobs]);
+  const activeJobs = useMemo(() => safeJobs.filter((j) => j.enabled), [safeJobs]);
+  const pausedJobs = useMemo(() => safeJobs.filter((j) => !j.enabled), [safeJobs]);
+  const failedJobs = useMemo(() => safeJobs.filter((j) => j.lastRun && !j.lastRun.success), [safeJobs]);
+  const visibleJobs = useMemo(() => {
+    const scoped = taskFilter === 'active'
+      ? activeJobs
+      : taskFilter === 'paused'
+        ? pausedJobs
+        : taskFilter === 'failed'
+          ? failedJobs
+          : safeJobs;
+    // Enabled tasks first (soonest next run on top), paused ones after, name as tiebreak.
+    return [...scoped].sort((a, b) => {
+      if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+      const aNext = a.enabled && a.nextRun ? new Date(a.nextRun).getTime() : Number.POSITIVE_INFINITY;
+      const bNext = b.enabled && b.nextRun ? new Date(b.nextRun).getTime() : Number.POSITIVE_INFINITY;
+      if (aNext !== bNext) return aNext - bNext;
+      return a.name.localeCompare(b.name);
+    });
+  }, [safeJobs, activeJobs, pausedJobs, failedJobs, taskFilter]);
 
   const handleSave = useCallback(
     async (input: CronJobCreateInput) => {
@@ -1519,25 +1508,44 @@ export function Cron() {
           )}
 
           {safeJobs.length > 0 && (
-            <dl className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border pb-3 text-sm text-muted-foreground" data-testid="cron-task-summary">
-              <div className="flex items-center gap-1.5">
-                <dt>{t('stats.total')}</dt>
-                <dd className="font-medium tabular-nums text-foreground">{safeJobs.length}</dd>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <dt>{t('stats.active')}</dt>
-                <dd className="font-medium tabular-nums text-foreground">{activeJobs.length}</dd>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <dt>{t('stats.paused')}</dt>
-                <dd className="font-medium tabular-nums text-foreground">{pausedJobs.length}</dd>
-              </div>
-              {failedJobs.length > 0 && (
-                <div className="flex items-center gap-1.5 text-destructive">
-                  <dt>{t('stats.failed')}</dt>
-                  <dd className="font-medium tabular-nums">{failedJobs.length}</dd>
-                </div>
-              )}
+            <dl className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3 text-sm text-muted-foreground" data-testid="cron-task-summary">
+              {([
+                { key: 'all', label: t('stats.total'), count: safeJobs.length, danger: false },
+                { key: 'active', label: t('stats.active'), count: activeJobs.length, danger: false },
+                { key: 'paused', label: t('stats.paused'), count: pausedJobs.length, danger: false },
+                { key: 'failed', label: t('stats.failed'), count: failedJobs.length, danger: true },
+              ] as const).map(({ key, label, count, danger }) => {
+                const selected = taskFilter === key;
+                return (
+                  <div
+                    key={key}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selected}
+                    data-testid={`cron-filter-${key}`}
+                    onClick={() => setTaskFilter(key)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setTaskFilter(key);
+                      }
+                    }}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors',
+                      selected
+                        ? danger
+                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                          : 'border-foreground/30 bg-foreground/5 text-foreground'
+                        : danger
+                          ? 'border-transparent text-destructive/80 hover:text-destructive'
+                          : 'border-transparent hover:text-foreground',
+                    )}
+                  >
+                    <dt>{label}</dt>
+                    <dd className="font-medium tabular-nums text-inherit">{count}</dd>
+                  </div>
+                );
+              })}
             </dl>
           )}
 
@@ -1557,9 +1565,13 @@ export function Cron() {
                 {t('empty.create')}
               </Button>
             } />
+          ) : visibleJobs.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              {t('filteredEmpty')}
+            </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {safeJobs.map((job) => {
+              {visibleJobs.map((job) => {
                 const channelGroup = configuredChannels.find((group) => group.channelType === job.delivery?.channel);
                 const account = channelGroup?.accounts.find((item) => item.accountId === job.delivery?.accountId);
                 const deliveryAccountName = account ? getDeliveryAccountDisplayName(account, t) : undefined;
@@ -1568,6 +1580,7 @@ export function Cron() {
                     key={job.id}
                     job={job}
                     deliveryAccountName={deliveryAccountName}
+                    triggering={runningJobId === job.id}
                     onToggle={(enabled) => handleToggle(job.id, enabled)}
                     onEdit={(opener) => {
                       dialogOpenerRef.current = opener;
@@ -1578,7 +1591,10 @@ export function Cron() {
                       deleteOpenerRef.current = opener;
                       setJobToDelete({ id: job.id });
                     }}
-                    onTrigger={() => triggerJob(job.id)}
+                    onTriggerRequest={(opener) => {
+                      runOpenerRef.current = opener ?? null;
+                      setJobToRun(job);
+                    }}
                   />
                 );
               })}
@@ -1615,6 +1631,32 @@ export function Cron() {
           }
         }}
         onCancel={() => setJobToDelete(null)}
+      />
+
+      {/* Run Now has real effects (a new session, possibly outbound messages):
+          ask once, then run and surface the outcome from here. */}
+      <ConfirmDialog
+        open={!!jobToRun}
+        title={t('card.runNowConfirmTitle')}
+        message={t('card.runNowConfirmMessage')}
+        confirmLabel={t('card.runNow')}
+        cancelLabel={t('common:actions.cancel')}
+        returnFocusTo={runOpenerRef.current}
+        onConfirm={async () => {
+          if (!jobToRun) return;
+          const id = jobToRun.id;
+          setRunningJobId(id);
+          setJobToRun(null);
+          try {
+            await triggerJob(id);
+            toast.success(t('toast.triggered'));
+          } catch (error) {
+            toast.error(t('toast.failedTrigger', { error: error instanceof Error ? error.message : String(error) }));
+          } finally {
+            setRunningJobId(null);
+          }
+        }}
+        onCancel={() => setJobToRun(null)}
       />
     </div>
   );

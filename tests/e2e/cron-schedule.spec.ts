@@ -74,6 +74,8 @@ test.describe('cron schedule builder', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: 'Task Name' })).toBeFocused();
     await expect(submit).toBeInViewport();
+    // Name and message are required: an empty form cannot be submitted.
+    await expect(submit).toBeDisabled();
 
     // The old preset template grid is gone.
     await expect(page.getByRole('button', { name: 'Every 5 minutes' })).toHaveCount(0);

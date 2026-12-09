@@ -5,10 +5,10 @@
     "refresh": "Refresh",
     "gatewayWarning": "Start the local service to manage scheduled tasks.",
     "stats": {
-        "total": "Tasks",
+        "total": "All",
         "active": "Enabled",
         "paused": "Paused",
-        "failed": "Last run failed"
+        "failed": "Failed"
     },
     "empty": {
         "title": "No scheduled tasks",
@@ -20,11 +20,16 @@
         "deleteConfirm": "Are you sure you want to delete this task?",
         "last": "Last",
         "next": "Next",
-        "editTask": "Edit {{name}}"
+        "editTask": "Edit {{name}}",
+        "agentName": "Assistant · {{name}}",
+        "lastRunSuccess": "Last run succeeded",
+        "lastRunFailure": "Last run failed",
+        "runNowConfirmTitle": "Run this task now?",
+        "runNowConfirmMessage": "The task will run once right away and may create a session or send messages"
     },
     "dialog": {
         "createTitle": "Create Task",
-        "editTitle": "Edit Task",
+        "editTitle": "Edit \"{{name}}\"",
         "description": "Choose what to run and when.",
         "taskName": "Task Name",
         "taskNamePlaceholder": "e.g., Morning briefing",
@@ -71,10 +76,11 @@
         "selectDeliveryTarget": "Select a delivery target",
         "loadingTargets": "Loading targets...",
         "currentTarget": "Current target",
-        "noDeliveryTargets": "No delivery targets are available for the selected {{channel}} account.",
+        "noDeliveryTargets": "No delivery targets for this {{channel}} account yet. Start a chat with ClawX there, then reopen this dialog",
         "noChannels": "Connect an app in Messaging remote first.",
         "enableImmediately": "Enable task",
-        "saveChanges": "Save Changes"
+        "saveChanges": "Save Changes",
+        "submitHint": "Enter a task name and message first"
     },
     "presets": {
         "everyMinute": "Every minute",
@@ -129,5 +135,6 @@
         "thu": "Thursday",
         "fri": "Friday",
         "sat": "Saturday"
-    }
+    },
+    "filteredEmpty": "No tasks match this filter"
 }

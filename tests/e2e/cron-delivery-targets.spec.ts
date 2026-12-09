@@ -87,7 +87,7 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await selectValue(account, 'wx-empty');
   await expect(target).toBeDisabled();
   await expect(target).toHaveText('Select a delivery target');
-  await expect(dialog.getByText('No delivery targets are available for the selected WeChat account.')).toBeVisible();
+  await expect(dialog.getByText('No delivery targets for this WeChat account yet. Start a chat with ClawX there, then reopen this dialog')).toBeVisible();
   await selectValue(account, 'wx-secondary');
   await target.click();
   await expect(secondaryRecipient).toBeVisible();

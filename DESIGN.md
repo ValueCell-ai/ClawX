@@ -309,6 +309,11 @@ spacing:
 - Dialog close buttons align with the dialog title's vertical center — anchored
   to the title line's position inside the header, not to a fixed offset from
   the dialog edge (`top-[18px]` for the standard `pt-5` + `text-xl` header).
+- Menus opened from inside a modal dialog (slash skills, pickers) portal into
+  the dialog element rather than `<body>`: the dialog's scroll lock cancels
+  every wheel event outside its own subtree, so a body portal cannot be
+  scrolled. Such dialogs use `overflow-visible` so the menu may open past the
+  dialog edge over the backdrop instead of being clipped or squeezed.
 - Standard single-line dropdown options have a 28px minimum height, four-pixel
   vertical padding and four-pixel gaps. Use `clawx-menu-item` and
   `clawx-menu-list`. Menu rows are actions, not text: the shared menu items

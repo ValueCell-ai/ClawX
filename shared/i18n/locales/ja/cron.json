@@ -5,10 +5,10 @@
     "refresh": "更新",
     "gatewayWarning": "定期タスクを管理するにはローカルサービスを起動してください。",
     "stats": {
-        "total": "タスク",
+        "total": "すべて",
         "active": "有効",
         "paused": "停止中",
-        "failed": "前回の実行に失敗"
+        "failed": "失敗"
     },
     "empty": {
         "title": "定期タスクがありません",
@@ -20,11 +20,16 @@
         "deleteConfirm": "このタスクを削除してもよろしいですか？",
         "last": "前回",
         "next": "次回",
-        "editTask": "「{{name}}」を編集"
+        "editTask": "「{{name}}」を編集",
+        "agentName": "アシスタント · {{name}}",
+        "lastRunSuccess": "前回の実行に成功",
+        "lastRunFailure": "前回の実行に失敗",
+        "runNowConfirmTitle": "このタスクを今すぐ実行しますか？",
+        "runNowConfirmMessage": "タスクがすぐに 1 回実行され、セッションの作成やメッセージ送信が行われる場合があります"
     },
     "dialog": {
         "createTitle": "タスク作成",
-        "editTitle": "タスク編集",
+        "editTitle": "「{{name}}」を編集",
         "description": "タスクの内容と実行時間を設定します。",
         "taskName": "タスク名",
         "taskNamePlaceholder": "例：朝のブリーフィング",
@@ -71,10 +76,11 @@
         "selectDeliveryTarget": "送信先を選択",
         "loadingTargets": "送信先を読み込み中...",
         "currentTarget": "現在の送信先",
-        "noDeliveryTargets": "この {{channel}} アカウントでは選択可能な送信先が見つかりませんでした。",
+        "noDeliveryTargets": "この {{channel}} アカウントにはまだ送信先がありません。ClawX と会話してから再試行してください",
         "noChannels": "メッセージ遠隔操作でアプリを接続してください。",
         "enableImmediately": "タスクを有効にする",
-        "saveChanges": "変更を保存"
+        "saveChanges": "変更を保存",
+        "submitHint": "はじめにタスク名とメッセージを入力してください"
     },
     "presets": {
         "everyMinute": "毎分",
@@ -129,5 +135,6 @@
         "thu": "木曜日",
         "fri": "金曜日",
         "sat": "土曜日"
-    }
+    },
+    "filteredEmpty": "条件に一致するタスクはありません"
 }

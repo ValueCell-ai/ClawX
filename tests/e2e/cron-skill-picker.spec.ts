@@ -12,7 +12,16 @@ function stableStringify(value: unknown): string {
   return `{${entries.join(',')}}`;
 }
 
-async function installCronSkillMocks(electronApp: ElectronApplication) {
+const createSkill = {
+  name: 'create-skill',
+  description: 'Create and refine reusable skills.',
+  source: 'workspace',
+  sourceLabel: 'Workspace',
+  manifestPath: '/tmp/clawx-main-agent/skill/create-skill/SKILL.md',
+  baseDir: '/tmp/clawx-main-agent/skill/create-skill',
+};
+
+async function installCronSkillMocks(electronApp: ElectronApplication, skills: unknown[] = [createSkill]) {
   await installIpcMocks(electronApp, {
     gatewayStatus: { state: 'running', port: 18789, pid: 12345, gatewayReady: true },
     gatewayRpc: {},
@@ -67,14 +76,7 @@ async function installCronSkillMocks(electronApp: ElectronApplication) {
           ok: true,
           json: {
             success: true,
-            skills: [{
-              name: 'create-skill',
-              description: 'Create and refine reusable skills.',
-              source: 'workspace',
-              sourceLabel: 'Workspace',
-              manifestPath: '/tmp/clawx-main-agent/skill/create-skill/SKILL.md',
-              baseDir: '/tmp/clawx-main-agent/skill/create-skill',
-            }],
+            skills,
           },
         },
       },
@@ -91,25 +93,40 @@ test.describe('cron skill picker', () => {
     await page.getByTestId('cron-new-task-button').click();
     await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
 
+    // The inline slash menu anchors to the message field (like the chat composer),
+    // not to the caret — it spans the field's width instead of the old 384px dropdown.
+    const message = page.locator('#message');
+    await message.pressSequentially('/');
+    const slashMenu = page.getByTestId('cron-message-input-slash-menu');
+    await expect(slashMenu).toBeVisible();
+    const slashWidth = await slashMenu.evaluate((el) => el.getBoundingClientRect().width);
+    expect(slashWidth).toBeGreaterThanOrEqual(400);
+    await page.keyboard.press('Escape');
+    await expect(slashMenu).toHaveCount(0);
+
     const name = page.locator('#name');
     await name.focus();
     await expectQuietFieldFocus(name);
-    const message = page.locator('#message');
     await message.click();
     await message.fill('Draft a new helper');
     await expectQuietFieldFocus(message.locator('..').locator('..'));
 
+    // Clicking the strip's skill button inserts a leading slash, opening the same
+    // inline composer menu as typing one.
     await page.getByTestId('cron-skill-button').click();
-    const search = page.getByPlaceholder('Search skills');
-    await search.fill('no-matching-skill');
-    await expect(page.getByText('No matching skills found')).toHaveCSS('font-size', '14px');
-    await search.clear();
-    const skillOption = page.getByTestId('cron-skill-option-create-skill');
+    await expect(slashMenu).toBeVisible();
+    // It anchors to the editor box and matches its width (once the entrance
+    // zoom animation has settled).
+    const widthGap = async () => Math.abs(
+      await slashMenu.evaluate((el) => el.getBoundingClientRect().width)
+      - await message.evaluate((el) => el.parentElement!.parentElement!.getBoundingClientRect().width),
+    );
+    await expect.poll(widthGap).toBeLessThanOrEqual(2);
+    const skillOption = page.getByTestId('cron-message-input-slash-create-skill');
     await expect(skillOption).toBeVisible();
-    await expect(skillOption).toHaveCSS('height', '48px');
-    await expect(page.getByTestId('cron-skill-picker-menu')).toHaveCSS('width', '384px');
-    await expect(page.getByTestId('cron-skill-option-create-skill-description')).toHaveText('Create and refine reusable skills.');
-    await expect(skillOption.getByText('Workspace', { exact: true })).toHaveCount(1);
+    await expect(skillOption).toContainText('Create and refine reusable skills.');
+    // Same inline composer menu as chat: options carry no source badge.
+    await expect(page.getByTestId('cron-message-input-slash-create-skill-source')).toHaveCount(0);
     await skillOption.click();
 
     await expect(message).toHaveText(/\/create-skill {2}/);
@@ -118,6 +135,39 @@ test.describe('cron skill picker', () => {
     await expect(token).toHaveText('/create-skill');
     // The cron dialog renders skill tokens as non-interactive spans (no preview).
     await expect(token).toHaveJSProperty('tagName', 'SPAN');
+  });
+
+  test('scrolls the skill menu with the wheel inside the modal dialog', async ({ electronApp, page }) => {
+    // Enough skills to overflow the menu's viewport in any window height.
+    const skills = Array.from({ length: 30 }, (_, index) => ({
+      ...createSkill,
+      name: `skill-${String(index).padStart(2, '0')}`,
+      description: `Scheduled helper ${index} with a description long enough to keep the row height stable.`,
+      manifestPath: `/tmp/clawx-main-agent/skill/skill-${index}/SKILL.md`,
+      baseDir: `/tmp/clawx-main-agent/skill/skill-${index}`,
+    }));
+    await installCronSkillMocks(electronApp, skills);
+    await completeSetup(page);
+
+    await page.getByTestId('sidebar-nav-cron').click();
+    await page.getByTestId('cron-new-task-button').click();
+    await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
+    await page.getByTestId('cron-skill-button').click();
+
+    const slashMenu = page.getByTestId('cron-message-input-slash-menu');
+    await expect(slashMenu).toBeVisible();
+    // The menu portals into the dialog: its scroll lock cancels wheel events
+    // outside the dialog subtree, which made a body portal unscrollable.
+    expect(await slashMenu.evaluate((el) => !!el.closest('[data-testid="cron-task-dialog"]'))).toBe(true);
+
+    const list = slashMenu.getByRole('listbox');
+    await expect(list.getByRole('option')).toHaveCount(skills.length);
+    await list.hover();
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.mouse.wheel(0, 240);
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeLessThan(150);
   });
 
   test('grows the message field with its content instead of scrolling at three rows', async ({
@@ -135,15 +185,15 @@ test.describe('cron skill picker', () => {
     const heightOf = () => message.evaluate((el) => el.clientHeight);
 
     await message.click();
+    // The editor fills the left column's remaining height.
     const emptyHeight = await heightOf();
-    expect(emptyHeight).toBeGreaterThanOrEqual(60);
+    expect(emptyHeight).toBeGreaterThanOrEqual(280);
 
-    await message.fill(Array.from({ length: 6 }, (_, index) => `line ${index}`).join('\n'));
-    await expect.poll(heightOf).toBeGreaterThan(emptyHeight);
+    // Content no longer resizes the field; it scrolls inside instead.
+    await message.fill(Array.from({ length: 20 }, (_, index) => `line ${index}`).join('\n'));
+    await expect.poll(heightOf).toBe(emptyHeight);
 
-    // Long content stops growing at the cap and scrolls internally from there.
     await message.fill(Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n'));
-    await expect.poll(heightOf).toBeLessThanOrEqual(200);
     expect(await message.evaluate((el) => el.scrollHeight)).toBeGreaterThan(await heightOf());
   });
 
@@ -156,10 +206,14 @@ test.describe('cron skill picker', () => {
     await message.fill(Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n'));
     await message.press('ControlOrMeta+End');
     await page.getByTestId('cron-skill-button').click();
-    await page.getByTestId('cron-skill-option-create-skill').click();
+    await expect(page.getByTestId('cron-message-input-slash-menu')).toBeVisible();
+    await page.getByTestId('cron-message-input-slash-create-skill').click();
     await expect(page.getByTestId('cron-skill-token')).toBeVisible();
     await page.keyboard.type('after token');
     await expect(message).toContainText('/create-skill  after token');
+    // The programmatic menu inserts at the caret: the typed message survives
+    // (it used to replace the whole text node that held it).
+    await expect(message).toContainText('line 39');
     expect(await message.evaluate(el => el.scrollHeight)).toBeGreaterThan(await message.evaluate(el => el.clientHeight));
     await expect(page.getByTestId('cron-message-highlight')).toHaveCount(0);
     await page.keyboard.press('Enter');

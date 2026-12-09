@@ -105,13 +105,19 @@ test.describe('Cron job card layout', () => {
     const summary = page.getByTestId('cron-task-summary');
     await expect(summary.locator('div').filter({ hasText: 'Enabled' }).locator('dd')).toHaveText('1');
     await expect(summary).not.toContainText('Last run failed');
+    // Status chips double as filters: pausing hides the enabled card.
+    const pausedChip = summary.getByRole('button', { name: /Paused/ });
+    await pausedChip.click();
+    await expect(card).toHaveCount(0);
+    await summary.getByRole('button', { name: /^All/ }).click();
+    await expect(card).toBeVisible();
     const runNow = card.getByRole('button', { name: 'Run Now' });
     await expect(runNow).toBeVisible();
     await expect(runNow).toHaveCSS('opacity', '1');
     const edit = title.getByRole('button', { name: `Edit ${cronJobs[0].name}` });
     await edit.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Edit Task' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: `Edit "${cronJobs[0].name}"` })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(edit).toBeFocused();
   });

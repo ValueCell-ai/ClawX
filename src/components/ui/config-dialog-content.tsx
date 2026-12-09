@@ -12,11 +12,13 @@ type ConfigDialogContentProps = Omit<ComponentPropsWithoutRef<typeof DialogConte
   closeDisabled?: boolean;
   closeTestId?: string;
   layout?: 'standard' | 'split';
+  /** Appended after the layout defaults so callers can resize (e.g. wide two-column dialogs). */
+  className?: string;
   footer?: ReactNode;
 };
 
 export function ConfigDialogContent({
-  title, description, closeLabel, onClose, closeDisabled, closeTestId, layout = 'standard', footer, children, ...props
+  title, description, closeLabel, onClose, closeDisabled, closeTestId, layout = 'standard', className, footer, children, ...props
 }: ConfigDialogContentProps) {
   const split = layout === 'split';
   return (
@@ -26,6 +28,7 @@ export function ConfigDialogContent({
       className={cn(
         'flex max-h-[85vh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-surface-modal p-0',
         split ? 'h-[min(36rem,85vh)] max-w-3xl' : 'max-w-xl',
+        className,
       )}
     >
       <div className={cn('shrink-0 px-5 pb-4 pt-5 pr-12', split && 'border-b border-border')}>
