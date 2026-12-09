@@ -124,6 +124,12 @@ async function processRows() {
   return JSON.parse(await powershell("ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_Process -Filter \"Name='ClawX.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath)"));
 }
 
+async function ownedInstallerProcesses(installation) {
+  return JSON.parse(await powershell(`ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_Process | Where-Object {
+    $_.Name -like '*.exe' -and $_.CommandLine -and $_.CommandLine.IndexOf($env:CI_ACCEPTANCE_INSTALL, [StringComparison]::OrdinalIgnoreCase) -ge 0
+  } | Select-Object Name,ProcessId,ParentProcessId,ExecutablePath,CommandLine)`, { CI_ACCEPTANCE_INSTALL: installation }));
+}
+
 async function machineSnapshot() {
   return JSON.parse(await powershell(`
 $entries = @(foreach ($hive in @('HKCU','HKLM')) {
@@ -272,6 +278,7 @@ async function initializeProfile() {
 }
 
 async function installSilently(installer, installation) {
+  console.log('[acceptance] Installing ' + path.basename(installer));
   await execute(installer, ['/S', '/currentuser', '/D=' + installation], { windowsHide: true, timeout: 600_000 });
   await waitUntil(async () => (await fs.stat(path.join(installation, 'ClawX.exe'))).isFile(), 'installed application');
 }
@@ -308,19 +315,20 @@ async function main() {
       report.results.start = { version: client.version, packaged: await client.electron.evaluate(({ app }) => app.isPackaged) };
       assert.equal(report.results.start.packaged, true);
       await client.electron.close(); client = null;
+      console.log('[acceptance] Packaged application started; uninstalling with data retained.');
       await execute(path.join(installation, 'Uninstall ClawX.exe'), ['/S'], { windowsHide: true, timeout: 600_000 });
       await waitUntil(async () => {
-        for (const name of ['ClawX.exe', 'Uninstall ClawX.exe']) {
-          try { await fs.stat(path.join(installation, name)); return false; } catch (error) { if (error.code !== 'ENOENT') throw error; }
-        }
-        return (await machineSnapshot()).entries.length === 0;
-      }, 'application and uninstall registration removal');
+        try { await fs.stat(installation); return false; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        // NSIS can return from the original executable before its temporary
+        // uninstaller clone finishes. Do not race that clone with a reinstall.
+        return (await machineSnapshot()).entries.length === 0 && (await ownedInstallerProcesses(installation)).length === 0;
+      }, 'complete installation directory removal and uninstaller exit');
       const after = await machineSnapshot();
       assert.equal(after.entries.length, 0, 'Uninstall registration remained.');
       const cli = path.join(installation, 'resources/cli').toLowerCase();
       assert.ok(!String(after.userPath).split(';').some(entry => entry.toLowerCase() === cli), 'Uninstalled CLI remained on PATH.');
       for (const marker of markers) assert.equal(await fs.readFile(marker, 'utf8'), 'clawx signing acceptance marker\n');
-      report.results.uninstall = { applicationRemoved: true, registrationRemoved: true, cliRemovedFromPath: true, retainedMarkers: markers, machine: after };
+      report.results.uninstall = { applicationRemoved: true, installationDirectoryRemoved: true, uninstallerExited: true, registrationRemoved: true, cliRemovedFromPath: true, retainedMarkers: markers, machine: after };
       await save();
       await installSilently(aInstaller, installation);
       client = await launchInstalled(installation, root, 'reinstalled-application');
@@ -386,7 +394,9 @@ async function main() {
     report.status = 'passed';
   } catch (error) {
     report.status = 'failed';
-    report.error = { message: error.message, stack: error.stack };
+    report.error = { message: error.message, stack: error.stack, code: error.code, signal: error.signal, stdout: error.stdout, stderr: error.stderr };
+    report.failureProcesses = await ownedInstallerProcesses(installation).catch(() => []);
+    report.remainingInstallationEntries = await fs.readdir(installation).catch(() => []);
     process.exitCode = 1;
   } finally {
     if (feed) { report.httpRequests = feed.requests; await feed.close(); }
