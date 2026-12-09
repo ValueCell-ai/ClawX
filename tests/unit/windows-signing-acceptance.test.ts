@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
-import { assertOwnedPath, normalizeWindowsProductVersion, parseByteRange, startAcceptanceFeed } from '../../scripts/windows-signing-acceptance.mjs';
+import { assertOwnedPath, normalizeWindowsProductVersion, parseByteRange, registryEntryMatchesInstallation, startAcceptanceFeed } from '../../scripts/windows-signing-acceptance.mjs';
 
 const roots: string[] = [];
 const servers: Array<{ close: () => Promise<void> }> = [];
@@ -33,6 +33,14 @@ describe('Windows installed acceptance boundaries', () => {
     expect(normalizeWindowsProductVersion('0.7.1.0')).toBe('0.7.1');
     expect(normalizeWindowsProductVersion('0.7.0')).toBe('0.7.0');
     expect(normalizeWindowsProductVersion('0.7.1.1')).toBe('0.7.1.1');
+  });
+
+  it('verifies the NSIS uninstall registration when InstallLocation is absent', () => {
+    const installation = path.resolve(tmpdir(), 'clawx-acceptance-install');
+    const entry = { DisplayVersion: '0.7.1', InstallLocation: null, UninstallString: `"${path.join(installation, 'Uninstall ClawX.exe')}" /currentuser` };
+    expect(registryEntryMatchesInstallation(entry, installation, '0.7.1')).toBe(true);
+    expect(registryEntryMatchesInstallation({ ...entry, DisplayVersion: '0.7.0' }, installation, '0.7.1')).toBe(false);
+    expect(registryEntryMatchesInstallation({ ...entry, UninstallString: 'other.exe' }, installation, '0.7.1')).toBe(false);
   });
   it('rejects installation targets outside the owned root', () => {
     const root = path.resolve(tmpdir(), 'clawx-owned');

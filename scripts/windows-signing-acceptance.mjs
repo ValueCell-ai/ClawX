@@ -22,6 +22,17 @@ export function normalizeWindowsProductVersion(value) {
   return value.trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1');
 }
 
+export function registryEntryMatchesInstallation(entry, installation, version) {
+  if (normalizeWindowsProductVersion(String(entry.DisplayVersion || '')) !== version) return false;
+  const expected = path.resolve(installation).toLowerCase();
+  if (typeof entry.InstallLocation === 'string' && entry.InstallLocation && path.resolve(entry.InstallLocation).toLowerCase() === expected) return true;
+  // NSIS does not require the optional ARP InstallLocation value. Its quoted
+  // UninstallString still identifies the actual registered installation.
+  const command = String(entry.UninstallString || '');
+  const executable = /^"([^"]+)"/.exec(command)?.[1] || /^(.*?\.exe)(?:\s|$)/i.exec(command)?.[1];
+  return Boolean(executable && path.resolve(executable).toLowerCase() === path.join(expected, 'Uninstall ClawX.exe').toLowerCase());
+}
+
 export function assertOwnedPath(root, target) {
   const base = path.resolve(root);
   const resolved = path.resolve(target);
@@ -143,7 +154,7 @@ async function verifyInstalled(installation, version) {
   const installedVersion = await powershell('(Get-Item -LiteralPath $env:CI_ACCEPTANCE_EXE).VersionInfo.ProductVersion', { CI_ACCEPTANCE_EXE: path.join(installation, 'ClawX.exe') });
   assert.equal(normalizeWindowsProductVersion(installedVersion), version);
   const machine = await machineSnapshot();
-  assert.ok(machine.entries.some(entry => entry.DisplayVersion === version && path.resolve(entry.InstallLocation).toLowerCase() === installation.toLowerCase()), 'Installed registry version/path does not match.');
+  assert.ok(machine.entries.some(entry => registryEntryMatchesInstallation(entry, installation, version)), 'Installed registry version/path does not match: ' + JSON.stringify(machine.entries));
   return { version, windowsProductVersion: installedVersion, installation, files, machine };
 }
 
