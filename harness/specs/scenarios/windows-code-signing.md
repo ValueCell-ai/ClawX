@@ -5,6 +5,8 @@ type: release-tooling
 ownedPaths:
   - scripts/windows-signing.cjs
   - scripts/verify-windows-signing.cjs
+  - scripts/windows-signing-acceptance.mjs
+  - scripts/windows-signing-wizard.ps1
   - scripts/windows-builder-config.cjs
   - scripts/setup-windows-signing.ps1
   - scripts/run-electron-builder.mjs
@@ -13,8 +15,10 @@ ownedPaths:
   - .github/workflows/package-win-manual.yml
   - tests/unit/windows-signing.test.ts
   - tests/unit/windows-signing-artifacts.test.ts
+  - tests/unit/windows-signing-acceptance.test.ts
   - tests/unit/windows-signing-workflows.test.ts
   - harness/reference/windows-production-signing.md
+  - harness/reference/windows-signing-lifecycle-acceptance.md
   - electron-builder.yml
   - package.json
 requiredProfiles:

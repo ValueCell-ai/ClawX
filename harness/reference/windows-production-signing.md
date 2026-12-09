@@ -95,3 +95,6 @@ The Windows wrapper refuses an unsigned `--publish always` invocation.
 
 Vendor references: [CodeSignTool](https://www.ssl.com/guide/esigner-codesigntool-command-guide/)
 and [the official eSigner Action](https://github.com/SSLcom/esigner-codesign/tree/b7f8ff36fc0de8690fbbab8e5b4421d29802f747).
+
+For isolated installation/uninstallation and two-hop update runs, use the
+acceptance modes documented in [signed Windows lifecycle acceptance](windows-signing-lifecycle-acceptance.md).
