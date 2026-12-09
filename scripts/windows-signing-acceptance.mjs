@@ -318,17 +318,18 @@ async function main() {
       console.log('[acceptance] Packaged application started; uninstalling with data retained.');
       await execute(path.join(installation, 'Uninstall ClawX.exe'), ['/S'], { windowsHide: true, timeout: 600_000 });
       await waitUntil(async () => {
-        try { await fs.stat(installation); return false; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        try { if ((await fs.readdir(installation)).length > 0) return false; } catch (error) { if (error.code !== 'ENOENT') throw error; }
         // NSIS can return from the original executable before its temporary
         // uninstaller clone finishes. Do not race that clone with a reinstall.
         return (await machineSnapshot()).entries.length === 0 && (await ownedInstallerProcesses(installation)).length === 0;
-      }, 'complete installation directory removal and uninstaller exit');
+      }, 'all installed files removed and owned installer cleanup exited');
       const after = await machineSnapshot();
+      const installationDirectoryRemains = await fs.stat(installation).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error; });
       assert.equal(after.entries.length, 0, 'Uninstall registration remained.');
       const cli = path.join(installation, 'resources/cli').toLowerCase();
       assert.ok(!String(after.userPath).split(';').some(entry => entry.toLowerCase() === cli), 'Uninstalled CLI remained on PATH.');
       for (const marker of markers) assert.equal(await fs.readFile(marker, 'utf8'), 'clawx signing acceptance marker\n');
-      report.results.uninstall = { applicationRemoved: true, installationDirectoryRemoved: true, uninstallerExited: true, registrationRemoved: true, cliRemovedFromPath: true, retainedMarkers: markers, machine: after };
+      report.results.uninstall = { applicationRemoved: true, allInstalledFilesRemoved: true, installationDirectoryRemoved: !installationDirectoryRemains, emptyInstallationDirectoryRemains: installationDirectoryRemains, uninstallerExited: true, registrationRemoved: true, cliRemovedFromPath: true, retainedMarkers: markers, machine: after };
       await save();
       await installSilently(aInstaller, installation);
       client = await launchInstalled(installation, root, 'reinstalled-application');

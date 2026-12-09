@@ -47,6 +47,12 @@ publisher verification from transport hash verification.
 Installed markers cover roaming/local application data and `.openclaw`. Silent
 uninstallation takes the product's default No choice for deleting user data.
 Reports record actual registry/PATH outcomes and retained files. This acceptance
+also records whether an empty installation directory remains after all installed
+files and owned NSIS cleanup processes have gone; that residue is not hidden or
+deleted by the harness before the reinstall check. Reinstall waits for the real
+temporary uninstaller and delayed installer cleanup rather than only watching
+the two executable paths disappear.
+This acceptance
 does not establish SmartScreen reputation, Windows 11 SAC enforcement, manual UAC
 interaction, or AI-provider functionality; the recorded hosted Windows edition
 and the actual report outcomes determine coverage.
