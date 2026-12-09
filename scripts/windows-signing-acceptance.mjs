@@ -171,6 +171,7 @@ async function launchInstalled(installation, reportDirectory, label) {
   page.setDefaultTimeout(60_000);
   await page.waitForFunction(() => Boolean(window.electron?.ipcRenderer?.invoke));
   await waitUntil(async () => { try { return await page.evaluate(() => window.electron.ipcRenderer.invoke('update:version')); } catch { return false; } }, 'packaged updater IPC registration', 120_000);
+  await page.waitForFunction(() => (document.querySelector('#root')?.innerText.trim().length || 0) > 30, undefined, { timeout: 120_000 });
   await page.screenshot({ path: path.join(reportDirectory, label + '.png') });
   return { electron, page, version: await page.evaluate(() => window.electron.ipcRenderer.invoke('update:version')) };
 }
@@ -347,7 +348,7 @@ async function main() {
       report.results.install = await verifyInstalled(installation, aManifest.version);
       client = await launchInstalled(installation, root, 'installed-application');
       assert.equal(client.version, aManifest.version);
-      report.results.start = { version: client.version, packaged: await client.electron.evaluate(({ app }) => app.isPackaged) };
+      report.results.start = { version: client.version, rendered: true, packaged: await client.electron.evaluate(({ app }) => app.isPackaged) };
       assert.equal(report.results.start.packaged, true);
       await client.electron.close(); client = null;
       console.log('[acceptance] Packaged application started; uninstalling with data retained.');
@@ -370,7 +371,7 @@ async function main() {
       client = await launchInstalled(installation, root, 'reinstalled-application');
       assert.equal(client.version, aManifest.version);
       assert.equal(await client.page.evaluate(() => window.electron.ipcRenderer.invoke('settings:get', 'theme')), 'dark');
-      report.results.reinstall = await verifyInstalled(installation, aManifest.version);
+      report.results.reinstall = { ...await verifyInstalled(installation, aManifest.version), rendered: true, retainedTheme: 'dark' };
       await client.electron.close(); client = null;
     } else {
       assert.ok(bDirectory, 'A second signed candidate is required.');

@@ -38,7 +38,8 @@ restarted client through its real native Windows window and process, records its
 executable version, command line and screenshot, and checks its saved theme and
 installed signatures. Explorer-mediated restart need not inherit inspector
 environment variables. The subsequent Main-inspector connection confirms the
-client's own updater version and saved theme through its real IPC handlers. Only after
+client's own updater version and saved theme through its real IPC handlers and
+waits for rendered application text before taking its screenshot. Only after
 observing automatic restart does it stop that owned process tree to reconnect
 Main instrumentation for the following hop.
 
@@ -54,9 +55,8 @@ also records whether an empty installation directory remains after all installed
 files and owned NSIS cleanup processes have gone; that residue is not hidden or
 deleted by the harness before the reinstall check. Reinstall waits for the real
 temporary uninstaller and delayed installer cleanup rather than only watching
-the two executable paths disappear.
-This acceptance
-does not establish SmartScreen reputation, Windows 11 SAC enforcement, manual UAC
+the two executable paths disappear. This acceptance does not establish
+SmartScreen reputation, Windows 11 SAC enforcement, manual UAC
 interaction, or AI-provider functionality; the recorded hosted Windows edition
 and the actual report outcomes determine coverage.
 
