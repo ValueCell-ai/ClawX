@@ -41,7 +41,7 @@
         "skillSearchPlaceholder": "Поиск навыков",
         "skillLoading": "Загрузка навыков...",
         "skillEmpty": "Подходящие навыки не найдены",
-        "agent": "Ассистент",
+        "agent": "Передать ассистенту",
         "schedule": "Расписание",
         "scheduleMode": {
             "recurring": "Повтор",
@@ -63,7 +63,7 @@
         "minuteLabel": "Минута каждого часа",
         "cronExpressionLabel": "Cron-выражение",
         "cronPlaceholder": "Cron-выражение (напр., 0 9 * * *)",
-        "deliveryTitle": "Отправить результат в",
+        "deliveryTitle": "Доставлять результаты в",
         "deliveryModeNone": "Только ClawX",
         "deliveryModeAnnounce": "Мессенджер",
         "deliveryChannel": "Канал",
@@ -78,7 +78,8 @@
         "currentTarget": "Текущая цель",
         "noDeliveryTargets": "Для этого аккаунта {{channel}} пока нет целей доставки. Начните чат с ClawX и попробуйте снова",
         "noChannels": "Сначала подключите приложение в разделе управления через мессенджеры.",
-        "enableImmediately": "Включить задачу",
+        "enableImmediately": "Включить сразу после создания",
+        "enableTask": "Включить задачу",
         "saveChanges": "Сохранить изменения",
         "submitHint": "Сначала укажите название задачи и сообщение"
     },

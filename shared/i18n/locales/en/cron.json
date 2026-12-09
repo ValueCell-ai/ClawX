@@ -41,7 +41,7 @@
         "skillSearchPlaceholder": "Search skills",
         "skillLoading": "Loading skills...",
         "skillEmpty": "No matching skills found",
-        "agent": "Assistant",
+        "agent": "Assign to",
         "schedule": "Schedule",
         "scheduleMode": {
             "recurring": "Recurring",
@@ -63,7 +63,7 @@
         "minuteLabel": "Minute of each hour",
         "cronExpressionLabel": "Cron expression",
         "cronPlaceholder": "Cron expression (e.g., 0 9 * * *)",
-        "deliveryTitle": "Send results to",
+        "deliveryTitle": "Deliver results to",
         "deliveryModeNone": "ClawX only",
         "deliveryModeAnnounce": "Messaging app",
         "deliveryChannel": "Channel",
@@ -78,7 +78,8 @@
         "currentTarget": "Current target",
         "noDeliveryTargets": "No delivery targets for this {{channel}} account yet. Start a chat with ClawX there, then reopen this dialog",
         "noChannels": "Connect an app in Messaging remote first.",
-        "enableImmediately": "Enable task",
+        "enableImmediately": "Enable right after creation",
+        "enableTask": "Enable task",
         "saveChanges": "Save Changes",
         "submitHint": "Enter a task name and message first"
     },

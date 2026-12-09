@@ -41,7 +41,7 @@
         "skillSearchPlaceholder": "スキルを検索",
         "skillLoading": "スキルを読み込み中...",
         "skillEmpty": "一致するスキルが見つかりません",
-        "agent": "アシスタント",
+        "agent": "担当アシスタント",
         "schedule": "スケジュール",
         "scheduleMode": {
             "recurring": "繰り返し",
@@ -63,7 +63,7 @@
         "minuteLabel": "毎時の分",
         "cronExpressionLabel": "Cron 式",
         "cronPlaceholder": "Cron式（例：0 9 * * *）",
-        "deliveryTitle": "結果の送信先",
+        "deliveryTitle": "結果の配送先",
         "deliveryModeNone": "ClawX のみ",
         "deliveryModeAnnounce": "メッセージアプリ",
         "deliveryChannel": "チャンネル",
@@ -78,7 +78,8 @@
         "currentTarget": "現在の送信先",
         "noDeliveryTargets": "この {{channel}} アカウントにはまだ送信先がありません。ClawX と会話してから再試行してください",
         "noChannels": "メッセージ遠隔操作でアプリを接続してください。",
-        "enableImmediately": "タスクを有効にする",
+        "enableImmediately": "作成後すぐに有効化",
+        "enableTask": "タスクを有効にする",
         "saveChanges": "変更を保存",
         "submitHint": "はじめにタスク名とメッセージを入力してください"
     },
