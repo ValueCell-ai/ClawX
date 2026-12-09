@@ -5,8 +5,14 @@ import { navigateToSection } from './fixtures/navigation';
 
 async function watchExit(content: Locator) {
   await content.evaluate(element => {
-    const state = globalThis as unknown as { floatingExit?: { mounted: boolean; animation: string; duration: string; pointerEvents: string } };
+    const state = globalThis as unknown as { floatingExit?: { mounted: boolean; animation: string; duration: string; pointerEvents: string }; floatingExitOpacity?: string };
     delete state.floatingExit;
+    delete state.floatingExitOpacity;
+    element.addEventListener('animationend', event => {
+      if (event.target === element && event.animationName === 'clawx-floating-out') {
+        state.floatingExitOpacity = getComputedStyle(element).opacity;
+      }
+    }, { once: true });
     const observer = new MutationObserver(() => {
       if (element.getAttribute('data-state') !== 'closed') return;
       const style = getComputedStyle(element);
@@ -24,6 +30,9 @@ async function expectExit(page: Page, content: Locator, reduced: boolean) {
     });
   }
   await expect(content).toHaveCount(0);
+  if (!reduced) {
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { floatingExitOpacity?: string }).floatingExitOpacity)).toBe('0');
+  }
 }
 
 for (const reduced of [false, true]) {
@@ -106,6 +115,12 @@ for (const reduced of [false, true]) {
       await expect(listbox.locator('.clawx-scroll-fade')).toHaveCount(1);
       await expect(listbox).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
       await settleFloatingSurface(listbox);
+      const selectViewport = listbox.locator('.clawx-scroll-fade');
+      await selectViewport.evaluate(element => { element.style.maxHeight = '56px'; element.scrollTop = 0; });
+      await selectViewport.hover();
+      await page.mouse.wheel(0, 120);
+      await expect.poll(() => selectViewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      await selectViewport.evaluate(element => { element.style.maxHeight = ''; });
       await watchExit(listbox);
       await listbox.locator('[data-value="weekly"]').click();
       await expect(select).toHaveAttribute('value', 'weekly');
@@ -115,7 +130,15 @@ for (const reduced of [false, true]) {
       await page.locator('#cron-weekly-time').click();
       const timePicker = page.getByTestId('cron-weekly-time-menu');
       await expect(timePicker).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
+      expect(await timePicker.evaluate(element => !!element.closest('[data-testid="cron-task-dialog"]'))).toBe(true);
       const hours = timePicker.locator('.clawx-scroll-fade').first();
+      const minutes = timePicker.locator('.clawx-scroll-fade').nth(1);
+      for (const column of [hours, minutes]) {
+        await column.evaluate(element => { element.scrollTop = 0; });
+        await column.hover();
+        await page.mouse.wheel(0, 160);
+        await expect.poll(() => column.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      }
       const depth = () => hours.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth')));
       await hours.evaluate(element => { element.scrollTop = 0; });
       await expect.poll(depth).toBeGreaterThan(0);

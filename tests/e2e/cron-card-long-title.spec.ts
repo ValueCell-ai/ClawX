@@ -109,6 +109,8 @@ test.describe('Cron job card layout', () => {
     const pausedChip = summary.getByRole('button', { name: /Paused/ });
     await pausedChip.click();
     await expect(card).toHaveCount(0);
+    // A filter that matches nothing shows the shared management-list empty state.
+    await expect(page.getByTestId('cron-filtered-empty')).toHaveText('No tasks match this filter');
     await summary.getByRole('button', { name: /^All/ }).click();
     await expect(card).toBeVisible();
     const runNow = card.getByRole('button', { name: 'Run Now' });

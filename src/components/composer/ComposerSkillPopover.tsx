@@ -27,8 +27,6 @@ type SkillListNavigation = {
 
 type Props = Omit<ComponentPropsWithoutRef<typeof PopoverContent>, 'children' | 'side' | 'align' | 'sideOffset' | 'className'> & SkillOptions & {
   composerRef?: RefObject<HTMLElement | null>;
-  /** Portal target inside a modal dialog's scroll-lock scope (set by ComposerEditor); `null` portals to <body>. */
-  portalContainer?: HTMLElement | null;
   caretAnchor?: VirtualAnchor;
   navigation?: SkillListNavigation;
 };
@@ -38,14 +36,19 @@ function SkillResults({
 }: SkillOptions & { navigation: SkillListNavigation; composer: boolean }) {
   const { t } = useTranslation('chat');
   const listRef = useRef<HTMLDivElement>(null);
+  const pointerSelection = useRef(false);
   const { listId, activeIndex, onActiveIndexChange } = navigation;
   const status = skillsLoading
     ? t('composer.skillLoading')
     : skillsError || (skills.length === 0 ? t('composer.skillEmpty') : null);
 
   useEffect(() => {
+    if (pointerSelection.current) {
+      pointerSelection.current = false;
+      return;
+    }
     listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeIndex, skills, status]);
+  }, [activeIndex]);
 
   return (
     <>
@@ -66,7 +69,12 @@ function SkillResults({
             aria-selected={activeIndex === index}
             tabIndex={-1}
             data-active={activeIndex === index}
-            onMouseMove={() => onActiveIndexChange(index)}
+            onMouseMove={() => {
+              if (activeIndex !== index) {
+                pointerSelection.current = true;
+                onActiveIndexChange(index);
+              }
+            }}
             testId={`${optionTestIdPrefix}-${skill.name}`}
             skill={skill}
             selected={activeIndex === index}
@@ -137,7 +145,7 @@ function SearchableSkillResults({ composer, ...options }: SkillOptions & { compo
 }
 
 export function ComposerSkillPopoverContent({
-  composerRef, caretAnchor, portalContainer, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill, ...props
+  composerRef, caretAnchor, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill, ...props
 }: Props) {
   const anchor = useMemo(() => ({
     get current() {
@@ -151,7 +159,6 @@ export function ComposerSkillPopoverContent({
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
         {...props}
-        container={portalContainer ?? undefined}
         side="top"
         align="start"
         sideOffset={composerRef ? 4 : 8}

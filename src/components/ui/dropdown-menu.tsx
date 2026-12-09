@@ -1,8 +1,14 @@
 import * as React from 'react';
 import * as Primitive from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
+import { FloatingContainerContext } from './floating-container';
 
-export { Root, Trigger, Portal, Group, Label, Separator, RadioGroup } from '@radix-ui/react-dropdown-menu';
+export { Root, Trigger, Group, Label, Separator, RadioGroup } from '@radix-ui/react-dropdown-menu';
+
+export function Portal({ container, ...props }: React.ComponentPropsWithoutRef<typeof Primitive.Portal>) {
+  const modalContainer = React.useContext(FloatingContainerContext);
+  return <Primitive.Portal container={container === undefined ? modalContainer : container} {...props} />;
+}
 
 export const Content = React.forwardRef<React.ComponentRef<typeof Primitive.Content>, React.ComponentPropsWithoutRef<typeof Primitive.Content>>(
   ({ className, collisionPadding = 12, onInteractOutside, ...props }, ref) => {

@@ -156,7 +156,10 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
   const restoreSelection = useCallback(() => {
     if (!$isRangeSelection($getSelection())) {
       if (lastSelection.current) $setSelection(lastSelection.current.clone());
-      else $getRoot().selectEnd();
+      else {
+        const first = $getRoot().getFirstChild();
+        if ($isParagraphNode(first)) first.selectEnd(); else $getRoot().selectEnd();
+      }
     }
   }, []);
   const insertSkill = useCallback((skill: Pick<QuickAccessSkill, 'name'>, prepend = false, replaceQuery = false) => {
@@ -172,11 +175,10 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       if (!$isRangeSelection(selection)) return;
       if (replaceQuery) {
         const node = selection.anchor.getNode();
-        if (!$isTextNode(node)) return;
         // Only the slash query the menu was opened from ("/foo", always at the
         // node start) is replaced. The programmatic 技能 menu has no query, and
         // a node holding the whole message must survive the insertion.
-        if (SLASH_QUERY.test(node.getTextContent().slice(0, selection.anchor.offset))) {
+        if ($isTextNode(node) && SLASH_QUERY.test(node.getTextContent().slice(0, selection.anchor.offset))) {
           selection.setTextNodeRange(node, 0, node, selection.anchor.offset);
         }
       }
@@ -188,6 +190,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       trailing.selectEnd();
       if (prepend) root.selectEnd();
     }, { discrete: true, tag: HISTORY_PUSH_TAG });
+    programmaticMenu.current = false;
     setQuery(null);
     editor.focus();
   }, [editor, restoreSelection]);
@@ -208,7 +211,11 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       programmaticMenu.current = true;
       dismissedQuery.current = null;
       editor.update(() => {
-        $getRoot().selectEnd();
+        if (lastSelection.current) $setSelection(lastSelection.current.clone());
+        else {
+          const first = $getRoot().getFirstChild();
+          if ($isParagraphNode(first)) first.selectEnd(); else $getRoot().selectEnd();
+        }
       }, { discrete: true });
       setQuery('');
       editor.focus();
@@ -331,12 +338,6 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
   ), [editor, insertSkill]);
 
   const close = () => { programmaticMenu.current = false; dismissedQuery.current = query; setQuery(null); };
-  // A modal Radix Dialog cancels every wheel event whose target is outside its
-  // own subtree (react-remove-scroll), so a menu portaled to <body> can never
-  // be scrolled there. Resolve the enclosing dialog from the editor's own DOM
-  // on each render (the root element attaches after the first one) and portal
-  // the menu into it instead.
-  const skillMenuContainer = editor.getRootElement()?.closest<HTMLElement>('[role="dialog"]') ?? null;
   return <>
     <HistoryPlugin externalHistoryState={history} />
     <div className={cn("relative text-base leading-relaxed", props.className?.includes("text-sm") && "text-sm leading-5")}>
@@ -356,7 +357,6 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     <Popover open={menuOpen} onOpenChange={open => { if (!open) close(); }} modal={false}>
       <ComposerSkillPopoverContent
         composerRef={props.skillMenuAnchorRef}
-        portalContainer={skillMenuContainer}
         caretAnchor={caretAnchor}
         skills={matches}
         skillsLoading={props.skillsLoading}

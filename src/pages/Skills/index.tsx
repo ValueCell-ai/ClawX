@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useSkillsStore } from '@/stores/skills';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { ListEmptyState } from '@/components/common/ListEmptyState';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
 import skillsHeaderIllustration from '@/assets/illustrations/skills-header.webp';
 import { cn } from '@/lib/utils';
@@ -499,10 +500,9 @@ export function Skills() {
 
           <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3", filteredSkills.length === 0 && "h-full")}>
             {filteredSkills.length === 0 ? (
-              <div data-testid="skills-empty-state" className="col-span-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
-                <Puzzle className="h-10 w-10 mb-4 opacity-50" />
-                <p>{searchQuery ? t('noSkillsSearch') : t(statusFilter === 'enabled' ? 'noEnabledSkills' : statusFilter === 'disabled' ? 'noDisabledSkills' : 'noSkillsAvailable')}</p>
-              </div>
+              <ListEmptyState icon={Puzzle} testId="skills-empty-state" className="col-span-full">
+                {searchQuery ? t('noSkillsSearch') : t(statusFilter === 'enabled' ? 'noEnabledSkills' : statusFilter === 'disabled' ? 'noDisabledSkills' : 'noSkillsAvailable')}
+              </ListEmptyState>
             ) : (
               filteredSkills.map((skill) => (
                 <article key={skill.id} data-testid="skill-card" className="relative rounded-xl border border-border bg-surface-modal p-4 transition-colors hover:border-foreground/20">

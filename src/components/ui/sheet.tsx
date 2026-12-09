@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 
 import { cn } from "@/lib/utils"
+import { FloatingContainerContext } from "./floating-container"
 
 const Sheet = SheetPrimitive.Root
 
@@ -58,18 +59,26 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, portalContainer, ...props }, ref) => (
+>(({ side = "right", className, children, portalContainer, ...props }, ref) => {
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null)
+  const setRef = React.useCallback((node: HTMLDivElement | null) => {
+    setContainer(node)
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }, [ref])
+  return (
   <SheetPortal container={portalContainer}>
     <SheetOverlay />
     <SheetPrimitive.Content
-      ref={ref}
+      ref={setRef}
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
-      {children}
+      <FloatingContainerContext.Provider value={container}>{children}</FloatingContainerContext.Provider>
     </SheetPrimitive.Content>
   </SheetPortal>
-))
+  )
+})
 SheetContent.displayName = SheetPrimitive.Content.displayName
 
 const SheetHeader = ({

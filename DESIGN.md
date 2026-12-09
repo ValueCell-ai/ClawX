@@ -309,11 +309,10 @@ spacing:
 - Dialog close buttons align with the dialog title's vertical center — anchored
   to the title line's position inside the header, not to a fixed offset from
   the dialog edge (`top-[18px]` for the standard `pt-5` + `text-xl` header).
-- Menus opened from inside a modal dialog (slash skills, pickers) portal into
-  the dialog element rather than `<body>`: the dialog's scroll lock cancels
-  every wheel event outside its own subtree, so a body portal cannot be
-  scrolled. Such dialogs use `overflow-visible` so the menu may open past the
-  dialog edge over the backdrop instead of being clipped or squeezed.
+- Shared popover and dropdown portals use the nearest dialog or sheet as their
+  container, so modal scroll locking does not intercept wheel events. Dialog
+  surfaces allow floating content beyond their edge; their bodies own scrolling.
+  Explicit portal containers remain available for exceptional nested surfaces.
 - Two-column dialogs separate writing from configuration with surface, not a
   divider: the configuration side is a recessed `bg-surface-input` tray that
   runs edge to edge between the header and footer lines, with its own scroll

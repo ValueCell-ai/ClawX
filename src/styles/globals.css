@@ -328,7 +328,7 @@
   .clawx-floating-surface[data-state='closed'] {
     /* Override the inline pointer-events used by modal Radix layers. */
     pointer-events: none !important;
-    animation: clawx-floating-out 90ms ease-in;
+    animation: clawx-floating-out 90ms ease-in forwards;
   }
   @keyframes clawx-floating-in {
     from { opacity: 0; transform: scale(0.98); }

@@ -51,7 +51,7 @@ import { useGatewayStore } from '@/stores/gateway';
 import { useAgentsStore } from '@/stores/agents';
 import { useChatStore } from '@/stores/chat';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { FeedbackState } from '@/components/common/FeedbackState';
+import { ListEmptyState } from '@/components/common/ListEmptyState';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
 import cronHeaderIllustration from '@/assets/illustrations/cron-header.webp';
 import { cn } from '@/lib/utils';
@@ -887,8 +887,8 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
               padding). The surface sits on the wrapper; the scroll viewport
               inside carries the fade mask, which would otherwise fade the
               tray's own background. Stacked layouts keep it as a rounded card. */}
-          <div className="flex min-h-0 min-w-0 flex-col rounded-xl bg-surface-input p-4 md:-my-3 md:rounded-none md:p-0 md:pl-5 md:pr-3">
-            <div className="clawx-scroll-fade -mr-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2 md:py-3">
+          <div className="flex min-h-0 min-w-0 flex-col rounded-xl bg-surface-input md:-my-3 md:rounded-none">
+            <div data-testid="cron-configuration-panel" className="clawx-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-5">
             {/* Enabled first: the one decision that is not about what or when */}
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="cron-enable-task" className="text-sm font-medium">
@@ -1551,24 +1551,32 @@ export function Cron() {
 
           {/* Jobs List */}
           {safeJobs.length === 0 ? (
-            <FeedbackState state="empty" title={t('empty.title')} description={t('empty.description')} action={
-              <Button
-                onClick={(event) => {
-                  dialogOpenerRef.current = event.currentTarget;
-                  setEditingJob(undefined);
-                  setShowDialog(true);
-                }}
-                disabled={!isGatewayRunning}
-                size="sm"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('empty.create')}
-              </Button>
-            } />
+            <ListEmptyState
+              icon={Clock}
+              className="h-full"
+              testId="cron-empty-state"
+              description={t('empty.description')}
+              action={
+                <Button
+                  onClick={(event) => {
+                    dialogOpenerRef.current = event.currentTarget;
+                    setEditingJob(undefined);
+                    setShowDialog(true);
+                  }}
+                  disabled={!isGatewayRunning}
+                  size="sm"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  {t('empty.create')}
+                </Button>
+              }
+            >
+              {t('empty.title')}
+            </ListEmptyState>
           ) : visibleJobs.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            <ListEmptyState icon={Clock} className="h-full" testId="cron-filtered-empty">
               {t('filteredEmpty')}
-            </p>
+            </ListEmptyState>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {visibleJobs.map((job) => {

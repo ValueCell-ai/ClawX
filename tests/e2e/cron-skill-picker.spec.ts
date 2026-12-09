@@ -93,9 +93,20 @@ test.describe('cron skill picker', () => {
     await page.getByTestId('cron-new-task-button').click();
     await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
 
+    const padding = await page.getByTestId('cron-configuration-panel').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+    });
+    expect(new Set(padding).size).toBe(1);
+
+    const message = page.locator('#message');
+    await page.getByTestId('cron-skill-button').click();
+    await page.getByTestId('cron-message-input-slash-create-skill').click();
+    await expect(page.getByTestId('cron-skill-token')).toHaveText('/create-skill');
+    await message.fill('');
+
     // The inline slash menu anchors to the message field (like the chat composer),
     // not to the caret — it spans the field's width instead of the old 384px dropdown.
-    const message = page.locator('#message');
     await message.pressSequentially('/');
     const slashMenu = page.getByTestId('cron-message-input-slash-menu');
     await expect(slashMenu).toBeVisible();
@@ -111,8 +122,7 @@ test.describe('cron skill picker', () => {
     await message.fill('Draft a new helper');
     await expectQuietFieldFocus(message.locator('..').locator('..'));
 
-    // Clicking the strip's skill button inserts a leading slash, opening the same
-    // inline composer menu as typing one.
+    // The skill button opens the same menu without modifying the draft.
     await page.getByTestId('cron-skill-button').click();
     await expect(slashMenu).toBeVisible();
     // It anchors to the editor box and matches its width (once the entrance
@@ -166,6 +176,12 @@ test.describe('cron skill picker', () => {
     expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
     await page.mouse.wheel(0, 240);
     await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    const scrollBeforeHover = await list.evaluate(el => el.scrollTop);
+    const box = await list.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height - 2);
+    await page.waitForTimeout(200);
+    expect(await list.evaluate(el => el.scrollTop)).toBe(scrollBeforeHover);
     await page.mouse.wheel(0, -120);
     await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeLessThan(150);
   });

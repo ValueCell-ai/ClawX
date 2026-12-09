@@ -26,7 +26,7 @@ export function ConfigDialogContent({
       {...(!description && { 'aria-describedby': undefined })}
       {...props}
       className={cn(
-        'flex max-h-[85vh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-surface-modal p-0',
+        'flex max-h-[85vh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-visible rounded-xl bg-surface-modal p-0',
         split ? 'h-[min(36rem,85vh)] max-w-3xl' : 'max-w-xl',
         className,
       )}

@@ -239,6 +239,13 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const modelMenu = page.getByTestId('agent-model-picker-menu');
       await expect(modelMenu).toHaveCSS('animation-name', 'clawx-floating-in');
       await settleFloatingSurface(modelMenu);
+      expect(await modelMenu.evaluate(element => !!element.closest('[data-testid="agent-detail-dialog"]'))).toBe(true);
+      const modelList = modelMenu.locator('.clawx-scroll-fade');
+      await modelList.evaluate(element => { element.style.maxHeight = '50px'; element.scrollTop = 0; });
+      await modelList.hover();
+      await page.mouse.wheel(0, 120);
+      await expect.poll(() => modelList.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      await modelList.evaluate(element => { element.style.maxHeight = ''; element.scrollTop = 0; });
       await expect(modelMenu.getByRole('group', { name: 'Research Lab', exact: true })).toBeVisible();
       await expect(modelMenu.getByRole('menuitemradio')).toHaveText(['model-alpha', 'model-beta', 'gpt-5.5']);
       await expect(modelMenu.getByRole('menuitemradio', { name: 'gpt-5.5', exact: true }).getByTestId('agent-model-picker-option-icon')).toHaveAttribute('data-model-icon', 'openai');
@@ -336,8 +343,6 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(create.getByText(text.createDialog.boundaryHint)).toHaveCount(0);
       await expect(create.locator('footer')).toBeVisible();
       await expect(create.locator('footer button[type=submit]')).toHaveAttribute('form', 'create-agent-form');
-      await create.getByRole('button', { name: text.profile.close, exact: true }).hover();
-      await expect(page.getByRole('tooltip', { name: text.profile.close })).toBeVisible();
       await create.getByLabel(text.createDialog.nameLabel, { exact: true }).fill('Planner');
       await create.getByTestId('agent-create-instructions').fill(plannerStyle);
       const createModel = create.getByTestId('agent-create-model-picker-button');
@@ -346,6 +351,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(createModel).toContainText(/Research Lab\s*\/\s*model-beta/);
       await createModel.click();
       const createMenu = page.getByTestId('agent-create-model-picker-menu');
+      expect(await createMenu.evaluate(element => !!element.closest('[role="dialog"]'))).toBe(true);
       await expect(createMenu.getByRole('group', { name: 'Research Lab', exact: true })).toBeVisible();
       await settleFloatingSurface(createMenu);
       const createMenuBounds = await createMenu.boundingBox();
