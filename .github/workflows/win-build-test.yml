@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version for SignPath parameter (e.g., 1.0.0-test.1)"
+        description: "Reserved compatibility input; package.json determines the build version"
         required: false
         default: "dev"
 
@@ -36,71 +36,55 @@ jobs:
           git config --global "url.https://github.com/.insteadOf" "git@github.com:"
           git config --global --add "url.https://github.com/.insteadOf" "ssh://git@github.com/"
 
+      - name: Check Windows signing source
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Download uv binaries for Windows
-        run: pnpm run uv:download:win
+      - name: Prepare Windows package
+        shell: bash
+        run: pnpm run package:win:prepare
 
-      - name: Download agent-browser binaries for Windows
-        run: pnpm run agent-browser:download:win
+      - name: Setup Java for Windows signing
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Build Windows
-        run: pnpm run package:win
-
-      - name: Validate unsigned Windows artifacts before SignPath
+      - name: Setup pinned Windows signing tool
         shell: pwsh
-        run: |
-          $unsignedExeFiles = Get-ChildItem -Path "release" -Filter *.exe -File
-          if (-not $unsignedExeFiles) {
-            throw "No unsigned .exe files found in release/ before SignPath upload"
-          }
-          $unsignedCount = $unsignedExeFiles.Count
-          "UNSIGNED_EXE_COUNT=$unsignedCount" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Found $unsignedCount unsigned .exe file(s):"
-          $unsignedExeFiles | ForEach-Object { Write-Host " - $($_.Name)" }
+        run: ./scripts/setup-windows-signing.ps1
 
-      # Required by SignPath Trusted Build: artifact must exist on GitHub first.
-      - name: Upload unsigned Windows artifacts for SignPath
-        id: upload-unsigned-windows-artifact
+      - name: Build signed Windows package
+        shell: bash
+        env:
+          CLAWX_WINDOWS_SIGNING: '1'
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+          CLAWX_SIGNING_EVIDENCE_DIR: release/signing-evidence
+        run: |
+          node scripts/windows-signing.cjs --check
+          node scripts/run-electron-builder.mjs --win --publish never
+
+      - name: Verify Windows signatures and update metadata
+        shell: bash
+        run: node scripts/verify-windows-signing.cjs
+
+      - name: Upload Windows signing evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unsigned-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
-          path: release/*.exe
-          retention-days: 1
-
-      - name: Sign Windows artifacts via SignPath
-        id: signpath-sign-windows
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: "78e37079-23df-4800-b41c-33312ad7c1e3"
-          project-slug: "ValueCell"
-          signing-policy-slug: "ValueCell-sign"
-          github-artifact-id: ${{ steps.upload-unsigned-windows-artifact.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: release/signed
-
-      - name: Replace unsigned executables with signed ones
-        shell: pwsh
-        run: |
-          Write-Host "SignPath GitHub artifact ID: ${{ steps.upload-unsigned-windows-artifact.outputs.artifact-id }}"
-          $signedExeFiles = Get-ChildItem -Path "release/signed" -Filter *.exe -File -Recurse
-          if (-not $signedExeFiles) {
-            throw "No signed .exe files found in release/signed"
-          }
-          $signedCount = $signedExeFiles.Count
-          if ($env:UNSIGNED_EXE_COUNT -and ($signedCount -ne [int]$env:UNSIGNED_EXE_COUNT)) {
-            throw "Signed .exe count ($signedCount) does not match unsigned count ($env:UNSIGNED_EXE_COUNT)"
-          }
-          foreach ($file in $signedExeFiles) {
-            Copy-Item -Path $file.FullName -Destination "release/$($file.Name)" -Force
-          }
-          $finalExeFiles = Get-ChildItem -Path "release" -Filter *.exe -File
-          if ($env:UNSIGNED_EXE_COUNT -and ($finalExeFiles.Count -ne [int]$env:UNSIGNED_EXE_COUNT)) {
-            throw "Final release .exe count ($($finalExeFiles.Count)) does not match unsigned count ($env:UNSIGNED_EXE_COUNT)"
-          }
-          Write-Host "Signed executables copied to release/ ($($finalExeFiles.Count) file(s))"
+          name: windows-signing-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release/signing-evidence/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload signed Windows artifacts
         uses: actions/upload-artifact@v4
@@ -108,5 +92,8 @@ jobs:
           name: signed-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             release/*.exe
-            release/latest*.yml
+            release/*.blockmap
+            release/*.yml
+            !release/builder-*.yml
+          if-no-files-found: error
           retention-days: 7

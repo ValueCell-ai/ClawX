@@ -1,0 +1,86 @@
+// @vitest-environment node
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stringify } from 'yaml';
+
+const require = createRequire(import.meta.url);
+const { verifyWindowsArtifacts } = require('../../scripts/verify-windows-signing.cjs');
+const { SIGNING_IDENTITY } = require('../../scripts/windows-signing.cjs');
+const roots: string[] = [];
+afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
+
+async function fixture() {
+  const root = await mkdtemp(path.join(tmpdir(), 'clawx-signing-release-'));
+  roots.push(root);
+  const name = 'ClawX-1.0.0-win-x64.exe';
+  const files = { [name]: 'signed setup', 'win-unpacked/ClawX.exe': 'signed app', 'signing-evidence/uninstaller.exe': 'signed uninstaller' };
+  const receipts = [];
+  for (const [file, contents] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await writeFile(path.join(root, file), contents);
+    receipts.push({
+      file: file.includes('uninstaller') ? 'ClawX-1.0.0-win-x64.__uninstaller.exe' : path.basename(file),
+      signedSha256: createHash('sha256').update(contents).digest('hex'),
+      thumbprint: SIGNING_IDENTITY.thumbprint,
+    });
+  }
+  await writeFile(path.join(root, 'signing-evidence/signing-receipt.jsonl'), receipts.map(item => JSON.stringify(item)).join('\n') + '\n');
+  await mkdir(path.join(root, 'win-unpacked/resources'), { recursive: true });
+  await writeFile(path.join(root, 'win-unpacked/resources/app-update.yml'), stringify({ publisherName: [SIGNING_IDENTITY.publisherName] }));
+  const sha512 = createHash('sha512').update(files[name]).digest('base64');
+  const manifest = { path: name, sha512, files: [{ url: name, sha512, size: Buffer.byteLength(files[name]) }] };
+  await writeFile(path.join(root, 'latest.yml'), stringify(manifest));
+  await writeFile(path.join(root, name + '.blockmap'), 'blockmap fixture');
+  const readSignature = vi.fn(async () => ({ status: 'Valid', commonName: SIGNING_IDENTITY.publisherName, thumbprint: SIGNING_IDENTITY.thumbprint, timestamped: true }));
+  return { root, name, manifest, readSignature, options: { readSignature } };
+}
+
+describe('offline Windows release verification', () => {
+  it('verifies the installer, staged app, signed uninstaller reference, receipts and final update hashes', async () => {
+    const { root, options, readSignature } = await fixture();
+    const report = await verifyWindowsArtifacts(root, options);
+    expect(readSignature).toHaveBeenCalledTimes(3);
+    expect(report.files.map((file: { kind: string }) => file.kind)).toEqual(['installer', 'packaged-application', 'signed-uninstaller-reference']);
+    expect(JSON.parse(await readFile(path.join(root, 'signing-evidence/verification.json'), 'utf8')).installed).toBe(false);
+  });
+
+  it.each(['hash', 'size', 'top-level'])('rejects stale update %s after signing', async (field) => {
+    const { root, manifest, options } = await fixture();
+    if (field === 'hash') manifest.files[0].sha512 = 'unsigned hash';
+    if (field === 'size') manifest.files[0].size++;
+    if (field === 'top-level') manifest.sha512 = 'unsigned hash';
+    await writeFile(path.join(root, 'latest.yml'), stringify(manifest));
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow(/hash or size|Top-level update hash/);
+  });
+
+  it('rejects a valid same-name certificate with a different fingerprint', async () => {
+    const { root, readSignature, options } = await fixture();
+    readSignature.mockResolvedValueOnce({ status: 'Valid', commonName: SIGNING_IDENTITY.publisherName, thumbprint: '0'.repeat(40), timestamped: true });
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('fingerprint');
+  });
+
+  it('detects a replaced signed file even if the signature inspector accepts it', async () => {
+    const { root, name, options } = await fixture();
+    await writeFile(path.join(root, name), 'another valid signed setup');
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('differs from its signing receipt');
+  });
+
+  it('requires the updater to contain the expected publisher', async () => {
+    const { root, options } = await fixture();
+    await writeFile(path.join(root, 'win-unpacked/resources/app-update.yml'), stringify({ publisherName: ['Another Publisher'] }));
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('updater publisher');
+  });
+
+  it('checks actual installed app and uninstaller without credentials or cloud access', async () => {
+    const { root, options, readSignature } = await fixture();
+    await writeFile(path.join(root, 'ClawX.exe'), 'installed app');
+    await writeFile(path.join(root, 'Uninstall ClawX.exe'), 'installed uninstaller');
+    const report = await verifyWindowsArtifacts(root, { ...options, installed: true });
+    expect(report.installed).toBe(true);
+    expect(readSignature).toHaveBeenCalledTimes(2);
+  });
+});

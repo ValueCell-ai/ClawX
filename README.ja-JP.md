@@ -129,6 +129,9 @@ pnpm run init
 pnpm dev
 ```
 
+Windows 配布ビルドでは SSL.com eSigner を使用し、更新メタデータの生成前にアプリ、NSIS アンインストーラー、インストーラーへ署名します。リポジトリ設定、候補パッケージの検証、更新の受け入れ確認は [Windows 本番署名](harness/reference/windows-production-signing.md) を参照してください。
+
+
 ### 初回起動
 
 ClawXを初めて起動すると、**セットアップウィザード**が次の手順を案内します。

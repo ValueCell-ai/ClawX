@@ -118,8 +118,8 @@ dmg:
 
 # Windows Configuration
 win:
-  # Skip update signature verification: we ship via OSS + GitHub without a
-  # code-signing certificate, so verifying would always fail on the updater.
+  # Unsigned local builds. Signed distribution builds select
+  # scripts/windows-builder-config.cjs, which enables publisher verification.
   verifyUpdateCodeSignature: false
   extraResources:
     - from: resources/bin/win32-${arch}
