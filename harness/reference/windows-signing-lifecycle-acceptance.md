@@ -34,8 +34,11 @@ implementation is invoked without changes.
 The real NSIS update wizard is driven by a runner-local Win32 controller. It only
 clicks approved navigation/install/finish buttons on a process whose executable
 matches the expected signed installer SHA-256. The harness observes the newly
-restarted client through its local debugging port, records its real version and
-process tree, and checks its saved theme and installed signatures. Only after
+restarted client through its real native Windows window and process, records its
+executable version, command line and screenshot, and checks its saved theme and
+installed signatures. Explorer-mediated restart need not inherit inspector
+environment variables. The subsequent Main-inspector connection confirms the
+client's own updater version and saved theme through its real IPC handlers. Only after
 observing automatic restart does it stop that owned process tree to reconnect
 Main instrumentation for the following hop.
 

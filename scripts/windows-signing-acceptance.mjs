@@ -214,34 +214,63 @@ async function startWizard(installer, directory) {
   return { async stop() { await fs.writeFile(stop, 'done'); const code = await finished; await fs.writeFile(path.join(directory, 'wizard-output.txt'), output); assert.equal(code, 0, 'NSIS wizard controller failed: ' + output.slice(-1500)); } };
 }
 
-async function observeAutomaticRestart(installation, version, directory) {
-  const { chromium } = await import('@playwright/test');
-  await waitUntil(async () => {
-    try { return (await fetch('http://127.0.0.1:9223/json/list')).ok; } catch { return false; }
-  }, 'automatically restarted debugger for ' + version, 420_000);
-  const browser = await chromium.connectOverCDP('http://127.0.0.1:9223', { timeout: 60_000 });
-  const context = browser.contexts()[0];
-  const page = context.pages()[0] || await context.waitForEvent('page', { timeout: 120_000 });
-  await page.waitForFunction(() => Boolean(window.electron?.ipcRenderer?.invoke), undefined, { timeout: 120_000 });
-  await waitUntil(async () => {
-    try { return await page.evaluate(() => window.electron.ipcRenderer.invoke('update:version')) === version; } catch { return false; }
-  }, 'automatically restarted application version ' + version, 120_000);
-  await page.screenshot({ path: path.join(directory, 'automatic-restart.png') });
+async function observeAutomaticRestart(installation, version, directory, previousPid) {
+  // ShellExecute may restart the app through Explorer, which does not inherit
+  // the inspector environment. Observe the real native window without requiring
+  // any debugging flags on the automatically restarted production executable.
+  const window = await waitUntil(async () => {
+    const rows = JSON.parse(await powershell(`
+$rows = @(Get-CimInstance Win32_Process -Filter "Name='ClawX.exe'" | Where-Object {
+  $_.ExecutablePath -and $_.ExecutablePath -ieq $env:CI_ACCEPTANCE_EXE -and $_.ProcessId -ne [int]$env:CI_ACCEPTANCE_OLD_PID
+} | ForEach-Object {
+  $running = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+  if ($running -and $running.MainWindowHandle -ne 0 -and $running.MainWindowTitle -like '*ClawX*') {
+    [ordered]@{processId=$_.ProcessId; parentProcessId=$_.ParentProcessId; executablePath=$_.ExecutablePath; commandLine=$_.CommandLine; title=$running.MainWindowTitle; handle=$running.MainWindowHandle.ToInt64(); productVersion=(Get-Item -LiteralPath $_.ExecutablePath).VersionInfo.ProductVersion}
+  }
+})
+ConvertTo-Json -Compress -InputObject $rows`, { CI_ACCEPTANCE_EXE: path.join(installation, 'ClawX.exe'), CI_ACCEPTANCE_OLD_PID: String(previousPid) }));
+    return rows.find(row => normalizeWindowsProductVersion(row.productVersion) === version);
+  }, 'automatically restarted native application window for ' + version, 420_000);
+  await sleep(5000);
+  await powershell(`
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class ClawXAcceptanceCapture {
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rectangle);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+}
+'@
+$handle = [IntPtr]([long]$env:CI_ACCEPTANCE_WINDOW)
+[void][ClawXAcceptanceCapture]::SetForegroundWindow($handle)
+Start-Sleep -Milliseconds 500
+$rectangle = New-Object ClawXAcceptanceCapture+Rect
+if (-not [ClawXAcceptanceCapture]::GetWindowRect($handle, [ref]$rectangle)) { throw 'Restarted native window disappeared.' }
+$bitmap = New-Object Drawing.Bitmap ($rectangle.Right-$rectangle.Left),($rectangle.Bottom-$rectangle.Top)
+$graphics = [Drawing.Graphics]::FromImage($bitmap)
+try {
+  $graphics.CopyFromScreen($rectangle.Left,$rectangle.Top,0,0,$bitmap.Size)
+  $bitmap.Save($env:CI_ACCEPTANCE_SCREENSHOT,[Drawing.Imaging.ImageFormat]::Png)
+} finally { $graphics.Dispose(); $bitmap.Dispose() }
+`, { CI_ACCEPTANCE_WINDOW: String(window.handle), CI_ACCEPTANCE_SCREENSHOT: path.join(directory, 'automatic-restart.png') });
   const processes = (await processRows()).filter(row => row.ExecutablePath && path.resolve(row.ExecutablePath).toLowerCase() === path.join(installation, 'ClawX.exe').toLowerCase());
   assert.ok(processes.length > 0);
-  const retention = await page.evaluate(async () => ({ theme: await window.electron.ipcRenderer.invoke('settings:get', 'theme') }));
+  const settings = JSON.parse(await fs.readFile(path.join(process.env.APPDATA, 'clawx/settings.json'), 'utf8'));
+  const retention = { theme: settings.theme };
   assert.equal(retention.theme, 'dark');
   // The automatic restart is observed before stopping this owned process tree
   // to reconnect Main instrumentation for the next hop. No installer is rerun.
-  const parent = processes.find(row => !processes.some(other => other.ProcessId === row.ParentProcessId));
+  const parent = processes.find(row => row.ProcessId === window.processId);
   assert.ok(parent, 'Could not identify the owned restarted application.');
   await execute('taskkill.exe', ['/PID', String(parent.ProcessId), '/T', '/F'], { windowsHide: true });
-  await browser.close().catch(() => {});
   await waitUntil(async () => !(await processRows()).length, 'owned restarted app exit');
-  return { version, processes, retention };
+  return { version, window, previousPid, processes, retention };
 }
 
 async function performHop(client, installer, nextVersion, installation, directory, expectedVerifier) {
+  console.log('[acceptance] Checking update to ' + nextVersion);
   await fs.mkdir(directory, { recursive: true });
   const checked = await ipc(client, 'check');
   assert.equal(checked.success, true, JSON.stringify(checked));
@@ -251,14 +280,20 @@ async function performHop(client, installer, nextVersion, installation, director
   const audit = await readAudit(client);
   assert.equal(audit.verifierCalls.length > 0, expectedVerifier);
   for (const call of audit.verifierCalls) { assert.deepEqual(call.publishers, [SIGNING_IDENTITY.publisherName]); assert.equal(call.result, null); }
+  await fs.writeFile(path.join(directory, 'download-verification.json'), JSON.stringify({ checked, downloaded, audit }, null, 2) + '\n');
+  console.log('[acceptance] Real download and publisher verification completed; installing ' + nextVersion);
   const wizard = await startWizard(installer, directory);
   const closed = new Promise(resolve => client.electron.once('close', resolve));
+  const previousPid = client.electron.process().pid;
+  let failure;
   try {
     await ipc(client, 'install').catch(() => {});
     await Promise.race([closed, sleep(90_000).then(() => { throw new Error('Old application did not exit after update install.'); })]);
-    const restarted = await observeAutomaticRestart(installation, nextVersion, directory);
+    const restarted = await observeAutomaticRestart(installation, nextVersion, directory, previousPid);
+    console.log('[acceptance] Observed automatically restarted ' + nextVersion);
     return { checked, downloaded, audit, restarted, installed: await verifyInstalled(installation, nextVersion) };
-  } finally { await wizard.stop(); }
+  } catch (error) { failure = error; throw error; }
+  finally { try { await wizard.stop(); } catch (error) { if (failure) failure.wizardError = error.message; else throw error; } }
 }
 
 async function initializeProfile() {
@@ -366,6 +401,8 @@ async function main() {
       for (const marker of markers) assert.equal(await fs.readFile(marker, 'utf8'), 'clawx signing acceptance marker\n');
       await save();
       client = await launchInstalled(installation, root, 'signed-a-application');
+      assert.equal(client.version, aManifest.version);
+      assert.equal(await client.page.evaluate(() => window.electron.ipcRenderer.invoke('settings:get', 'theme')), 'dark');
       const signedUpdater = await configureUpdater(client, feed.url);
       assert.deepEqual(signedUpdater.publisherName, [SIGNING_IDENTITY.publisherName]);
       const vendorExecutable = path.join(installation, 'resources/bin/node.exe');
@@ -389,13 +426,18 @@ async function main() {
       await configureUpdater(client, feed.url);
       report.results.secondHop = await performHop(client, bInstaller, bManifest.version, installation, path.join(root, 'second-hop'), true);
       client = null;
+      client = await launchInstalled(installation, root, 'signed-b-application');
+      assert.equal(client.version, bManifest.version);
+      assert.equal(await client.page.evaluate(() => window.electron.ipcRenderer.invoke('settings:get', 'theme')), 'dark');
+      report.results.finalClient = { version: client.version, theme: 'dark' };
+      await client.electron.close(); client = null;
       for (const marker of markers) assert.equal(await fs.readFile(marker, 'utf8'), 'clawx signing acceptance marker\n');
       report.results.dataRetainedAcrossBothHops = true;
     }
     report.status = 'passed';
   } catch (error) {
     report.status = 'failed';
-    report.error = { message: error.message, stack: error.stack, code: error.code, signal: error.signal, stdout: error.stdout, stderr: error.stderr };
+    report.error = { message: error.message, stack: error.stack, code: error.code, signal: error.signal, stdout: error.stdout, stderr: error.stderr, wizardError: error.wizardError };
     report.failureProcesses = await ownedInstallerProcesses(installation).catch(() => []);
     report.remainingInstallationEntries = await fs.readdir(installation).catch(() => []);
     process.exitCode = 1;
