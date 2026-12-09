@@ -306,6 +306,9 @@ spacing:
   forms, cards and conversation text retain the room needed to read and operate
   them. Use the existing shared control variants instead of forcing every row,
   button and input into one height.
+- Dialog close buttons align with the dialog title's vertical center — anchored
+  to the title line's position inside the header, not to a fixed offset from
+  the dialog edge (`top-[18px]` for the standard `pt-5` + `text-xl` header).
 - Standard single-line dropdown options have a 28px minimum height, four-pixel
   vertical padding and four-pixel gaps. Use `clawx-menu-item` and
   `clawx-menu-list`. Menu rows are actions, not text: the shared menu items
