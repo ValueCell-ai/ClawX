@@ -7,8 +7,10 @@ import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
 import { MAC_SIDEBAR_CHROME_HEIGHT } from '@shared/sidebar-layout';
 import { cn } from '@/lib/utils';
+import { useSessionStatusReconciliation } from '@/hooks/use-session-status-reconciliation';
 
 export function MainLayout() {
+  useSessionStatusReconciliation();
   const platform = window.electron?.platform;
   const isMac = platform === 'darwin';
   const isWin = platform === 'win32';

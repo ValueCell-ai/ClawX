@@ -1,12 +1,12 @@
 # Sidebar Session Attention
 
-Status: current architecture reference, reviewed 2026-07-23.
+Status: current architecture reference, reviewed 2026-12-11.
 
 Related scenarios: `gateway-backend-communication`, `chat-workspace-and-navigation`
 
 Related rule: `sidebar-session-attention-authority`
 
-Related task: `sidebar-session-attention`
+Related tasks: `sidebar-session-attention`, `sidebar-session-reconciliation`
 
 ## Authority And Rationale
 
@@ -111,7 +111,7 @@ Events arriving while subscription or an older list is pending are retained for 
 
 ## List And Event Ordering
 
-`sessions.changed` provides low-latency updates; `sessions.list` is canonical startup, reconnect, and uncertainty recovery. Every list request, including ordinary throttled loads, buffers session events in arrival order while the request is in flight.
+`sessions.changed` provides low-latency updates; `sessions.list` is canonical startup, reconnect, uncertainty and active-run recovery. Every list request, including ordinary throttled loads, buffers session events in arrival order while the request is in flight.
 
 For a successful timestamped list transaction:
 
@@ -125,6 +125,83 @@ For a successful timestamped list transaction:
 A successful finite `list.ts` advances the epoch's successful-list floor and each installed row's exact-key fence to `max(existingFence, list.ts)`. Outside a list flight, an event must have finite `ts`; events below the successful-list floor are discarded even for a key absent from the list. For a known exact key, an event older than its latest accepted timestamp is discarded. Equality is accepted at both fences; only strictly older timestamps are rejected. Terminal status still wins over stale `hasActiveRun` inside each accepted snapshot.
 
 ## Uncertainty And Failure Recovery
+
+### Low-frequency active-run reconciliation
+
+`useSessionStatusReconciliation`, mounted once in `MainLayout`, supplements the
+event path with a shared ten-second recovery timer. It is enabled only after
+the current ready Gateway epoch's initial catalog attempt, and while at least
+one retained row projects busy. It uses `projectSessionRunState`, including the
+sidebar's exact-key observed-busy fallback for an unknown row. Orphan attention
+records and run-scoped cron rows cannot start polling. Native child rows remain
+eligible because they are retained in the catalog.
+
+The first request waits ten seconds; subsequent requests wait ten seconds after
+the previous `loadSessions({ force: true })` settles. Ordinary event patches do
+not postpone the timer. All active rows share one list request. A slow request
+cannot accumulate polling requests; other callers are coalesced by the existing
+catalog loader. Gateway readiness loss, an idle catalog, or shell cleanup cancels
+the pending timer. An already-started request retains the catalog loader's epoch
+and timestamp fences. Navigating to Settings does not unmount the shell.
+
+Query failure or a still-active snapshot preserves busy state. No timeout,
+`endedAt` field, transcript text or ACP terminal event clears it locally. A
+canonical idle response performs the existing busy-to-idle attention transition
+and stops polling. This can only recover already-observed activity; it does not
+discover a wholly unobserved external run while the catalog is entirely idle.
+
+Performance boundary: polling uses the existing `sessions.list` request (with
+derived titles and previews) and its existing hydration behavior, not a cheaper
+per-row status endpoint. The interval is a minimum gap between completed
+requests, not a ten-second latency guarantee: RPC duration, list hydration,
+background timer throttling and unavailable Gateway periods add delay. Large
+catalogs should be profiled before shortening the interval.
+
+### Observed WeChat notification inconsistency — 2026-12-11
+
+Environment: local ClawX dev with pinned OpenClaw `2026.10.10`, a user-initiated
+message in an existing `openclaw-weixin` direct conversation. The user confirmed
+the reply had finished in WeChat. Temporary Renderer listeners captured only
+session-state metadata, not message content or account identifiers.
+
+Observed sequence for the same exact session key:
+
+| Observation | Notification / catalog state |
+| --- | --- |
+| First `sessions.changed` notification | `status: running`, `hasActiveRun: true`; local catalog followed it |
+| Second notification about 2.02 seconds later | Still `running` / `true`; its session object additionally contained an `endedAt` property |
+| Rest of the capture | No canonical idle notification for this session was observed; local catalog stayed busy |
+| Explicit `sessions.list` query after the reply | `status: done`, `hasActiveRun: false` |
+
+An earlier explicit list refresh in the same investigation changed the local
+catalog from `running` / `true` to `done` / `false` and removed the stale spinner.
+This establishes that event-driven state could remain stale while a fresh list
+could recover it. It does not establish why upstream produced the active
+snapshot: the capture recorded property names, not the value of `endedAt`, the
+owning run ID, or the active-run-registry cleanup sequence. An `endedAt` property
+alone is not proof of completion of the current run. Do not cite this record as
+a confirmed OpenClaw internal ordering defect or infer termination from it.
+
+Follow-up: capture sanitized `startedAt`, `endedAt`, `lastRunId`, event timestamps
+and exact run ownership, then inspect upstream snapshot publication against
+active-run deregistration for channel-originated runs. Do not send external
+messages without explicit user authorization. If a later pinned runtime reliably
+publishes the canonical terminal row after deregistration (including errors,
+cancel/restart, queued successors and multiple accounts), reevaluate the recovery
+poll and its cost. No upstream patch or version upgrade is included here.
+
+Validation of this workaround: five fake-timer hook tests cover idle/ready gates,
+ordinary event traffic, slow requests, failures, unmount and observed-busy
+fallback. The Electron recovery regression sends two active snapshots and no
+terminal event, then confirms the ten-second canonical query removes busy,
+preserves background unread, and does not repeat once idle. The seven selected
+Electron tests, 72 focused unit tests, typecheck, lint (existing warnings only),
+Vite build, communication replay/compare and Harness checks passed. In the live
+dev window the previously stale WeChat row also reconciled to `done` / `false`
+without sending another external message. This validates client recovery, not
+the upstream notification root cause.
+
+### Unorderable events
 
 An event without finite `ts` is unorderable. It is not merged speculatively and causes one forced list recovery:
 

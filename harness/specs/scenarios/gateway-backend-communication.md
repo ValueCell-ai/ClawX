@@ -3,6 +3,8 @@ id: gateway-backend-communication
 title: Gateway Backend Communication
 type: runtime-bridge
 ownedPaths:
+  - src/hooks/use-session-status-reconciliation.ts
+  - tests/unit/session-status-reconciliation.test.tsx
   - src/App.tsx
   - src/extensions/registry.ts
   - src/lib/api-client.ts
