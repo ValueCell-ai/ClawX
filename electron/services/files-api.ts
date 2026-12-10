@@ -40,6 +40,7 @@ import {
   type AttachmentOpenWithService,
 } from './attachment-open-with';
 import { isRecord } from './payload-utils';
+import { readClipboardFilePaths } from '../utils/clipboard-file-paths';
 
 const EXT_MIME_MAP: Record<string, string> = {
   '.png': 'image/png',
@@ -584,6 +585,13 @@ export function createFilesApi(dependencies: FilesApiDependencies = {}): Complet
   };
 
   return {
+    readClipboardPaths: async (payload) => {
+      const body = isRecord(payload) ? payload : {};
+      const expectedCount = typeof body.expectedCount === 'number' ? body.expectedCount : undefined;
+      return {
+        filePaths: await readClipboardFilePaths({ expectedCount }),
+      };
+    },
     stagePaths: async (payload) => {
       const body = isRecord(payload) ? payload as StagePathsPayload : {};
       const filePaths = Array.isArray(body.filePaths)

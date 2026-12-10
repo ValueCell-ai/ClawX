@@ -114,16 +114,15 @@ test.describe('ClawX chat scroll-to-latest affordance', () => {
       await page.getByTestId(`sidebar-session-${SESSION_KEY}`).click();
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
       await emitAcpSessionUpdates(app, seededUpdates);
-      await expect(page.getByText('Chat history message 36')).toBeVisible({ timeout: 30_000 });
-
+      const latestMessage = page.getByText('Chat history message 36');
       const scrollContainer = page.getByTestId('chat-scroll-container');
       const jumpButton = page.getByTestId('chat-scroll-to-latest');
+      await expect(latestMessage).toBeInViewport({ timeout: 30_000 });
       await expect(jumpButton).toBeHidden();
       await expect(scrollContainer).toHaveCSS('mask-image', 'none');
-      await scrollContainer.evaluate((element) => {
-        element.scrollTop = 0;
-        element.dispatchEvent(new Event('scroll', { bubbles: true }));
-      });
+      await scrollContainer.hover();
+      await page.mouse.wheel(0, -600);
+      await expect(latestMessage).not.toBeInViewport();
 
       await expect(jumpButton).toBeVisible();
       await expect.poll(() => scrollContainer.evaluate((element) => (
@@ -134,7 +133,7 @@ test.describe('ClawX chat scroll-to-latest affordance', () => {
 
       await expect(jumpButton).toBeHidden({ timeout: 10_000 });
       await expect(scrollContainer).toHaveCSS('mask-image', 'none');
-      await expect(page.getByText('Chat history message 36')).toBeInViewport();
+      await expect(latestMessage).toBeInViewport();
     } finally {
       await closeElectronApp(app);
     }

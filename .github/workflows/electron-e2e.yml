@@ -11,16 +11,24 @@ on:
 
 jobs:
   electron-e2e:
-    name: Electron E2E (${{ matrix.os }})
+    name: Electron E2E (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
-          - windows-latest
+        include:
+          - name: ubuntu-latest
+            os: ubuntu-latest
+            timeout: 40
+          - name: windows-latest
+            os: windows-latest
+            timeout: 40
+          # Hosted macOS arm64 jobs are cancelled when no runner is acquired.
+          # Keep the check name, and run on the standard Intel image instead.
+          - name: macos-latest
+            os: macos-15-intel
+            timeout: 60
     env:
       CI: 'true'
       CLAWX_E2E_WORKERS: '2'

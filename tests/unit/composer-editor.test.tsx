@@ -11,7 +11,7 @@ import type { QuickAccessSkill } from '@/types/skill';
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const skills: QuickAccessSkill[] = [{ name: 'docx', description: 'Word files', source: 'workspace', sourceLabel: 'Workspace', manifestPath: '/tmp/docx/SKILL.md', baseDir: '/tmp/docx' }];
 function Harness({ editorRef, draftKey, disabled = false, onSend = vi.fn(), onPasteFiles = vi.fn() }: {
-  editorRef?: React.Ref<ComposerEditorHandle>; draftKey?: string; disabled?: boolean; onSend?: () => void; onPasteFiles?: (files: File[]) => void;
+  editorRef?: React.Ref<ComposerEditorHandle>; draftKey?: string; disabled?: boolean; onSend?: () => void; onPasteFiles?: (data: DataTransfer) => void;
 }) {
   const [local, setLocal] = useState('');
   const draft = useComposerDraftStore(state => draftKey ? state.drafts[draftKey] ?? '' : local);

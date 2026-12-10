@@ -132,3 +132,62 @@ export function collectDroppedFiles(dataTransfer: DataTransfer): {
   }
   return { pathFiles, bufferFiles };
 }
+
+/** Names of file-manager items in a paste, including a copied folder. */
+export function collectPastedFileNames(data: DataTransfer): string[] {
+  // FileList survives after getAsFile() is spent by path collection.
+  const fromFiles = Array.from(data.files ?? [])
+    .map((file) => file.name.trim())
+    .filter(Boolean);
+  if (fromFiles.length > 0) return fromFiles;
+
+  const names: string[] = [];
+  const items = data.items ? Array.from(data.items) : [];
+  for (const item of items) {
+    if (item.kind !== 'file') continue;
+    const name = item.getAsFile()?.name?.trim();
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+function pasteNameKey(value: string, platform: string | undefined): string {
+  const normalized = value.normalize('NFC');
+  return platform === 'win32' ? normalized.toLowerCase() : normalized;
+}
+
+/**
+ * A clipboard path list may be staged only when it is the same set of names
+ * the paste event delivered. A longer or stale clipboard list is rejected.
+ */
+export function clipboardPathsMatchPaste(
+  paths: string[],
+  names: string[],
+  platform?: string,
+): boolean {
+  return orderClipboardPathsForPaste(paths, names, platform) !== null;
+}
+
+/** Return matching native paths in the same order as the pasted items. */
+export function orderClipboardPathsForPaste(
+  paths: string[],
+  names: string[],
+  platform?: string,
+): string[] | null {
+  if (names.length === 0 || paths.length !== names.length) return null;
+  const pathsByName = new Map<string, string[]>();
+  for (const filePath of paths) {
+    const base = filePath.split(/[\\/]/).filter(Boolean).pop() ?? '';
+    const key = pasteNameKey(base, platform);
+    const matchingPaths = pathsByName.get(key) ?? [];
+    matchingPaths.push(filePath);
+    pathsByName.set(key, matchingPaths);
+  }
+  const ordered: string[] = [];
+  for (const name of names) {
+    const path = pathsByName.get(pasteNameKey(name, platform))?.shift();
+    if (!path) return null;
+    ordered.push(path);
+  }
+  return ordered;
+}

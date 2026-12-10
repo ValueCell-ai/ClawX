@@ -38,7 +38,7 @@ expectedUserBehavior:
   - Dragging or selecting an existing local file attaches that exact canonical file without creating a duplicate under clawx-staging.
   - Native path-backed images are sent to ACP as resource links so OpenClaw receives the original path instead of rematerializing their bytes under media/inbound.
   - The attachment remains previewable and sendable through the existing ACP media flow while the source file exists.
-  - Clipboard and other pathless byte attachments continue to be written to a Main-owned staging file and use inline ACP image content when appropriate.
+  - A paste whose file names match the OS clipboard is a live canonical source reference. Screenshots and other pathless byte attachments continue to be written to a Main-owned staging file and use inline ACP image content when appropriate.
   - Selected directories continue to use their canonical source paths and remain system-open-only.
   - A live or replayed generated-image MEDIA reply with matching image-generation context renders the image in the assistant message and hides the raw MEDIA path.
 requiredProfiles:

@@ -26,6 +26,7 @@ Validation:
   - Focused isolated SQLite and migration regression tests.
   - Communication replay and compare for changed Main/Gateway paths.
   - When changing the bundled runtime, exercise a direct 0.6.1 upgrade and a Windows scheduled launcher whose worker outlives its parent. Check natural completion, the original deadline, cancellation and Gateway shutdown, using a temporary local marker for completion.
+  - Exercise explicitly awaited isolated cron exec in a non-default workdir with no migration record. Verify that the Windows Job stays supervised through completion and responds to timeout and cancellation.
   - In a partitioned cron database, select upgrade evidence from the active store before matching job IDs. Skip a relative store path when the snapshot lacks its original base directory. Verify worker completion under an existing custom deadline as well as a migrated startup deadline.
   - Scheduled-task upgrade coverage must distinguish shared and per-agent stores, community and synthetic enterprise credentials, repeated startup, model catalog changes and credential replacement. Real local-model execution and enterprise quit/restore require separate evidence from unit tests and chat-only upgrade probes. See `harness/reference/cron-inference-upgrade.md`.
 
@@ -68,3 +69,7 @@ unchanged creation/update metadata and all ownership, receipt, absent deletion-r
 authority and verified backup guards, and reject unrelated versions or schemas.
 
 When a new runtime defers CLI exit, let its cleanup finish, drain output and propagate the exit from Electron utility processes. Cover both shared-state migration refusal and Agent-only schema refusal in the bounded Doctor/startup orchestration; never repair a competing live state owner.
+
+For Windows scheduled Python launchers with separate stage timeouts, apply the worker deadline to the admitted execution only. Preserve the stored cron definition and exercise a native worker across the original deadline. See [the scheduler acceptance criteria](../tasks/retain-scheduled-worker-after-launch.md).
+
+Cover an installed skill entry point that starts a worker through a second launcher. Run it from the default workspace with the saved timeout repeated in exec. Check for a worker receipt before accepting the tool result. See [the scheduled skill worker regression](../tasks/supervise-scheduled-skill-workers.md).

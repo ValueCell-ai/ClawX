@@ -42,7 +42,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { rendererExtensionRegistry } from '@/extensions/registry';
-import { collectDroppedFiles } from '@/lib/collect-dropped-files';
+import { collectDroppedFiles, collectPastedFileNames, orderClipboardPathsForPaste } from '@/lib/collect-dropped-files';
 import { fetchQuickAccessSkills, getCachedQuickAccessSkills } from '@/lib/quick-access-skills';
 import { DEFAULT_WORKSPACE_CWD, isDefaultWorkspacePath, normalizeWorkspacePath } from '@/lib/workspace-context';
 import type { AcpCurrentPlan } from '@/lib/acp/current-plan';
@@ -267,7 +267,7 @@ export function ChatInput({
   }, [draftKey]);
   const updateAttachment = useCallback((id: string, update: Partial<FileAttachment>) => {
     if (draftKey) useComposerDraftStore.getState().updateAttachment(id, update);
-    else setLocalAttachments(items => items.map(item => item.id === id ? { ...item, ...update, id } : item));
+    else setLocalAttachments(items => items.map(item => item.id === id ? { ...item, ...update } : item));
   }, [draftKey]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [skillPickerOpen, setSkillPickerOpen] = useState(false);
@@ -279,9 +279,11 @@ export function ChatInput({
   const skillsRequestRef = useRef(0);
   const [skillsError, setSkillsError] = useState<string | null>(null);
   const [admitting, setAdmitting] = useState(false);
+  const [clipboardRecoveryCounts, setClipboardRecoveryCounts] = useState<Record<string, number>>({});
   const admissionInFlight = useRef(false);
   const composerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
+  const clipboardRecoveryPending = useRef(new Map<string, number>());
   const contextUsageSourceRef = useRef<{ value: unknown; modelRef: string | null } | undefined>(undefined);
   const gatewayStatus = useGatewayStore((s) => s.status);
   const devModeUnlocked = useSettingsStore((s) => s.devModeUnlocked);
@@ -553,24 +555,31 @@ export function ChatInput({
 
   // ── File staging via native dialog / Electron drag-drop paths ──
 
-  const stagePathFiles = useCallback(async (filePaths: string[]) => {
+  const stagePathFiles = useCallback(async (filePaths: string[], existingIds?: string[]) => {
     if (attachmentsLocked || filePaths.length === 0) return;
 
+    const reusableIds = existingIds != null && existingIds.length === filePaths.length
+      ? existingIds
+      : null;
     const tempIds: string[] = [];
-    for (const filePath of filePaths) {
-      const tempId = crypto.randomUUID();
-      tempIds.push(tempId);
-      const fileName = filePath.split(/[\\/]/).pop() || 'file';
-      setAttachments(prev => [...prev, {
-        id: tempId,
-        fileName,
-        mimeType: '',
-        fileSize: 0,
-        stagedPath: '',
-        sourceKind: 'path',
-        preview: null,
-        status: 'staging' as const,
-      }]);
+    if (reusableIds) {
+      tempIds.push(...reusableIds);
+    } else {
+      for (const filePath of filePaths) {
+        const tempId = crypto.randomUUID();
+        tempIds.push(tempId);
+        const fileName = filePath.split(/[\\/]/).pop() || 'file';
+        setAttachments(prev => [...prev, {
+          id: tempId,
+          fileName,
+          mimeType: '',
+          fileSize: 0,
+          stagedPath: '',
+          sourceKind: 'path',
+          preview: null,
+          status: 'staging' as const,
+        }]);
+      }
     }
 
     try {
@@ -609,10 +618,11 @@ export function ChatInput({
 
   // ── Stage browser File objects (paste / drag-drop) ─────────────
 
-  const stageBufferFiles = useCallback(async (files: globalThis.File[]) => {
+  const stageBufferFiles = useCallback(async (files: globalThis.File[], existingIds?: string[]) => {
     if (attachmentsLocked) return;
-    const pending = files.map(file => ({ file, id: crypto.randomUUID() }));
-    setAttachments(prev => [...prev, ...pending.map<FileAttachment>(({ file, id }) => ({
+    const reusableIds = existingIds != null && existingIds.length === files.length ? existingIds : null;
+    const pending = files.map((file, index) => ({ file, id: reusableIds?.[index] ?? crypto.randomUUID() }));
+    if (!reusableIds) setAttachments(prev => [...prev, ...pending.map<FileAttachment>(({ file, id }) => ({
         id,
         fileName: file.name,
         mimeType: file.type || 'application/octet-stream',
@@ -651,10 +661,12 @@ export function ChatInput({
   const allReady = attachments.length === 0 || attachments.every(a => a.status === 'ready');
   const hasFailedAttachments = attachments.some((a) => a.status === 'error');
   const sendEnabled = !inputDisabled && !sessionModel.writing && !submissionPending && !sending && !imageGenerating;
-  const canSend = sendEnabled && allReady && (input.trim() || attachments.length > 0);
+  const clipboardRecoveryKey = draftKey ?? '';
+  const canSend = sendEnabled && allReady && !clipboardRecoveryCounts[clipboardRecoveryKey] && (input.trim() || attachments.length > 0);
   const canStop = sending && !inputDisabled && !!onStop;
 
   const handleSend = useCallback(async (retry?: FailedPrompt) => {
+    if (!retry && clipboardRecoveryPending.current.has(clipboardRecoveryKey)) return;
     if (!(retry ? sendEnabled : canSend) || admissionInFlight.current) return;
     const textToSend = retry?.text ?? input;
     const attachmentsToSend = retry ? retry.attachments : (attachments.length ? attachments : undefined);
@@ -734,12 +746,95 @@ export function ChatInput({
       setSkillPickerOpen(false);
       setWorkspaceMenuOpen(false);
     }
-  }, [input, attachments, canSend, sendEnabled, currentSessionKey, sessions, agents, onSend, setAttachments, setInput, t, workspacePath]);
+  }, [input, attachments, canSend, sendEnabled, currentSessionKey, sessions, agents, onSend, setAttachments, setInput, t, workspacePath, clipboardRecoveryKey]);
 
   const handleStop = useCallback(() => {
     if (!canStop) return;
     onStop?.();
   }, [canStop, onStop]);
+
+  // Read DataTransfer synchronously while Lexical's paste event is still active.
+  // Copied folders can arrive without a path, so recover matching OS paths first.
+  const handlePasteFiles = useCallback(
+    (data: DataTransfer) => {
+      const items = data.items ? Array.from(data.items) : [];
+      const fileItemCount = items.filter((item) => item.kind === 'file').length;
+      const fileListCount = data.files?.length ?? 0;
+      if (attachmentsLocked || (fileItemCount === 0 && fileListCount === 0)) return;
+
+      const { pathFiles, bufferFiles } = collectDroppedFiles(data);
+      if (pathFiles.length > 0) {
+        void stagePathFiles(pathFiles);
+        if (bufferFiles.length > 0) void stageBufferFiles(bufferFiles);
+        return;
+      }
+
+      const pastedNames = collectPastedFileNames(data);
+      const recoveryNames = pastedNames.length > 0
+        ? pastedNames
+        : bufferFiles.map((file) => file.name.trim()).filter(Boolean);
+      const expectedCount = Math.max(fileItemCount, fileListCount, bufferFiles.length, recoveryNames.length);
+      const placeholderIds = Array.from({ length: expectedCount }, () => crypto.randomUUID());
+      setAttachments((prev) => [
+        ...prev,
+        ...placeholderIds.map((id, index) => ({
+          id,
+          fileName: recoveryNames[index] || bufferFiles[index]?.name || 'file',
+          mimeType: bufferFiles[index]?.type || 'application/octet-stream',
+          fileSize: bufferFiles[index]?.size ?? 0,
+          stagedPath: '',
+          sourceKind: 'buffer' as const,
+          preview: null,
+          status: 'staging' as const,
+        })),
+      ]);
+      const removePlaceholders = (ids: readonly string[]) => {
+        if (draftKey) useComposerDraftStore.getState().removeAttachmentsByIds(ids);
+        else setAttachments((prev) => prev.filter((item) => !ids.includes(item.id)));
+      };
+      const pending = clipboardRecoveryPending.current;
+      pending.set(clipboardRecoveryKey, (pending.get(clipboardRecoveryKey) ?? 0) + 1);
+      setClipboardRecoveryCounts((counts) => ({ ...counts, [clipboardRecoveryKey]: (counts[clipboardRecoveryKey] ?? 0) + 1 }));
+      void (async () => {
+        try {
+          let clipboardPaths: string[] = [];
+          try {
+            const result = await hostApi.files.readClipboardPaths({ expectedCount });
+            clipboardPaths = Array.isArray(result?.filePaths)
+              ? result.filePaths.filter((value): value is string => typeof value === 'string' && value.length > 0)
+              : [];
+          } catch (error) {
+            console.error('[handlePaste] Failed to read clipboard file paths:', error);
+          }
+          const orderedPaths = recoveryNames.length === expectedCount
+            ? orderClipboardPathsForPaste(clipboardPaths, recoveryNames, window.electron?.platform)
+            : null;
+          if (orderedPaths) {
+            await stagePathFiles(orderedPaths, placeholderIds);
+            return;
+          }
+          if (bufferFiles.length > 0) {
+            removePlaceholders(placeholderIds.slice(bufferFiles.length));
+            await stageBufferFiles(bufferFiles, placeholderIds.slice(0, bufferFiles.length));
+            return;
+          }
+          removePlaceholders(placeholderIds);
+          toast.error(t('composer.folderDropUnsupported'));
+        } finally {
+          const remaining = (pending.get(clipboardRecoveryKey) ?? 1) - 1;
+          if (remaining > 0) pending.set(clipboardRecoveryKey, remaining);
+          else pending.delete(clipboardRecoveryKey);
+          setClipboardRecoveryCounts((counts) => {
+            const next = { ...counts };
+            if ((next[clipboardRecoveryKey] ?? 1) > 1) next[clipboardRecoveryKey] -= 1;
+            else delete next[clipboardRecoveryKey];
+            return next;
+          });
+        }
+      })();
+    },
+    [attachmentsLocked, clipboardRecoveryKey, draftKey, setAttachments, stageBufferFiles, stagePathFiles, t],
+  );
 
   // Handle drag & drop
   const [dragOver, setDragOver] = useState(false);
@@ -978,7 +1073,7 @@ export function ChatInput({
               ref={editorRef} value={input} onChange={setInput} draftKey={draftKey}
               skills={quickSkills} skillsLoading={skillsLoading} skillsError={skillsError}
               onRequestSkills={requestEditorSkills} onPreviewSkill={handleSkillTokenPreview}
-              onSend={handleSend} onPasteFiles={stageBufferFiles}
+              onSend={handleSend} onPasteFiles={handlePasteFiles}
               disabled={inputDisabled} readOnly={voiceStatus !== 'idle'} autoFocus
               suspendSuggestions={pickerOpen || skillPickerOpen || modelPickerOpen || workspaceMenuOpen}
               skillMenuAnchorRef={composerRef}

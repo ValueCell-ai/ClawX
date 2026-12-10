@@ -8,6 +8,11 @@ appliesTo:
 
 When channel plugin ownership changes between bundled OpenClaw extensions and external `~/.openclaw/extensions/*` installs, ClawX must normalize configuration to one active plugin identity per channel.
 
+For an offline 0.6.1 overwrite, test the first Doctor read with a rolling backup
+that predates one configured channel. Verify the migrated accounts after repair
+and a desktop reopen. Also exercise normal recovery with a subsequently
+truncated configuration and with a receipt from a different file or baseline.
+
 Webhook completion must be resolved consistently by the startup gate and the
 migration itself. Explicit config markers win. A partial config marker may reuse
 machine-only completion only for absent channels with empty decisions; never
@@ -46,11 +51,17 @@ For Feishu/Lark specifically:
 
 Plugin mirror upgrades must never leave a partial mirror in `~/.openclaw/extensions/`. Copy into a staging directory outside plugin discovery and swap it in with `replacePluginMirror` only once it holds a manifest, keeping the previous mirror if the copy or swap fails. Otherwise a retry would see a matching `package.json` and skip a broken install.
 
+On Windows, a temporary read handle on a staged file can block a directory
+rename. Retry that move on the prepared directory with bounded backoff, including
+when restoring the previous mirror. Serialize installations for each target
+through metadata commit or rollback.
+
 For OpenClaw capability consent:
 
 - ClawX records consent only for its own path-owned mirrors, and only for ids that are already explicitly enabled and allowed; consent must never enable a plugin
 - consent must go through OpenClaw (`openclaw plugins enable <ids...> --accept-capabilities`) offline before Gateway start. ClawX must not compute or write `acceptedSurface*` fields itself, because the hash covers OpenClaw's normalized manifest metadata
-- the consent CLI must be cached per install-record fingerprint and attempted once per fingerprint, so its per-plugin cost (about 9s) is paid only after an install, upgrade, or runtime change
+- defer consent until a managed Gateway has reached readiness on the installed OpenClaw version. On the next eligible launch, batch the pending plugin IDs and retain the per-install-record fingerprint cache. An unchanged fingerprint skips the CLI
+- for this offline command, packaged Windows prefers the bundled Node executable with the embedded environment and runtime compatibility preload. A missing or unlaunchable Node executable uses the Electron utility process. Once the command starts, its normal exit, failure, timeout and completion grace remain authoritative. Preserve per-ID stored acceptance checks and partial-batch recovery. The [Windows enterprise reopen measurements](../../reference/windows-enterprise-gateway-reopen-20261124.md) cover the first eligible launch and the next cache hit
 
 For plugin loading on Windows:
 

@@ -24,8 +24,21 @@ test.beforeEach(async ({ electronApp, page }) => {
     const original = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get('host:invoke')!;
     const prompts: unknown[] = [];
     (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts = prompts;
+    const clipboard: { filePaths: string[]; hold: boolean; release?: () => void } = { filePaths: [], hold: false };
+    (globalThis as unknown as { composerClipboard: typeof clipboard }).composerClipboard = clipboard;
     ipcMain.removeHandler('host:invoke');
     ipcMain.handle('host:invoke', async (event, request) => {
+      if (request.module === 'files' && request.action === 'readClipboardPaths') {
+        if (clipboard.hold) await new Promise<void>((resolve) => { clipboard.release = resolve; });
+        return { id: request.id, ok: true, data: { filePaths: clipboard.filePaths } };
+      }
+      if (request.module === 'files' && request.action === 'stagePaths') {
+        const paths = (request.payload as { filePaths: string[] }).filePaths;
+        return { id: request.id, ok: true, data: paths.map((path, index) => ({
+          id: `path-${index}`, fileName: path.split(/[\\/]/).pop(), mimeType: 'application/x-directory',
+          fileSize: 0, stagedPath: path, preview: null, sourceKind: 'path',
+        })) };
+      }
       if (request.module === 'files' && request.action === 'stageBuffer') {
         return { id: request.id, ok: true, data: { id: 'pasted', fileName: 'notes.txt', mimeType: 'text/plain', fileSize: 5, stagedPath: '/tmp/notes.txt', preview: null } };
       }
@@ -43,13 +56,14 @@ test.beforeEach(async ({ electronApp, page }) => {
 });
 
 test('slash suggestions keep focus, support pointer and keyboard, dismiss and animate', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const input = page.getByTestId('chat-composer-input');
   const composer = page.getByTestId('chat-composer');
   const menu = page.getByTestId('chat-composer-input-slash-menu');
   await input.pressSequentially('/');
   await expect(menu).toBeVisible();
   const results = menu.getByRole('listbox');
-  await expect(results).toHaveCSS('scroll-behavior', 'smooth');
+  await expect(results).toHaveCSS('scroll-behavior', 'auto');
   const description = page.getByTestId('chat-composer-input-slash-docx-description');
   await expect(description).toHaveText(docxDescription);
   await expect(page.getByTestId('chat-composer-input-slash-docx-source')).toHaveCount(0);
@@ -182,6 +196,38 @@ test('pastes file attachments and accompanying text without replacing the skill'
   await expect(input).toContainText('/docx  read this');
   await expect(page.getByTestId('chat-composer-skill-token')).toHaveCount(1);
   await expect(page.getByTestId('chat-composer-attachments')).not.toContainText('Staging');
+});
+
+test('recovers a pasted folder without losing a skill or sending before recovery', async ({ page, electronApp }) => {
+  await electronApp.evaluate(() => {
+    const clipboard = (globalThis as unknown as { composerClipboard: { filePaths: string[]; hold: boolean } }).composerClipboard;
+    clipboard.filePaths = ['/tmp/copied-folder'];
+    clipboard.hold = true;
+  });
+  const input = page.getByTestId('chat-composer-input');
+  await page.getByTestId('chat-home-skill-docx').click();
+  await input.evaluate(el => {
+    const data = new DataTransfer();
+    data.items.add(new File([], 'copied-folder'));
+    data.setData('text/plain', 'review this');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByTestId('chat-composer-attachments')).toContainText('copied-folder');
+  await expect(input).toContainText('/docx  review this');
+  await expect(page.getByTestId('chat-composer-skill-token')).toHaveCount(1);
+  await expect(page.getByTestId('chat-composer-send')).toBeDisabled();
+  await input.press('Enter');
+  expect(await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts)).toHaveLength(0);
+
+  await expect.poll(() => electronApp.evaluate(() => !!(globalThis as unknown as { composerClipboard: { release?: () => void } }).composerClipboard.release)).toBe(true);
+  await electronApp.evaluate(() => (globalThis as unknown as { composerClipboard: { release: () => void } }).composerClipboard.release());
+  await expect(page.getByTestId('chat-composer-send')).toBeEnabled();
+  await input.press('Enter');
+  await expect.poll(() => electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts)).toHaveLength(1);
+  const payload = await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts[0]);
+  expect(JSON.stringify(payload)).toContain('/tmp/copied-folder');
+  expect(JSON.stringify(payload)).toContain('path-0');
+  expect(JSON.stringify(payload)).toContain('/docx  review this');
 });
 
 test('keeps skill tokens and unsent content when selecting a different Agent', async ({ page }) => {

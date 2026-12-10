@@ -42,9 +42,9 @@ describe('composer draft store', () => {
     store.updateAttachment('pending', { id: 'host-id', status: 'ready', stagedPath: '/tmp/notes.txt' });
     expect(useComposerDraftStore.getState().attachments['agent:main:first']).toBeUndefined();
     expect(useComposerDraftStore.getState().attachments['agent:research:second']).toEqual([
-      expect.objectContaining({ id: 'pending', status: 'ready', stagedPath: '/tmp/notes.txt' }),
+      expect.objectContaining({ id: 'host-id', status: 'ready', stagedPath: '/tmp/notes.txt' }),
     ]);
-    store.setAttachments('agent:research:second', items => items.filter(item => item.id !== 'pending'));
+    store.setAttachments('agent:research:second', items => items.filter(item => item.id !== 'host-id'));
     expect(useComposerDraftStore.getState().attachments).toEqual({});
   });
 
@@ -57,6 +57,16 @@ describe('composer draft store', () => {
     expect(useComposerDraftStore.getState().attachments).toEqual({ second: [file] });
     store.updateAttachment('deleted', { status: 'error' });
     expect(useComposerDraftStore.getState().attachments).toEqual({ second: [file] });
+  });
+
+  it('removes abandoned clipboard placeholders from every draft that retained them', () => {
+    const file = { id: 'pending', fileName: 'file', mimeType: '', fileSize: 0, stagedPath: '', sourceKind: 'buffer' as const, preview: null, status: 'staging' as const };
+    const keep = { ...file, id: 'other' };
+    const store = useComposerDraftStore.getState();
+    store.setAttachments('first', [file, keep]);
+    store.setAttachments('second', [file]);
+    store.removeAttachmentsByIds(['pending']);
+    expect(useComposerDraftStore.getState().attachments).toEqual({ first: [keep] });
   });
 
   it('updates the same failed send on retry while preserving identical independent prompts', () => {

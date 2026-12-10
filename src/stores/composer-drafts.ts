@@ -34,6 +34,7 @@ type ComposerDraftState = {
   setDraft: (sessionKey: string, update: SetStateAction<string>) => void;
   setAttachments: (sessionKey: string, update: SetStateAction<FileAttachment[]>) => void;
   updateAttachment: (id: string, update: Partial<FileAttachment>) => void;
+  removeAttachmentsByIds: (ids: readonly string[]) => void;
   clearDraft: (sessionKey: string) => void;
 };
 
@@ -137,15 +138,31 @@ export const useComposerDraftStore = create<ComposerDraftState>((set, get) => ({
     });
   },
   updateAttachment: (id, update) => {
-    // A staging request can finish after an agent switch or route unmount.
-    // Update the same temporary ID in every draft that retained that upload.
+    // A request can finish after an agent switch or route unmount. Find its
+    // temporary ID in every retained draft, then keep the ID registered by Main.
     set(state => {
       let changed = false;
       const attachments = { ...state.attachments };
       for (const [key, items] of Object.entries(attachments)) {
         if (!items.some(item => item.id === id)) continue;
-        attachments[key] = items.map(item => item.id === id ? { ...item, ...update, id } : item);
+        attachments[key] = items.map(item => item.id === id ? { ...item, ...update } : item);
         changed = true;
+      }
+      return changed ? { attachments } : state;
+    });
+  },
+  removeAttachmentsByIds: (ids) => {
+    if (ids.length === 0) return;
+    const removed = new Set(ids);
+    set(state => {
+      let changed = false;
+      const attachments = { ...state.attachments };
+      for (const [key, items] of Object.entries(attachments)) {
+        const remaining = items.filter(item => !removed.has(item.id));
+        if (remaining.length === items.length) continue;
+        changed = true;
+        if (remaining.length) attachments[key] = remaining;
+        else delete attachments[key];
       }
       return changed ? { attachments } : state;
     });

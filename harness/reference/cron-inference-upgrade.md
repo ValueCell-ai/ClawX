@@ -20,6 +20,15 @@ authorities remain authoritative. Missing or ambiguous evidence, changed
 credentials, deletion and concurrent task edits must not pick another owner.
 Repeated startup is idempotent; external Gateway attachment is excluded.
 
+The Gateway can accept connections while a secondary agent's database is still
+under inspection. Cron starts in a detached execution context. For each eligible
+task, the migration uses the Gateway's preparation handle for the task's owner.
+Ready agents can migrate while another owner waits. Once the database is ready,
+the migration reads the live task and configuration again and verifies the
+credential before the conditional update. Pending agents share the host's
+50-second database admission budget. After a timeout, their original task
+definitions and snapshot evidence remain available on the next startup.
+
 Remote model removal follows the configured fallback chain within the bound
 provider and account, including when the task explicitly preferred the removed
 model. The runtime preserves the task's model declaration and inherited defaults.

@@ -60,7 +60,7 @@ interface Props {
   onRequestSkills?(): void;
   onPreviewSkill?(name: string): void;
   onSend?(): void;
-  onPasteFiles?(files: File[]): void;
+  onPasteFiles?(data: DataTransfer): void;
   disabled?: boolean;
   readOnly?: boolean;
   suspendSuggestions?: boolean;
@@ -316,16 +316,17 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     editor.registerCommand(PASTE_COMMAND, event => {
       if (!event || !('clipboardData' in event) || !event.clipboardData) return false;
       const data = event.clipboardData;
-      const files = Array.from(data.files);
-      if (files.length && latest.current.onPasteFiles) {
+      const hasFiles = (data.files?.length ?? 0) > 0
+        || Array.from(data.items ?? []).some(item => item.kind === 'file');
+      if (hasFiles && latest.current.onPasteFiles) {
         event.preventDefault();
         const selection = $getSelection();
-        const text = data.getData('text/plain');
+        const text = typeof data.getData === 'function' ? data.getData('text/plain') : '';
         if (text && $isRangeSelection(selection)) selection.insertRawText(text);
-        latest.current.onPasteFiles(files);
+        latest.current.onPasteFiles(data);
         return true;
       }
-      const internal = data.getData('application/x-lexical-editor');
+      const internal = typeof data.getData === 'function' ? data.getData('application/x-lexical-editor') : '';
       if (!internal) return false;
       try {
         const parsed = JSON.parse(internal);

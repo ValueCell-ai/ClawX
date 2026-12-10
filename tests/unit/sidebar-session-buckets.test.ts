@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSessionActivityMs } from '@/components/layout/session-buckets';
 import {
@@ -30,7 +31,7 @@ function renderSidebar(initialEntry = '/') {
     React.createElement(
       MemoryRouter,
       { initialEntries: [initialEntry] },
-      React.createElement(Sidebar),
+      React.createElement(TooltipProvider, null, React.createElement(Sidebar)),
     ),
   );
 }
