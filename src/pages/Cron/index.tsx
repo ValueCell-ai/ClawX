@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectItem, type SelectProps } from '@/components/ui/select';
 import { ComposerEditor, type ComposerEditorHandle } from '@/components/composer/ComposerEditor';
+import { ChannelLogo } from '@/components/channels/ChannelLogo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfigDialogContent } from '@/components/ui/config-dialog-content';
@@ -523,6 +524,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   const [selectedDeliveryAccountId, setSelectedDeliveryAccountId] = useState(job?.delivery?.accountId || '');
   const [channelTargetOptions, setChannelTargetOptions] = useState<ChannelTargetOption[]>([]);
   const [loadingChannelTargets, setLoadingChannelTargets] = useState(false);
+  const [channelTargetsError, setChannelTargetsError] = useState(false);
   const [quickSkills, setQuickSkills] = useState<QuickAccessSkill[]>([]);
   const [skillsLoading, setSkillsLoading] = useState(false);
   const [skillsError, setSkillsError] = useState<string | null>(null);
@@ -548,6 +550,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
       setSelectedDeliveryAccountId(job?.delivery?.accountId || '');
       setChannelTargetOptions([]);
       setLoadingChannelTargets(false);
+      setChannelTargetsError(false);
       setQuickSkills([]);
       setSkillsError(null);
       setSkillsLoading(false);
@@ -654,6 +657,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
     if (deliveryMode !== 'announce' || !effectiveDeliveryChannel || unsupportedDeliveryChannel) {
       setChannelTargetOptions([]);
       setLoadingChannelTargets(false);
+      setChannelTargetsError(false);
       return;
     }
 
@@ -665,6 +669,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
 
     let cancelled = false;
     setLoadingChannelTargets(true);
+    setChannelTargetsError(false);
     void hostApi.channels
       .targets({
         channelType: effectiveDeliveryChannel,
@@ -681,6 +686,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
         if (!cancelled) {
           console.warn('Failed to load channel targets:', error);
           setChannelTargetOptions([]);
+          setChannelTargetsError(true);
         }
       })
       .finally(() => {
@@ -1094,18 +1100,21 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                     <SelectField
                       id="delivery-channel"
                       value={effectiveDeliveryChannel}
+                      placeholder={t('dialog.selectChannel')}
                       onValueChange={(value) => {
                         setDeliveryChannel(value);
                         setSelectedDeliveryAccountId('');
                         setDeliveryTarget('');
                       }}
                     >
-                      <SelectItem value="">{t('dialog.selectChannel')}</SelectItem>
                       {availableChannels.map((group) => (
                         <SelectItem key={group.channelType} value={group.channelType}>
-                          {!isSupportedCronDeliveryChannel(group.channelType)
-                            ? `${getChannelDisplayName(group.channelType)} (${t('dialog.channelUnsupportedTag')})`
-                            : getChannelDisplayName(group.channelType)}
+                          <span className="inline-flex min-w-0 items-center gap-2">
+                            <ChannelLogo type={group.channelType} className="h-4 w-4" />
+                            <span className="truncate">{!isSupportedCronDeliveryChannel(group.channelType)
+                              ? `${getChannelDisplayName(group.channelType)} (${t('dialog.channelUnsupportedTag')})`
+                              : getChannelDisplayName(group.channelType)}</span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectField>
@@ -1129,13 +1138,13 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                       <SelectField
                         id="delivery-account"
                         value={effectiveDeliveryAccountId}
+                        placeholder={t('dialog.selectDeliveryAccount')}
                         onValueChange={(value) => {
                           setSelectedDeliveryAccountId(value);
                           setDeliveryTarget('');
                         }}
                         disabled={deliveryAccountOptions.length === 0}
                       >
-                        <SelectItem value="">{t('dialog.selectDeliveryAccount')}</SelectItem>
                         {deliveryAccountOptions.map((option) => (
                           <SelectItem key={option.accountId} value={option.accountId}>
                             {option.displayName}
@@ -1152,21 +1161,22 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                     <SelectField
                       id="delivery-target-select"
                       value={deliveryTarget}
+                      placeholder={loadingChannelTargets ? t('dialog.loadingTargets') : t('dialog.selectDeliveryTarget')}
                       onValueChange={(value) => setDeliveryTarget(value)}
                       disabled={loadingChannelTargets || availableTargetOptions.length === 0}
                     >
-                      <SelectItem value="">
-                        {loadingChannelTargets ? t('dialog.loadingTargets') : t('dialog.selectDeliveryTarget')}
-                      </SelectItem>
                       {availableTargetOptions.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
                           {option.label}
                         </SelectItem>
                       ))}
                     </SelectField>
-                    {!loadingChannelTargets && availableTargetOptions.length === 0 && effectiveDeliveryChannel && (
+                    {!loadingChannelTargets && channelTargetsError && (
+                      <p className="text-xs text-destructive">{t('toast.failedLoadDeliveryTargets')}</p>
+                    )}
+                    {!loadingChannelTargets && !channelTargetsError && availableTargetOptions.length === 0 && effectiveDeliveryChannel && !unsupportedDeliveryChannel && (
                       <p className="text-xs text-muted-foreground">
-                        {t('dialog.noDeliveryTargets', { channel: getChannelDisplayName(effectiveDeliveryChannel) })}
+                        {effectiveDeliveryChannel === 'wechat' ? t('dialog.noDeliveryTargetsWechat') : t('dialog.noDeliveryTargets')}
                       </p>
                     )}
                   </div>

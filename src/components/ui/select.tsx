@@ -68,7 +68,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       <Primitive.Root
         open={open}
         onOpenChange={changeOpen}
-        value={encodeValue(selectedValue)}
+        value={placeholder && selectedValue === '' ? '' : encodeValue(selectedValue)}
         onValueChange={next => {
           const decoded = next === EMPTY_VALUE ? '' : next;
           if (value === undefined) setUncontrolledValue(decoded);

@@ -75,19 +75,28 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await page.getByTestId('cron-custom-input').fill(input.schedule);
   await dialog.getByRole('button', { name: 'Messaging app', exact: true }).click();
   await expect(dialog.getByRole('combobox', { name: 'Channel', exact: true })).toHaveText('WeChat');
+  await expect(dialog.locator('#delivery-channel img')).toHaveCount(1);
+  await dialog.locator('#delivery-channel').click();
+  await expect(page.getByRole('option', { name: 'WeChat' }).locator('svg, img')).toHaveCount(1);
+  await expect(page.getByRole('option', { name: 'Select a channel' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   const account = dialog.locator('#delivery-account');
   const target = dialog.locator('#delivery-target-select');
   const recipientList = page.getByRole('listbox');
   const primaryRecipient = recipientList.locator('[data-value="PrimaryPeer@im.wechat"]');
   const secondaryRecipient = recipientList.locator('[data-value="SecondaryPeer@im.wechat"]');
+  await account.click();
+  await expect(recipientList.getByRole('option', { name: 'Select an account' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await target.click();
+  await expect(recipientList.getByRole('option', { name: 'Select a delivery target' })).toHaveCount(0);
   await expect(primaryRecipient).toBeVisible();
   await expect(secondaryRecipient).toHaveCount(0);
   await primaryRecipient.click();
   await selectValue(account, 'wx-empty');
   await expect(target).toBeDisabled();
   await expect(target).toHaveText('Select a delivery target');
-  await expect(dialog.getByText('No delivery targets for this WeChat account yet. Start a chat with ClawX there, then reopen this dialog')).toBeVisible();
+  await expect(dialog.getByText('No conversations available. Send ClawX a message in WeChat first.')).toBeVisible();
   await selectValue(account, 'wx-secondary');
   await target.click();
   await expect(secondaryRecipient).toBeVisible();
@@ -97,4 +106,43 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await expect(dialog).toHaveCount(0);
   const calls = await getRecordedHostInvocations(electronApp);
   expect(calls.find((call) => call.module === 'cron' && call.action === 'create')?.payload).toEqual(input);
+});
+
+test('reports a target loading failure instead of an empty conversation', async ({ electronApp, page }) => {
+  await installIpcMocks(electronApp, {
+    gatewayStatus: { state: 'running', port: 18789, gatewayReady: true },
+    hostApi: {
+      [stableStringify(['/api/cron/jobs', 'GET'])]: { data: [] },
+      [stableStringify(['/api/channels/accounts', 'GET'])]: { data: { success: true, channels: [{
+        channelType: 'wechat', defaultAccountId: 'wx-test', accounts: [{ accountId: 'wx-test', name: 'wx-test', isDefault: true }],
+      }] } },
+      [stableStringify(['channels', 'targets', { channelType: 'wechat', accountId: 'wx-test' }])]: { data: { success: false, error: 'failed' } },
+    },
+  });
+  await page.reload();
+  await completeSetup(page);
+  await page.getByTestId('sidebar-nav-cron').click();
+  await page.getByTestId('cron-new-task-button').click();
+  const dialog = page.getByTestId('cron-task-dialog');
+  await dialog.getByRole('button', { name: 'Messaging app', exact: true }).click();
+  await expect(dialog.getByText('Failed to load delivery targets')).toBeVisible();
+  await expect(dialog.getByText('No conversations available. Send ClawX a message in WeChat first.')).toHaveCount(0);
+});
+
+test('shows a channel placeholder when no messaging app is connected', async ({ electronApp, page }) => {
+  await installIpcMocks(electronApp, {
+    gatewayStatus: { state: 'running', port: 18789, gatewayReady: true },
+    hostApi: {
+      [stableStringify(['/api/cron/jobs', 'GET'])]: { data: [] },
+      [stableStringify(['/api/channels/accounts', 'GET'])]: { data: { success: true, channels: [] } },
+    },
+  });
+  await page.reload();
+  await completeSetup(page);
+  await page.getByTestId('sidebar-nav-cron').click();
+  await page.getByTestId('cron-new-task-button').click();
+  const dialog = page.getByTestId('cron-task-dialog');
+  await dialog.getByRole('button', { name: 'Messaging app', exact: true }).click();
+  await expect(dialog.locator('#delivery-channel')).toHaveText('Select a channel');
+  await expect(dialog.getByText('Connect an app in Messaging remote first.')).toBeVisible();
 });
