@@ -543,6 +543,12 @@ modes rather than adding a new color for each page:
   neutral metadata. Keep a badge on the same line as the associated content
   when there is room; avoid repeating the same label for every item when a
   group heading can express it once.
+- Sidebar session rows use a 14px channel logo inside a blue-tinted chip, with
+  a localized “From” tooltip. Treat `openclaw-weixin` as WeChat for the icon
+  while retaining the original ID in its tooltip; use a message-square-share icon for
+  unknown channels. Place the chip before a non-default assistant's muted violet
+  name chip with a localized “Assigned to assistant” tooltip; align their height
+  and radius while keeping their identities distinct.
 - Use success, warning or destructive color only for corresponding states and
   pair it with text or an icon. Plain descriptions, dates, paths and model IDs
   are usually supporting text, not badges. Do not make passive badges look

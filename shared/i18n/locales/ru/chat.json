@@ -358,6 +358,8 @@
     },
     "sessionList": {
         "title": "Недавние задачи",
+        "channelFrom": "Из {{channel}}",
+        "assignedAgent": "Назначено помощнику {{agent}}",
         "collapseAll": "Свернуть все",
         "expandAll": "Развернуть все",
         "loadMore": "Загрузить еще",

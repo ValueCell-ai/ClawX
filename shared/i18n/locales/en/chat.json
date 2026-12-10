@@ -358,6 +358,8 @@
     },
     "sessionList": {
         "title": "Recent tasks",
+        "channelFrom": "From {{channel}}",
+        "assignedAgent": "Assigned to assistant {{agent}}",
         "collapseAll": "Collapse all",
         "expandAll": "Expand all",
         "loadMore": "Load more",

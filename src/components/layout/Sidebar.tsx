@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import {
   Cpu,
   MessageCircle,
+  MessageSquareShare,
   Monitor,
   Search,
   Pin,
@@ -50,9 +51,11 @@ import {
   shouldIncludeSessionInWorkspaceDeletion,
 } from '@/stores/chat/session-key-utils';
 import { CHANNEL_NAMES } from '@shared/types/channel';
+import { ChannelLogo } from '@/components/channels/ChannelLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { hostApi } from '@/lib/host-api';
 import { formatSessionRelativeTime } from '@/lib/relative-time';
@@ -66,6 +69,7 @@ import { useWorkspaceAvailability } from '@/hooks/use-workspace-availability';
 import { projectSessionRunState } from '@/stores/chat/session-status';
 import { getSessionDisplayTitle } from '@shared/chat/session-title';
 import { IssueReportExport } from '@/components/settings/IssueReportExport';
+import { toUiChannelType } from '@/lib/channel-alias';
 
 interface NavItemProps {
   to: string;
@@ -489,9 +493,12 @@ export function Sidebar() {
     const isUnread = !isBusy && attention?.unread === true;
     const lastRunFailed = !isBusy && ['failed', 'error', 'timeout'].includes(s.status?.trim().toLowerCase() ?? '');
     const channelType = s.channel && s.channel !== 'webchat' ? s.channel : null;
-    const channelName = channelType
-      ? (CHANNEL_NAMES[channelType as keyof typeof CHANNEL_NAMES] ?? channelType)
-      : null;
+    const channelName = channelType && Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, channelType)
+      ? CHANNEL_NAMES[channelType as keyof typeof CHANNEL_NAMES]
+      : channelType;
+    const channelLogoType = channelType ? toUiChannelType(channelType) : null;
+    const hasChannelLogo = channelLogoType && Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, channelLogoType);
+    const channelDescription = channelName ? t('chat:sessionList.channelFrom', { channel: channelName }) : null;
 
     return (
       <div
@@ -555,20 +562,42 @@ export function Sidebar() {
               )}
             >
               <div className="flex min-w-0 items-center gap-1.5">
-                {agentId !== defaultAgentId && (
-                  <span data-testid={`sidebar-session-agent-${s.key}`} title={agentName}
-                    className="max-w-16 shrink-0 truncate rounded-md bg-black/[0.04] px-1 text-xs font-medium text-muted-foreground dark:bg-white/5">
-                    {agentName}
-                  </span>
+                {channelType && channelDescription && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        data-testid={`sidebar-session-channel-${s.key}`}
+                        role="img"
+                        aria-label={channelDescription}
+                        title=""
+                        className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 px-1.5 text-muted-foreground dark:bg-blue-400/20"
+                      >
+                        {hasChannelLogo && channelLogoType ? (
+                          <ChannelLogo type={channelLogoType} className="h-3.5 w-3.5" />
+                        ) : (
+                          <MessageSquareShare aria-hidden="true" className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipPortal>
+                      <TooltipContent data-testid={`sidebar-session-channel-tooltip-${s.key}`} side="right" className="max-w-xs break-all">{channelDescription}</TooltipContent>
+                    </TooltipPortal>
+                  </Tooltip>
                 )}
-                {channelType && channelName && (
-                  <span
-                    title={channelName}
-                    aria-label={channelName}
-                    className="shrink-0 truncate rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-400/10 dark:text-blue-400"
-                  >
-                    {channelName}
-                  </span>
+                {agentId !== defaultAgentId && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge variant="secondary" data-testid={`sidebar-session-agent-${s.key}`} title=""
+                        className="h-5 max-w-20 shrink-0 bg-violet-500/15 px-1.5 py-0 text-violet-800 dark:bg-violet-400/20 dark:text-violet-200">
+                        <span className="min-w-0 truncate">{agentName}</span>
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipPortal>
+                      <TooltipContent data-testid={`sidebar-session-agent-tooltip-${s.key}`} side="right" className="max-w-xs break-words">
+                        {t('chat:sessionList.assignedAgent', { agent: agentName })}
+                      </TooltipContent>
+                    </TooltipPortal>
+                  </Tooltip>
                 )}
                 <span className="min-w-0 flex-1 truncate">{sessionLabel}</span>
               </div>

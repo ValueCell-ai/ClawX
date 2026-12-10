@@ -358,6 +358,8 @@
     },
     "sessionList": {
         "title": "最近のタスク",
+        "channelFrom": "{{channel}} から",
+        "assignedAgent": "担当アシスタント：{{agent}}",
         "collapseAll": "すべて折りたたむ",
         "expandAll": "すべて展開",
         "loadMore": "もっと読み込む",

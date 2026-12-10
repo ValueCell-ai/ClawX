@@ -358,6 +358,8 @@
     },
     "sessionList": {
         "title": "最近任务",
+        "channelFrom": "来自 {{channel}}",
+        "assignedAgent": "交给助手 {{agent}}",
         "collapseAll": "一键折叠",
         "expandAll": "一键展开",
         "loadMore": "加载更多",
