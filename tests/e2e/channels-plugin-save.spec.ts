@@ -8,7 +8,7 @@ const responses = {
 };
 
 test.describe('Plugin-backed channel save', () => {
-  test('submits QQBot credentials through the typed Channels host API', async ({ electronApp, page }) => {
+  test('submits QQBot credentials through the typed Channels host API', async ({ electronApp, page }, testInfo) => {
     await electronApp.evaluate(({ ipcMain }, fixtures) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (globalThis as any).__clawxPluginChannelSavePayload = null;
@@ -60,9 +60,18 @@ test.describe('Plugin-backed channel save', () => {
     await expect.poll(() => logos.evaluateAll(images => images.every(image =>
       image instanceof HTMLImageElement && image.naturalWidth > 0 && image.width === 32 && getComputedStyle(image).filter === 'none'
     ))).toBe(true);
-    const qq = catalog.getByRole('button', { name: 'QQ Bot', exact: true });
-    await qq.click();
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'QQ Bot', exact: true })).toBeVisible();
+    // The catalog and the setup picker order their apps differently.
+    const brandSources = await cards.evaluateAll(buttons => Object.fromEntries(
+      buttons.map(button => [button.textContent!.trim(), button.querySelector('img')!.src]),
+    ));
+    await catalog.getByRole('button', { name: 'QQ Bot', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'QQ Bot', exact: true })).toBeVisible();
+    for (const [name, src] of Object.entries(brandSources)) {
+      await expect(dialog.getByRole('button', { name, exact: true }).locator('img')).toHaveJSProperty('src', src);
+    }
+    await expect(dialog.getByTestId('channel-setup-detail').locator('img')).toHaveJSProperty('src', brandSources['QQ Bot']);
+    await dialog.screenshot({ path: testInfo.outputPath('channel-setup-brands.png'), animations: 'disabled' });
 
     await page.locator('#appId').fill('qq-app-id');
     await page.locator('#clientSecret').fill('qq-client-secret');

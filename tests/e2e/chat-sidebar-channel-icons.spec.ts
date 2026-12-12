@@ -12,7 +12,7 @@ const cases = [
   { key: 'agent:main:cron:briefing', label: 'Automation: Morning briefing' },
 ] as const;
 
-test('shows channel icons with unclipped names and preserves session selection', async ({ launchElectronApp }) => {
+test('shows channel icons with unclipped names and preserves session selection', async ({ launchElectronApp }, testInfo) => {
   const app = await launchElectronApp({ skipSetup: true });
   try {
     const sessions = cases.map((item, index) => ({
@@ -108,7 +108,8 @@ test('shows channel icons with unclipped names and preserves session selection',
 
     await page.setViewportSize({ width: 640, height: 700 });
     await page.evaluate(() => document.documentElement.classList.add('dark'));
-    expect(await weixinLogo.evaluate((el) => getComputedStyle(el).filter)).toContain('invert');
+    await expect(weixinLogo).toHaveCSS('filter', 'none');
+    await expect(feishu.locator('img')).toHaveCSS('filter', 'none');
     const unknownTooltip = page.getByTestId(`sidebar-session-channel-tooltip-${cases[3].key}`);
     await showTooltip(unknown, unknownTooltip);
     await expect(unknownTooltip).toContainText('From sample-channel');
@@ -119,7 +120,13 @@ test('shows channel icons with unclipped names and preserves session selection',
     await expect(unknownTooltip).toBeHidden();
 
     await expect(page.getByTestId(`sidebar-session-channel-${cases[4].key}`)).toHaveCount(0);
-    await page.locator('[data-testid^="workspace-session-load-more-"]').click();
+    const loadMore = page.locator('[data-testid^="workspace-session-load-more-"]');
+    await expect(loadMore).toHaveCSS('height', '32px');
+    await expect(loadMore.locator('svg')).toBeVisible();
+    expect(await loadMore.evaluate(button => button.clientWidth === button.parentElement?.clientWidth)).toBe(true);
+    await page.getByTestId('sidebar').screenshot({ path: testInfo.outputPath('sidebar-brands-narrow-dark.png'), animations: 'disabled' });
+    await loadMore.click();
+    await expect(loadMore).toHaveCount(0);
     await expect(page.getByTestId(`sidebar-session-${cases[5].key}`)).toBeVisible();
     await expect(page.getByTestId(`sidebar-session-channel-${cases[5].key}`)).toHaveCount(0);
     const scheduled = page.getByTestId(`sidebar-session-${cases[6].key}`);

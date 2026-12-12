@@ -556,7 +556,10 @@ modes rather than adding a new color for each page:
   Keep internal session keys and heartbeat markers out of titles. Identify a
   scheduled task with a muted 14px clock and localized tooltip before its name.
   Omit the generated `Automation:` prefix only for scheduled sessions.
-- Sidebar session rows use a 14px channel logo inside a blue-tinted chip, with
+- Place **Load more** at the end of its workspace's visible conversations as a
+  full-width, 32px ghost row. Align its muted label with the conversation titles
+  and place a small downward chevron next to it.
+- Sidebar session rows use a 14px brand channel logo inside a blue-tinted chip, with
   a localized “From” tooltip. Treat `openclaw-weixin` as WeChat for the icon
   while retaining the original ID in its tooltip; use a message-square-share icon for
   unknown channels. Place the chip before a non-default assistant's muted violet
@@ -665,8 +668,9 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
   card opens setup. Configured accounts share one list grouped by app, with
   a 24px brand logo per group and aligned account, status and assistant
   columns. On narrow layouts, put the app above its rows and label each
-  assistant picker inline. Keep brand colors in both themes. Compact pickers
-  and sidebar chips use the monochrome default.
+  assistant picker inline. Use the same local brand artwork in both themes
+  across setup, assistants, scheduled tasks, compact pickers and sidebar chips.
+  Keep app tile corners proportional to the artwork at small sizes.
 - Avoid stacking modal dialogs. Skill-detail files use the existing right drawer
   and shared reader, with focus returning to their opener. Assistant files embed
   that same reader beside their file tree without opening another overlay.

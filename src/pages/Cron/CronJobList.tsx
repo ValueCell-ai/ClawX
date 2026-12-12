@@ -101,7 +101,7 @@ export function CronJobList({ jobs, runningJobId, onToggle, onEdit, onDelete, on
               {destination && (
                 <span className="flex min-w-0 items-center gap-1.5" title={destination}>
                   <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-                  {job.delivery?.channel && <ChannelLogo type={job.delivery.channel} variant="brand" className="size-4" />}
+                  {job.delivery?.channel && <ChannelLogo type={job.delivery.channel} className="size-4" />}
                   <span className="sr-only">{destination}</span>
                   <span className="truncate" aria-hidden>{job.delivery?.to || destination}</span>
                 </span>

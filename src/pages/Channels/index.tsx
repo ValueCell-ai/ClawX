@@ -643,7 +643,7 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
                     onClick={event => setSetup({ mode: 'app', type, apps: displayedChannelTypes, opener: event.currentTarget })}
                   >
                     <span className="mb-4 flex w-full items-start justify-between">
-                      <ChannelLogo type={type} variant="brand" className="h-8 w-8" />
+                      <ChannelLogo type={type} className="h-8 w-8" />
                       <Plus aria-hidden="true" className="mt-0.5 h-5 w-5 text-muted-foreground group-hover:text-primary group-focus-visible:text-primary" />
                     </span>
                     <span className="text-base font-medium">{t(`meta.${type}.name`)}</span>

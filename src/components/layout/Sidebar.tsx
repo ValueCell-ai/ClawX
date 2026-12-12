@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import {
   Cpu,
   MessageCircle,
-  MessageSquareShare,
   Monitor,
   Search,
   Pin,
@@ -27,6 +26,7 @@ import {
   Pencil,
   Check,
   X,
+  ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   ChevronsDownUp,
@@ -80,7 +80,6 @@ import { projectSessionRunState } from '@/stores/chat/session-status';
 import { getSessionDisplayTitle } from '@shared/chat/session-title';
 import { isCronSessionKey } from '@shared/chat/cron-session-key';
 import { IssueReportExport } from '@/components/settings/IssueReportExport';
-import { toUiChannelType } from '@/lib/channel-alias';
 
 interface NavItemProps {
   to: string;
@@ -481,8 +480,6 @@ export function Sidebar() {
     const channelName = channelType && Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, channelType)
       ? CHANNEL_NAMES[channelType as keyof typeof CHANNEL_NAMES]
       : channelType;
-    const channelLogoType = channelType ? toUiChannelType(channelType) : null;
-    const hasChannelLogo = channelLogoType && Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, channelLogoType);
     const channelDescription = channelName ? t('chat:sessionList.channelFrom', { channel: channelName }) : null;
 
     return (
@@ -570,11 +567,7 @@ export function Sidebar() {
                         title=""
                         className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 px-1.5 text-muted-foreground dark:bg-blue-400/20"
                       >
-                        {hasChannelLogo && channelLogoType ? (
-                          <ChannelLogo type={channelLogoType} className="h-3.5 w-3.5" />
-                        ) : (
-                          <MessageSquareShare aria-hidden="true" className="h-3.5 w-3.5" />
-                        )}
+                        <ChannelLogo type={channelType} className="h-3.5 w-3.5" />
                       </span>
                     </TooltipTrigger>
                     <TooltipPortal>
@@ -977,18 +970,21 @@ export function Sidebar() {
                       {visibleSessions.map((entry) => renderSessionRow(entry, workspaceGroup.label))}
 
                       {hiddenCount > 0 && (
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           data-testid={getWorkspaceLoadMoreTestId(workspaceGroup.workspacePath)}
                           aria-label={t('chat:sessionList.loadMoreForWorkspace', {
                             count: loadMoreCount,
                             workspace: workspaceGroup.label,
                           })}
                           onClick={() => loadMoreWorkspaceSessions(workspaceGroup.workspacePath)}
-                          className="ml-2 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                          className="h-8 w-full justify-start gap-1 rounded-xl px-2.5 text-muted-foreground focus-visible:ring-inset focus-visible:ring-offset-0"
                         >
                           {t('chat:sessionList.loadMore')}
-                        </button>
+                          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+                        </Button>
                       )}
                     </div>
                   )}

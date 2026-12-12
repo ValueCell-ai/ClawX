@@ -162,7 +162,7 @@ function ActionMenu({ app, label, children, onDelete }: {
       <Menu.Trigger asChild>
         {app ? (
           <Button ref={trigger} variant="ghost" title={label} className="-ml-2 h-9 max-w-full justify-start gap-1.5 px-2">
-            <ChannelLogo type={app} variant="brand" className="mr-1 h-6 w-6" />
+            <ChannelLogo type={app} className="mr-1 h-6 w-6" />
             <span className="truncate">{label}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </Button>
