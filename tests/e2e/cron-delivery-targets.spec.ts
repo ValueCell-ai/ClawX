@@ -82,6 +82,7 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await page.keyboard.press('Escape');
   const account = dialog.locator('#delivery-account');
   const target = dialog.locator('#delivery-target-select');
+  await expect(target).toBeInViewport();
   const recipientList = page.getByRole('listbox');
   const primaryRecipient = recipientList.locator('[data-value="PrimaryPeer@im.wechat"]');
   const secondaryRecipient = recipientList.locator('[data-value="SecondaryPeer@im.wechat"]');
@@ -104,6 +105,11 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await secondaryRecipient.click();
   await dialog.getByRole('button', { name: 'Create Task', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  const task = page.getByTestId('cron-job-card-wechat-job');
+  await task.getByRole('button', { name: 'Run Now' }).click();
+  const confirm = page.getByRole('dialog', { name: `Run “${input.name}” now?` });
+  await expect(confirm).toContainText('WeChat · SecondaryPeer@im.wechat');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
   const calls = await getRecordedHostInvocations(electronApp);
   expect(calls.find((call) => call.module === 'cron' && call.action === 'create')?.payload).toEqual(input);
 });

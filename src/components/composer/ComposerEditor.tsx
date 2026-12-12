@@ -67,6 +67,7 @@ interface Props {
   skillMenuAnchorRef?: RefObject<HTMLElement | null>;
   autoFocus?: boolean;
   placeholder: string;
+  ariaLabel?: string;
   id?: string;
   testId?: string;
   tokenTestId?: string;
@@ -344,7 +345,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     <div className={cn("relative text-base leading-relaxed", props.className?.includes("text-sm") && "text-sm leading-5")}>
       <PlainTextPlugin contentEditable={
         <ContentEditable id={props.id} data-testid={props.testId} role="textbox" aria-multiline="true"
-          aria-label={props.placeholder} aria-disabled={props.disabled || undefined} aria-readonly={props.readOnly || undefined}
+          aria-label={props.ariaLabel ?? props.placeholder} aria-disabled={props.disabled || undefined} aria-readonly={props.readOnly || undefined}
           aria-autocomplete="list" aria-expanded={menuOpen} aria-controls={menuOpen ? listId : undefined}
           aria-activedescendant={menuOpen && matches[activeIndex] ? `${listId}-${activeIndex}` : undefined}
           className={cn('clawx-composer-editor w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-base leading-relaxed outline-none selection:bg-primary/20', props.className)}

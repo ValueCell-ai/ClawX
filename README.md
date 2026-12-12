@@ -82,7 +82,7 @@ ClawX’s sidebar exposes new tasks, separate Skills and Assistants pages, AI mo
 
 **Settings → General → Reply display** defaults to **Concise**. When a completed reply follows a tool call, select its duration to see each call, then select a call to see its input and output. **Detailed** keeps activity inline and groups consecutive tool calls.
 
-Scheduled Tasks shows a compact summary above the task cards, with Run Now always available on each card. Create and edit keep save and cancel visible while the form scrolls. Computer operation separates driver status from system permissions and shows the request button and guidance when access is missing.
+Scheduled Tasks groups task cards by filter. Last run failed includes both enabled and paused tasks. Run Now confirms the task and destination before a one-off run. Create and edit keep save and cancel visible while the form scrolls. Computer operation separates driver status from system permissions and shows the request button and guidance when access is missing.
 
 In **Messaging remote**, choose an app to connect your first account. **Add Account** supports both new and configured apps. Accounts are grouped by app. Each row shows the connection status and lets you assign an assistant, edit credentials or scan again. Use the row menu to delete one account, or the app name menu to remove the app and all its accounts. Feishu setup starts with the app credentials, while WhatsApp shows the phone pairing steps once its QR code is ready.
 

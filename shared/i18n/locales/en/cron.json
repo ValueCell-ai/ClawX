@@ -1,14 +1,13 @@
 {
     "title": "Scheduled Tasks",
     "subtitle": "Run assistant tasks on a schedule",
-    "newTask": "New Task",
     "refresh": "Refresh",
     "gatewayWarning": "Start the local service to manage scheduled tasks.",
     "stats": {
         "total": "All ({{count}})",
         "active": "Enabled ({{count}})",
         "paused": "Paused ({{count}})",
-        "failed": "Failed ({{count}})"
+        "failed": "Last run failed ({{count}})"
     },
     "empty": {
         "title": "No scheduled tasks",
@@ -17,15 +16,22 @@
     },
     "card": {
         "runNow": "Run Now",
-        "deleteConfirm": "Are you sure you want to delete this task?",
+        "deleteConfirm": "Delete “{{name}}”?",
         "last": "Last",
         "next": "Next",
         "editTask": "Edit {{name}}",
-        "agentName": "Assistant · {{name}}",
         "lastRunSuccess": "Last run succeeded",
         "lastRunFailure": "Last run failed",
-        "runNowConfirmTitle": "Run this task now?",
-        "runNowConfirmMessage": "The task will run once right away and may create a session or send messages"
+        "runNowConfirmTitle": "Run “{{name}}” now?",
+        "runNowConfirmMessage": "Results will go to {{target}}",
+        "paused": "Paused",
+        "neverRun": "Not run yet",
+        "more": "More actions for {{name}}",
+        "deleteTask": "Delete {{name}}",
+        "runPaused": "Run once and keep the task paused. Results will go to {{target}}",
+        "runLocal": "Results will appear only in ClawX",
+        "runPausedLocal": "Run once and keep the task paused. Results will appear only in ClawX",
+        "nextShort": "Next"
     },
     "dialog": {
         "createTitle": "Create Task",
@@ -63,7 +69,7 @@
         "minuteLabel": "Minute of each hour",
         "cronExpressionLabel": "Cron expression",
         "cronPlaceholder": "Cron expression (e.g., 0 9 * * *)",
-        "deliveryTitle": "Deliver results to",
+        "deliveryTitle": "Delivery",
         "deliveryModeNone": "ClawX only",
         "deliveryModeAnnounce": "Messaging app",
         "deliveryChannel": "Channel",
@@ -82,17 +88,12 @@
         "enableImmediately": "Enable right after creation",
         "enableTask": "Enable task",
         "saveChanges": "Save Changes",
-        "submitHint": "Enter a task name and message first"
+        "submitHint": "Enter a task name and message first",
+        "nextIfEnabled": "Next if enabled"
     },
     "presets": {
         "everyMinute": "Every minute",
-        "every5Min": "Every 5 minutes",
-        "every15Min": "Every 15 minutes",
-        "everyHour": "Every hour",
-        "daily9am": "Daily at 9am",
-        "daily6pm": "Daily at 6pm",
-        "weeklyMon": "Weekly (Mon 9am)",
-        "monthly1st": "Monthly (1st at 9am)"
+        "everyHour": "Every hour"
     },
     "toast": {
         "created": "Task created",
@@ -114,7 +115,7 @@
         "failedResolveDeliveryTarget": "Failed to resolve the default delivery target",
         "discordIdRequired": "Please enter a Discord Channel ID",
         "scheduleRequired": "Please select or enter a schedule",
-        "schedulePast": "The selected time is in the past. Please choose a future time."
+        "schedulePast": "Choose a future time"
     },
     "schedule": {
         "everySeconds": "Every {{count}}s",
@@ -138,5 +139,11 @@
         "fri": "Friday",
         "sat": "Saturday"
     },
-    "filteredEmpty": "No tasks match this filter"
+    "filteredEmpty": "No tasks match this filter",
+    "failedEmpty": "No tasks failed on their last run",
+    "date": {
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "yesterday": "Yesterday"
+    }
 }

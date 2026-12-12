@@ -181,7 +181,7 @@ test('discovers an internal cron result after enqueueing and refreshes a later s
     const runNow = card.getByRole('button', { name: 'Run Now', exact: true });
     await runNow.click();
     // Running has real effects: confirm before the trigger goes out.
-    const runConfirm = page.getByRole('dialog', { name: 'Run this task now?' });
+    const runConfirm = page.getByRole('dialog', { name: `Run “${TASK_NAME}” now?` });
     await expect(runConfirm).toBeVisible();
     await runConfirm.getByRole('button', { name: 'Run Now' }).click();
     await expect.poll(() => app.evaluate(() => (

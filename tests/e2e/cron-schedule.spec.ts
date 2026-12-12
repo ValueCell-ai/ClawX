@@ -98,6 +98,11 @@ test.describe('cron schedule builder', () => {
     await page.getByTestId('cron-schedule-tab-once').click();
     await expect(page.locator('#cron-once-date')).toBeVisible();
     await expect(page.locator('#cron-once-time')).toBeVisible();
+    await expect(page.locator('#cron-preview')).toContainText('Next');
+    const initialDate = await page.locator('#cron-once-date').inputValue();
+    await page.locator('#cron-once-date').fill('2000-01-01');
+    await expect(page.locator('#cron-preview')).toHaveText('Choose a future time');
+    await page.locator('#cron-once-date').fill(initialDate);
     await expect(page.getByTestId('cron-recurrence-select')).toHaveCount(0);
 
     // The custom 24h time picker exposes hours 0-23 and no AM/PM controls.

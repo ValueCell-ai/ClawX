@@ -1,14 +1,13 @@
 {
     "title": "定时任务",
     "subtitle": "让助手按计划运行任务",
-    "newTask": "新建任务",
     "refresh": "刷新",
     "gatewayWarning": "本地服务启动后即可管理定时任务",
     "stats": {
         "total": "全部 ({{count}})",
         "active": "已启用 ({{count}})",
         "paused": "已暂停 ({{count}})",
-        "failed": "失败 ({{count}})"
+        "failed": "上次失败 ({{count}})"
     },
     "empty": {
         "title": "暂无定时任务",
@@ -17,15 +16,22 @@
     },
     "card": {
         "runNow": "立即运行",
-        "deleteConfirm": "确定要删除此任务吗？",
-        "last": "上次运行",
+        "deleteConfirm": "确定要删除「{{name}}」吗？",
+        "last": "上次",
         "next": "下次运行",
         "editTask": "编辑「{{name}}」",
-        "agentName": "助手 · {{name}}",
         "lastRunSuccess": "上次运行成功",
         "lastRunFailure": "上次运行失败",
-        "runNowConfirmTitle": "立即运行此任务？",
-        "runNowConfirmMessage": "任务将立即执行一次，可能创建会话或向消息应用发送消息"
+        "runNowConfirmTitle": "立即运行「{{name}}」？",
+        "runNowConfirmMessage": "结果将发送到 {{target}}",
+        "paused": "已暂停",
+        "neverRun": "尚未运行",
+        "more": "「{{name}}」的更多操作",
+        "deleteTask": "删除「{{name}}」",
+        "runPaused": "本次运行后仍保持暂停，结果将发送到 {{target}}",
+        "runLocal": "结果仅在 ClawX 中显示",
+        "runPausedLocal": "本次运行后仍保持暂停，结果仅在 ClawX 中显示",
+        "nextShort": "下次"
     },
     "dialog": {
         "createTitle": "创建任务",
@@ -63,7 +69,7 @@
         "minuteLabel": "每小时的第几分钟",
         "cronExpressionLabel": "Cron 表达式",
         "cronPlaceholder": "Cron 表达式 (例如：0 9 * * *)",
-        "deliveryTitle": "将结果投递到",
+        "deliveryTitle": "结果投递",
         "deliveryModeNone": "仅 ClawX",
         "deliveryModeAnnounce": "消息遥控",
         "deliveryChannel": "通道",
@@ -77,22 +83,17 @@
         "loadingTargets": "正在加载目标...",
         "currentTarget": "当前目标",
         "noDeliveryTargets": "暂无可用接收目标",
-        "noDeliveryTargetsWechat": "暂无可投递的会话，请先在 WeChat 中给 ClawX 发一条消息",
+        "noDeliveryTargetsWechat": "暂无可投递的会话，请先在微信中给 ClawX 发一条消息",
         "noChannels": "请先在「消息遥控」中连接应用",
         "enableImmediately": "创建后立即启用",
         "enableTask": "启用此任务",
         "saveChanges": "保存更改",
-        "submitHint": "请先填写任务名称和任务指令"
+        "submitHint": "请先填写任务名称和任务指令",
+        "nextIfEnabled": "启用后预计运行"
     },
     "presets": {
         "everyMinute": "每分钟",
-        "every5Min": "每 5 分钟",
-        "every15Min": "每 15 分钟",
-        "everyHour": "每小时",
-        "daily9am": "每天上午 9 点",
-        "daily6pm": "每天下午 6 点",
-        "weeklyMon": "每周 (周一上午 9 点)",
-        "monthly1st": "每月 (1号上午 9 点)"
+        "everyHour": "每小时"
     },
     "toast": {
         "created": "任务已创建",
@@ -114,15 +115,15 @@
         "failedResolveDeliveryTarget": "解析默认投递目标失败",
         "discordIdRequired": "请输入 Discord 频道 ID",
         "scheduleRequired": "请选择或输入调度计划",
-        "schedulePast": "所选时间已过期，请选择一个未来的时间"
+        "schedulePast": "请选择未来的时间"
     },
     "schedule": {
         "everySeconds": "每 {{count}} 秒",
         "everyMinutes": "每 {{count}} 分钟",
         "everyHours": "每 {{count}} 小时",
         "everyDays": "每 {{count}} 天",
-        "onceAt": "执行一次，时间：{{time}}",
-        "weeklyAt": "每周 {{day}} {{time}}",
+        "onceAt": "单次 {{time}}",
+        "weeklyAt": "每{{day}} {{time}}",
         "weekdaysAt": "工作日 {{time}}",
         "hourlyAt": "每小时第 {{minute}} 分",
         "monthlyAtDay": "每月 {{day}} 日 {{time}}",
@@ -138,5 +139,11 @@
         "fri": "星期五",
         "sat": "星期六"
     },
-    "filteredEmpty": "没有符合筛选条件的任务"
+    "filteredEmpty": "没有符合筛选条件的任务",
+    "failedEmpty": "暂无上次运行失败的任务",
+    "date": {
+        "today": "今天",
+        "tomorrow": "明天",
+        "yesterday": "昨天"
+    }
 }

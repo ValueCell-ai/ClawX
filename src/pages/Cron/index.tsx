@@ -13,20 +13,10 @@ import {
 import {
   Plus,
   Clock,
-  Play,
-  Trash2,
   RefreshCw,
-  Calendar,
-  Pencil,
   Sparkles,
   AlertCircle,
-  CheckCircle2,
-  XCircle,
-  MessageSquare,
   Loader2,
-  Timer,
-  History,
-  Bot,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -58,163 +48,19 @@ import cronHeaderIllustration from '@/assets/illustrations/cron-header.webp';
 import { cn } from '@/lib/utils';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
 import { toast } from 'sonner';
-import type { CronJob, CronJobCreateInput, CronSchedule, ScheduleType } from '@/types/cron';
+import type { CronJob, CronJobCreateInput } from '@/types/cron';
 import type { QuickAccessSkill } from '@/types/skill';
-import { CHANNEL_ICONS, CHANNEL_NAMES, type ChannelType } from '@/types/channel';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { isGatewayStopped } from '@/lib/gateway-status';
 
-// Common cron schedule presets
-const schedulePresets: { key: string; value: string; type: ScheduleType }[] = [
-  { key: 'everyMinute', value: '* * * * *', type: 'interval' },
-  { key: 'every5Min', value: '*/5 * * * *', type: 'interval' },
-  { key: 'every15Min', value: '*/15 * * * *', type: 'interval' },
-  { key: 'everyHour', value: '0 * * * *', type: 'interval' },
-  { key: 'daily9am', value: '0 9 * * *', type: 'daily' },
-  { key: 'daily6pm', value: '0 18 * * *', type: 'daily' },
-  { key: 'weeklyMon', value: '0 9 * * 1', type: 'weekly' },
-  { key: 'monthly1st', value: '0 9 1 * *', type: 'monthly' },
-];
-
-// Parse cron schedule to human-readable format
-// Handles both plain cron strings and Gateway CronSchedule objects:
-//   { kind: "cron", expr: "...", tz?: "..." }
-//   { kind: "every", everyMs: number }
-//   { kind: "at", at: "..." }
-function parseCronSchedule(schedule: unknown, t: TFunction<'cron'>): string {
-  // Handle Gateway CronSchedule object format
-  if (schedule && typeof schedule === 'object') {
-    const s = schedule as { kind?: string; expr?: string; tz?: string; everyMs?: number; at?: string };
-    if (s.kind === 'cron' && typeof s.expr === 'string') {
-      return parseCronExpr(s.expr, t);
-    }
-    if (s.kind === 'every' && typeof s.everyMs === 'number') {
-      const ms = s.everyMs;
-      if (ms < 60_000) return t('schedule.everySeconds', { count: Math.round(ms / 1000) });
-      if (ms < 3_600_000) return t('schedule.everyMinutes', { count: Math.round(ms / 60_000) });
-      if (ms < 86_400_000) return t('schedule.everyHours', { count: Math.round(ms / 3_600_000) });
-      return t('schedule.everyDays', { count: Math.round(ms / 86_400_000) });
-    }
-    if (s.kind === 'at' && typeof s.at === 'string') {
-      try {
-        return t('schedule.onceAt', { time: new Date(s.at).toLocaleString() });
-      } catch {
-        return t('schedule.onceAt', { time: s.at });
-      }
-    }
-    return String(schedule);
-  }
-
-  // Handle plain cron string
-  if (typeof schedule === 'string') {
-    return parseCronExpr(schedule, t);
-  }
-
-  return String(schedule ?? t('schedule.unknown'));
-}
-
-// Parse a plain cron expression string to human-readable text
-function parseCronExpr(cron: string, t: TFunction<'cron'>): string {
-  const preset = schedulePresets.find((p) => p.value === cron);
-  if (preset) return t(`presets.${preset.key}` as const);
-
-  const parts = cron.split(' ');
-  if (parts.length !== 5) return cron;
-
-  const [minute, hour, dayOfMonth, , dayOfWeek] = parts;
-
-  const isNum = (value: string) => /^\d+$/.test(value);
-  if (minute === '*' && hour === '*') return t('presets.everyMinute');
-  if (minute.startsWith('*/')) return t('schedule.everyMinutes', { count: Number(minute.slice(2)) });
-  if (hour === '*' && dayOfMonth === '*' && dayOfWeek === '*' && isNum(minute)) {
-    return minute === '0' ? t('presets.everyHour') : t('schedule.hourlyAt', { minute: minute.padStart(2, '0') });
-  }
-  if (dayOfMonth === '*' && dayOfWeek === '1-5' && isNum(minute) && isNum(hour)) {
-    return t('schedule.weekdaysAt', { time: `${hour}:${minute.padStart(2, '0')}` });
-  }
-  if (dayOfWeek !== '*' && dayOfMonth === '*') {
-    const dayLabel =
-      isNum(dayOfWeek) && Number(dayOfWeek) <= 6
-        ? t(`weekdays.${WEEKDAY_KEYS[Number(dayOfWeek)]}` as const)
-        : dayOfWeek;
-    return t('schedule.weeklyAt', { day: dayLabel, time: `${hour}:${minute.padStart(2, '0')}` });
-  }
-  if (dayOfMonth !== '*') {
-    return t('schedule.monthlyAtDay', { day: dayOfMonth, time: `${hour}:${minute.padStart(2, '0')}` });
-  }
-  if (hour !== '*') {
-    return t('schedule.dailyAt', { time: `${hour}:${minute.padStart(2, '0')}` });
-  }
-
-  return cron;
-}
-
-function estimateNextRun(scheduleExpr: string): string | null {
-  const now = new Date();
-  const next = new Date(now.getTime());
-
-  if (scheduleExpr === '* * * * *') {
-    next.setSeconds(0, 0);
-    next.setMinutes(next.getMinutes() + 1);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '*/5 * * * *') {
-    const delta = 5 - (next.getMinutes() % 5 || 5);
-    next.setSeconds(0, 0);
-    next.setMinutes(next.getMinutes() + delta);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '*/15 * * * *') {
-    const delta = 15 - (next.getMinutes() % 15 || 15);
-    next.setSeconds(0, 0);
-    next.setMinutes(next.getMinutes() + delta);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '0 * * * *') {
-    next.setMinutes(0, 0, 0);
-    next.setHours(next.getHours() + 1);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '0 9 * * *' || scheduleExpr === '0 18 * * *') {
-    const targetHour = scheduleExpr === '0 9 * * *' ? 9 : 18;
-    next.setSeconds(0, 0);
-    next.setHours(targetHour, 0, 0, 0);
-    if (next <= now) next.setDate(next.getDate() + 1);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '0 9 * * 1') {
-    next.setSeconds(0, 0);
-    next.setHours(9, 0, 0, 0);
-    const day = next.getDay();
-    const daysUntilMonday = day === 1 ? 7 : (8 - day) % 7;
-    next.setDate(next.getDate() + daysUntilMonday);
-    return next.toLocaleString();
-  }
-
-  if (scheduleExpr === '0 9 1 * *') {
-    next.setSeconds(0, 0);
-    next.setDate(1);
-    next.setHours(9, 0, 0, 0);
-    if (next <= now) next.setMonth(next.getMonth() + 1);
-    return next.toLocaleString();
-  }
-
-  return null;
-}
-
-function isKnownChannelType(value: string): value is ChannelType {
-  return value in CHANNEL_NAMES;
-}
-
-function getChannelDisplayName(value: string): string {
-  return isKnownChannelType(value) ? CHANNEL_NAMES[value] : value;
-}
+import {
+  buildScheduleFromForm, computeNextRunPreviewFromForm, formatRunTime, pad2, parseScheduleToForm,
+  RECURRENCE_KINDS, switchScheduleMode, toDateInputValue, WEEKDAY_KEYS,
+  type RecurrenceKind, type ScheduleFormState, type ScheduleMode,
+} from './schedule';
+import { CronJobList } from './CronJobList';
+import { channelName, runConfirmation } from './delivery';
 
 function getDeliveryAccountDisplayName(account: DeliveryChannelAccount, t: TFunction): string {
   return account.accountId === 'default' && account.name === account.accountId
@@ -249,169 +95,6 @@ interface TaskDialogProps {
   returnFocusTo: HTMLElement | null;
   onClose: () => void;
   onSave: (input: CronJobCreateInput) => Promise<void>;
-}
-
-// ── Schedule builder (recurring / once tabs) ─────────────────────
-
-type ScheduleMode = 'recurring' | 'once';
-type RecurrenceKind = 'hourly' | 'daily' | 'weekdays' | 'weekly' | 'custom';
-
-const RECURRENCE_KINDS: RecurrenceKind[] = ['hourly', 'daily', 'weekdays', 'weekly', 'custom'];
-// cron day-of-week is 0-6 with 0 = Sunday
-const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
-
-interface ScheduleFormState {
-  mode: ScheduleMode;
-  recurrence: RecurrenceKind;
-  timeOfDay: string; // HH:MM for daily/weekdays/weekly
-  weekday: number; // 0-6 for weekly
-  hourlyMinute: number; // 0-59 for hourly
-  customCron: string;
-  onceDate: string; // YYYY-MM-DD
-  onceTime: string; // HH:MM
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-function toDateInputValue(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
-
-function toTimeInputValue(date: Date): string {
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
-}
-
-function defaultScheduleForm(): ScheduleFormState {
-  const now = new Date();
-  return {
-    mode: 'recurring',
-    recurrence: 'daily',
-    timeOfDay: '09:00',
-    weekday: 1,
-    hourlyMinute: 0,
-    customCron: '',
-    onceDate: toDateInputValue(now),
-    onceTime: '09:00',
-  };
-}
-
-function parseCronExprToForm(expr: string, base: ScheduleFormState): ScheduleFormState {
-  const trimmed = expr.trim();
-  const parts = trimmed.split(/\s+/);
-  const isNum = (value: string) => /^\d+$/.test(value);
-  if (parts.length !== 5) {
-    return { ...base, mode: 'recurring', recurrence: 'custom', customCron: trimmed };
-  }
-  const [minute, hour, dom, mon, dow] = parts;
-  if (isNum(minute) && hour === '*' && dom === '*' && mon === '*' && dow === '*') {
-    return {
-      ...base,
-      mode: 'recurring',
-      recurrence: 'hourly',
-      hourlyMinute: Math.min(59, Math.max(0, Number(minute))),
-    };
-  }
-  if (isNum(minute) && isNum(hour) && dom === '*' && mon === '*') {
-    const timeOfDay = `${pad2(Number(hour))}:${pad2(Number(minute))}`;
-    if (dow === '*') return { ...base, mode: 'recurring', recurrence: 'daily', timeOfDay };
-    if (dow === '1-5') return { ...base, mode: 'recurring', recurrence: 'weekdays', timeOfDay };
-    if (isNum(dow) && Number(dow) >= 0 && Number(dow) <= 6) {
-      return { ...base, mode: 'recurring', recurrence: 'weekly', weekday: Number(dow), timeOfDay };
-    }
-  }
-  return { ...base, mode: 'recurring', recurrence: 'custom', customCron: trimmed };
-}
-
-function parseScheduleToForm(job?: CronJob): ScheduleFormState {
-  const base = defaultScheduleForm();
-  const schedule = job?.schedule;
-  if (!schedule) return base;
-  if (typeof schedule === 'string') {
-    return schedule.trim() ? parseCronExprToForm(schedule, base) : base;
-  }
-  if (typeof schedule === 'object') {
-    if (schedule.kind === 'at' && typeof schedule.at === 'string') {
-      const date = new Date(schedule.at);
-      if (!Number.isNaN(date.getTime())) {
-        return { ...base, mode: 'once', onceDate: toDateInputValue(date), onceTime: toTimeInputValue(date) };
-      }
-      return { ...base, mode: 'once' };
-    }
-    if (schedule.kind === 'cron' && typeof schedule.expr === 'string') {
-      return parseCronExprToForm(schedule.expr, base);
-    }
-    // 'every' (interval) schedules are not editable through this builder.
-    return base;
-  }
-  return base;
-}
-
-function buildScheduleFromForm(form: ScheduleFormState): string | CronSchedule {
-  if (form.mode === 'once') {
-    const dateTime = new Date(`${form.onceDate}T${form.onceTime || '00:00'}`);
-    return { kind: 'at', at: dateTime.toISOString() };
-  }
-  const [hourRaw, minuteRaw] = (form.timeOfDay || '09:00').split(':');
-  const hour = Number(hourRaw);
-  const minute = Number(minuteRaw);
-  switch (form.recurrence) {
-    case 'hourly':
-      return `${form.hourlyMinute} * * * *`;
-    case 'daily':
-      return `${minute} ${hour} * * *`;
-    case 'weekdays':
-      return `${minute} ${hour} * * 1-5`;
-    case 'weekly':
-      return `${minute} ${hour} * * ${form.weekday}`;
-    case 'custom':
-    default:
-      return form.customCron.trim();
-  }
-}
-
-function computeNextRunPreviewFromForm(form: ScheduleFormState): string | null {
-  const now = new Date();
-  if (form.mode === 'once') {
-    const dateTime = new Date(`${form.onceDate}T${form.onceTime || '00:00'}`);
-    return Number.isNaN(dateTime.getTime()) ? null : dateTime.toLocaleString();
-  }
-  const [hourRaw, minuteRaw] = (form.timeOfDay || '09:00').split(':');
-  const hour = Number(hourRaw);
-  const minute = Number(minuteRaw);
-  const next = new Date(now.getTime());
-  next.setSeconds(0, 0);
-  switch (form.recurrence) {
-    case 'hourly': {
-      next.setMinutes(form.hourlyMinute);
-      if (next <= now) next.setHours(next.getHours() + 1);
-      return next.toLocaleString();
-    }
-    case 'daily': {
-      next.setHours(hour, minute, 0, 0);
-      if (next <= now) next.setDate(next.getDate() + 1);
-      return next.toLocaleString();
-    }
-    case 'weekdays': {
-      next.setHours(hour, minute, 0, 0);
-      while (next <= now || next.getDay() === 0 || next.getDay() === 6) {
-        next.setDate(next.getDate() + 1);
-        next.setHours(hour, minute, 0, 0);
-      }
-      return next.toLocaleString();
-    }
-    case 'weekly': {
-      next.setHours(hour, minute, 0, 0);
-      const dayDelta = (form.weekday - next.getDay() + 7) % 7;
-      next.setDate(next.getDate() + dayDelta);
-      if (next <= now) next.setDate(next.getDate() + 7);
-      return next.toLocaleString();
-    }
-    case 'custom':
-    default:
-      return estimateNextRun(form.customCron.trim());
-  }
 }
 
 interface ScheduleTimePickerProps {
@@ -598,7 +281,34 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
     (patch: Partial<ScheduleFormState>) => setScheduleForm((prev) => ({ ...prev, ...patch })),
     [],
   );
+  // Keep a long-open preview current when the next scheduled minute arrives.
+  const [, setPreviewMinute] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let timer: number;
+    const tick = () => {
+      timer = window.setTimeout(() => {
+        setPreviewMinute(value => value + 1);
+        tick();
+      }, 60_000 - Date.now() % 60_000);
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [open]);
   const schedulePreview = computeNextRunPreviewFromForm(scheduleForm);
+  const onceError = scheduleForm.mode !== 'once' ? null
+    : !schedulePreview ? t('toast.scheduleRequired')
+    : schedulePreview.getTime() <= Date.now() ? t('toast.schedulePast') : null;
+  const deliveryRef = useRef<HTMLDivElement>(null);
+  const revealDelivery = useRef(false);
+  useEffect(() => {
+    if (!revealDelivery.current || deliveryMode !== 'announce') return;
+    revealDelivery.current = false;
+    deliveryRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [deliveryMode]);
   const onceWeekdayLabel = (() => {
     if (!scheduleForm.onceDate) return '';
     const date = new Date(`${scheduleForm.onceDate}T00:00`);
@@ -627,7 +337,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
     displayName: getDeliveryAccountDisplayName(account, t),
   }));
   const hasCurrentDeliveryTarget = !!deliveryTarget;
-  const currentDeliveryTargetOption = hasCurrentDeliveryTarget
+  const currentDeliveryTargetOption = hasCurrentDeliveryTarget && !channelTargetOptions.some(option => option.value === deliveryTarget)
     ? {
         value: deliveryTarget,
         label: `${t('dialog.currentTarget')} (${deliveryTarget})`,
@@ -639,14 +349,11 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   const showsAccountSelector = (selectedChannel?.accounts.length ?? 0) > 0;
   const selectedResolvedAccountId = effectiveDeliveryAccountId || undefined;
   const availableTargetOptions = currentDeliveryTargetOption
-    ? [currentDeliveryTargetOption, ...channelTargetOptions.filter((option) => option.value !== deliveryTarget)]
+    ? [currentDeliveryTargetOption, ...channelTargetOptions]
     : channelTargetOptions;
 
   useEffect(() => {
-    if (deliveryMode !== 'announce') {
-      setSelectedDeliveryAccountId('');
-      return;
-    }
+    if (deliveryMode !== 'announce') return;
 
     if (!selectedDeliveryAccountId && selectedChannel?.defaultAccountId) {
       setSelectedDeliveryAccountId(selectedChannel.defaultAccountId);
@@ -654,7 +361,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   }, [deliveryMode, selectedChannel?.defaultAccountId, selectedDeliveryAccountId]);
 
   useEffect(() => {
-    if (deliveryMode !== 'announce' || !effectiveDeliveryChannel || unsupportedDeliveryChannel) {
+    if (!open || deliveryMode !== 'announce' || !effectiveDeliveryChannel || unsupportedDeliveryChannel) {
       setChannelTargetOptions([]);
       setLoadingChannelTargets(false);
       setChannelTargetsError(false);
@@ -699,6 +406,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
       cancelled = true;
     };
   }, [
+    open,
     deliveryMode,
     effectiveDeliveryChannel,
     selectedResolvedAccountId,
@@ -750,7 +458,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
           return;
         }
         if (!isSupportedCronDeliveryChannel(finalDelivery.channel)) {
-          toast.error(t('toast.deliveryChannelUnsupported', { channel: getChannelDisplayName(finalDelivery.channel) }));
+          toast.error(t('toast.deliveryChannelUnsupported', { channel: channelName(finalDelivery.channel, t) }));
           return;
         }
         if (!finalDelivery.to) {
@@ -808,7 +516,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             <Button
               size="sm"
               onClick={handleSubmit}
-              disabled={saving || !name.trim() || !message.trim()}
+              disabled={saving || !name.trim() || !message.trim() || !!onceError}
               title={!name.trim() || !message.trim() ? t('dialog.submitHint') : undefined}
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -858,7 +566,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                   skills={quickSkills} skillsLoading={skillsLoading} skillsError={skillsError}
                   onRequestSkills={loadQuickSkills} disabled={saving}
                   skillMenuAnchorRef={messageContainerRef}
-                  placeholder={t('dialog.messagePlaceholder')} tokenTestId="cron-skill-token"
+                  ariaLabel={t('dialog.message')} placeholder={t('dialog.messagePlaceholder')} tokenTestId="cron-skill-token"
                   testId="cron-message-input" className="min-h-0 flex-1 overflow-y-auto text-sm leading-5"
                 />
 
@@ -933,7 +641,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                     type="button"
                     data-testid={`cron-schedule-tab-${mode}`}
                     aria-pressed={scheduleForm.mode === mode}
-                    onClick={() => updateSchedule({ mode })}
+                    onClick={() => setScheduleForm(prev => switchScheduleMode(prev, mode))}
                     className={cronSegmentClass}
                   >
                     {t(`dialog.scheduleMode.${mode}` as const)}
@@ -942,7 +650,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
               </div>
 
               {scheduleForm.mode === 'recurring' ? (
-                <div className={'grid gap-2.5'}>
+                <div className={cn('grid items-end gap-2.5', (showRecurringTime || scheduleForm.recurrence === 'hourly') && 'grid-cols-2')}>
                   <div className="space-y-1.5">
                     <Label htmlFor="cron-recurrence" className="text-meta font-medium text-foreground/70">
                       {t('dialog.frequency')}
@@ -1044,6 +752,22 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1.5">
+                    <Label htmlFor="cron-once-date" className="text-meta text-foreground/70 font-medium">
+                      {t('dialog.dateLabel')}
+                      {onceWeekdayLabel ? ` · ${onceWeekdayLabel}` : ''}
+                    </Label>
+                    <Input
+                      id="cron-once-date"
+                      aria-invalid={!!onceError}
+                      aria-describedby="cron-preview"
+                      type="date"
+                      min={toDateInputValue(new Date())}
+                      value={scheduleForm.onceDate}
+                      onChange={(e) => updateSchedule({ onceDate: e.target.value })}
+                      className={cronFieldClass}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
                     <Label htmlFor="cron-once-time" className="text-meta text-foreground/70 font-medium">
                       {t('dialog.timeLabel')}
                     </Label>
@@ -1053,29 +777,19 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                       onChange={(next) => updateSchedule({ onceTime: next })}
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cron-once-date" className="text-meta text-foreground/70 font-medium">
-                      {t('dialog.dateLabel')}
-                      {onceWeekdayLabel ? ` · ${onceWeekdayLabel}` : ''}
-                    </Label>
-                    <Input
-                      id="cron-once-date"
-                      type="date"
-                      min={toDateInputValue(new Date())}
-                      value={scheduleForm.onceDate}
-                      onChange={(e) => updateSchedule({ onceDate: e.target.value })}
-                      className={cronFieldClass}
-                    />
-                  </div>
                 </div>
               )}
 
-              <p className="mt-2 text-xs text-muted-foreground/80 font-medium">
-                {schedulePreview ? `${t('card.next')}: ${schedulePreview}` : t('dialog.cronPlaceholder')}
-              </p>
+              {(onceError || schedulePreview) && (
+                <p id="cron-preview" aria-live="polite" className={cn('text-meta', onceError ? 'text-destructive' : 'text-muted-foreground')}>
+                  {onceError || (schedulePreview && (
+                    <>{t(enabled ? 'card.next' : 'dialog.nextIfEnabled')} {formatRunTime(schedulePreview, t)}</>
+                  ))}
+                </p>
+              )}
             </div>
             {/* Delivery */}
-            <div className="space-y-3 ">
+            <div ref={deliveryRef} className="scroll-my-5 space-y-3">
               <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
               <div className={cronSegmentTrackClass}>
                 {(['none', 'announce'] as const).map((mode) => (
@@ -1083,7 +797,10 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                     key={mode}
                     type="button"
                     aria-pressed={deliveryMode === mode}
-                    onClick={() => setDeliveryMode(mode)}
+                    onClick={() => {
+                      revealDelivery.current = mode === 'announce' && deliveryMode !== mode;
+                      setDeliveryMode(mode);
+                    }}
                     className={cronSegmentClass}
                   >
                     {t(mode === 'none' ? 'dialog.deliveryModeNone' : 'dialog.deliveryModeAnnounce')}
@@ -1112,8 +829,8 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                           <span className="inline-flex min-w-0 items-center gap-2">
                             <ChannelLogo type={group.channelType} className="h-4 w-4" />
                             <span className="truncate">{!isSupportedCronDeliveryChannel(group.channelType)
-                              ? `${getChannelDisplayName(group.channelType)} (${t('dialog.channelUnsupportedTag')})`
-                              : getChannelDisplayName(group.channelType)}</span>
+                              ? `${channelName(group.channelType, t)} (${t('dialog.channelUnsupportedTag')})`
+                              : channelName(group.channelType, t)}</span>
                           </span>
                         </SelectItem>
                       ))}
@@ -1124,7 +841,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                     {unsupportedDeliveryChannel && (
                       <p className="text-xs text-destructive">
                         {t('dialog.deliveryChannelUnsupported', {
-                          channel: getChannelDisplayName(effectiveDeliveryChannel),
+                          channel: channelName(effectiveDeliveryChannel, t),
                         })}
                       </p>
                     )}
@@ -1192,184 +909,6 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
 }
 
 // Job Card Component
-interface CronJobCardProps {
-  job: CronJob;
-  deliveryAccountName?: string;
-  triggering: boolean;
-  onToggle: (enabled: boolean) => void;
-  onEdit: (opener: HTMLButtonElement) => void;
-  onDelete: (opener: HTMLButtonElement) => void;
-  onTriggerRequest: (opener?: HTMLButtonElement) => void;
-}
-
-function CronJobCard({ job, deliveryAccountName, triggering, onToggle, onEdit, onDelete, onTriggerRequest }: CronJobCardProps) {
-  const { t } = useTranslation('cron');
-  const editRef = useRef<HTMLButtonElement>(null);
-  const agents = useAgentsStore((s) => s.agents);
-  const agentName = agents.find((a) => a.id === job.agentId)?.name ?? job.agentId;
-
-  const handleTrigger = (e: React.MouseEvent) => {
-    // Running a task has real effects (a new session, possibly outbound
-    // messages), so the page asks for confirmation before triggering.
-    e.stopPropagation();
-    onTriggerRequest(e.currentTarget as HTMLButtonElement);
-  };
-
-  const handleDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    onDelete(e.currentTarget);
-  };
-  const edit = () => {
-    if (editRef.current) onEdit(editRef.current);
-  };
-
-  const deliveryChannel = typeof job.delivery?.channel === 'string' ? job.delivery.channel : '';
-  const deliveryLabel = deliveryChannel ? getChannelDisplayName(deliveryChannel) : '';
-  const deliveryIcon = deliveryChannel && isKnownChannelType(deliveryChannel) ? CHANNEL_ICONS[deliveryChannel] : null;
-
-  return (
-    <div
-      data-testid={`cron-job-card-${job.id}`}
-      className="flex cursor-pointer flex-col rounded-xl border border-border bg-surface-modal p-4 transition-colors hover:border-foreground/20"
-      onClick={edit}
-    >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Clock className="h-4 w-4" />
-          </div>
-          <div className="flex flex-col min-w-0 flex-1">
-            <div className="flex items-center gap-2 mb-1 min-w-0">
-              <h3
-                data-testid={`cron-job-card-title-${job.id}`}
-                className="text-base font-semibold text-foreground truncate min-w-0"
-              >
-                <button ref={editRef} type="button" className="block w-full truncate text-left underline-offset-4 hover:underline focus-visible:underline"
-                  title={job.name} aria-label={t('card.editTask', { name: job.name })} onClick={(event) => {
-                    event.stopPropagation();
-                    edit();
-                  }}>
-                  {job.name}
-                </button>
-              </h3>
-            </div>
-            <p className="text-meta text-muted-foreground flex items-center gap-1.5 min-w-0">
-              <Timer className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{parseCronSchedule(job.schedule, t)}</span>
-            </p>
-          </div>
-        </div>
-
-        <div
-          data-testid={`cron-job-card-switch-${job.id}`}
-          className="flex items-center gap-2 shrink-0"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Switch aria-label={job.name} checked={job.enabled} onCheckedChange={onToggle} />
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col pl-12">
-        <div className="mb-2 flex min-w-0 items-start gap-2">
-          <MessageSquare className="h-3.5 w-3.5 mt-0.5 text-muted-foreground shrink-0" />
-          <p className="text-sm text-muted-foreground line-clamp-2 leading-[1.5] min-w-0 flex-1 break-all" title={job.message}>
-            {job.message}
-          </p>
-        </div>
-
-        {/* Metadata */}
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-          {job.delivery?.mode === 'announce' && deliveryChannel && (
-            <span className="flex items-center gap-1.5">
-              {deliveryIcon}
-              <span>{deliveryLabel}</span>
-              {deliveryAccountName ? (
-                <span className="max-w-[220px] truncate">{deliveryAccountName}</span>
-              ) : (
-                job.delivery.to && <span className="max-w-[220px] truncate">{job.delivery.to}</span>
-              )}
-            </span>
-          )}
-
-          {job.lastRun && (
-            <span className="flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5" />
-              {t('card.last')}: {new Date(job.lastRun.time).toLocaleString()}
-              {job.lastRun.success ? (
-                <span role="img" aria-label={t('card.lastRunSuccess')} title={t('card.lastRunSuccess')}>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                </span>
-              ) : (
-                <span role="img" aria-label={t('card.lastRunFailure')} title={t('card.lastRunFailure')}>
-                  <XCircle className="h-3.5 w-3.5 text-red-500" />
-                </span>
-              )}
-            </span>
-          )}
-
-          {job.nextRun && job.enabled && (
-            <span className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" />
-              {t('card.next')}: {new Date(job.nextRun).toLocaleString()}
-            </span>
-          )}
-
-          <span className="flex items-center gap-1.5">
-            <Bot className="h-3.5 w-3.5" />
-            {t('card.agentName', { name: agentName })}
-          </span>
-        </div>
-
-        {/* Last Run Error */}
-        {job.lastRun && !job.lastRun.success && job.lastRun.error && (
-          <div className="flex items-start gap-2 p-2.5 mb-3 rounded-xl bg-destructive/10 border border-destructive/20 text-meta text-destructive">
-            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-            <span className="line-clamp-2">{job.lastRun.error}</span>
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="mt-auto flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleTrigger}
-            disabled={triggering}
-            className="h-8 px-2 text-muted-foreground"
-          >
-            {triggering ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5 mr-1.5" />
-            )}
-            {t('card.runNow')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={edit}
-            aria-label={t('card.editTask', { name: job.name })}
-            title={t('card.editTask', { name: job.name })}
-            className="h-8 w-8 text-muted-foreground"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleDelete}
-            aria-label={t('common:actions.delete')}
-            title={t('common:actions.delete')}
-            className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function Cron() {
   const { t } = useTranslation('cron');
   const { jobs, loading, error, fetchJobs, createJob, updateJob, toggleJob, deleteJob, triggerJob } = useCronStore();
@@ -1377,7 +916,7 @@ export function Cron() {
   const [showDialog, setShowDialog] = useState(false);
   const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const [editingJob, setEditingJob] = useState<CronJob | undefined>();
-  const [jobToDelete, setJobToDelete] = useState<{ id: string } | null>(null);
+  const [jobToDelete, setJobToDelete] = useState<CronJob | null>(null);
   const deleteOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [configuredChannels, setConfiguredChannels] = useState<DeliveryChannelGroup[]>([]);
   const [taskFilter, setTaskFilter] = useState<'all' | 'active' | 'paused' | 'failed'>('all');
@@ -1503,7 +1042,7 @@ export function Cron() {
                 className="h-9 text-sm font-medium rounded-md px-3 shadow-none"
               >
                 <Plus className="h-3.5 w-3.5 mr-2" />
-                {t('newTask')}
+                {t('dialog.createTitle')}
               </Button>
             </>
           )}
@@ -1541,7 +1080,7 @@ export function Cron() {
         </ManagementPageHeader>
 
         {/* Content Area */}
-        <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+        <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2 [container-type:inline-size]">
           {/* Gateway Warning */}
           {showGatewayUnavailableWarning && (
             <div className="mb-8 p-4 rounded-xl border border-yellow-500/50 bg-yellow-500/10 flex items-center gap-3">
@@ -1585,38 +1124,27 @@ export function Cron() {
             </ListEmptyState>
           ) : visibleJobs.length === 0 ? (
             <ListEmptyState icon={Clock} className="h-full" testId="cron-filtered-empty">
-              {t('filteredEmpty')}
+              {t(taskFilter === 'failed' ? 'failedEmpty' : 'filteredEmpty')}
             </ListEmptyState>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {visibleJobs.map((job) => {
-                const channelGroup = configuredChannels.find((group) => group.channelType === job.delivery?.channel);
-                const account = channelGroup?.accounts.find((item) => item.accountId === job.delivery?.accountId);
-                const deliveryAccountName = account ? getDeliveryAccountDisplayName(account, t) : undefined;
-                return (
-                  <CronJobCard
-                    key={job.id}
-                    job={job}
-                    deliveryAccountName={deliveryAccountName}
-                    triggering={runningJobId === job.id}
-                    onToggle={(enabled) => handleToggle(job.id, enabled)}
-                    onEdit={(opener) => {
-                      dialogOpenerRef.current = opener;
-                      setEditingJob(job);
-                      setShowDialog(true);
-                    }}
-                    onDelete={(opener) => {
-                      deleteOpenerRef.current = opener;
-                      setJobToDelete({ id: job.id });
-                    }}
-                    onTriggerRequest={(opener) => {
-                      runOpenerRef.current = opener ?? null;
-                      setJobToRun(job);
-                    }}
-                  />
-                );
-              })}
-            </div>
+            <CronJobList
+              jobs={visibleJobs}
+              runningJobId={runningJobId}
+              onToggle={handleToggle}
+              onEdit={(job, opener) => {
+                dialogOpenerRef.current = opener;
+                setEditingJob(job);
+                setShowDialog(true);
+              }}
+              onDelete={(job, opener) => {
+                deleteOpenerRef.current = opener;
+                setJobToDelete(job);
+              }}
+              onRun={(job, opener) => {
+                runOpenerRef.current = opener;
+                setJobToRun(job);
+              }}
+            />
           )}
         </div>
       </div>
@@ -1636,7 +1164,7 @@ export function Cron() {
       <ConfirmDialog
         open={!!jobToDelete}
         title={t('common:actions.confirm', 'Confirm')}
-        message={t('card.deleteConfirm')}
+        message={t('card.deleteConfirm', { name: jobToDelete?.name })}
         confirmLabel={t('common:actions.delete', 'Delete')}
         cancelLabel={t('common:actions.cancel', 'Cancel')}
         variant="destructive"
@@ -1655,8 +1183,8 @@ export function Cron() {
           ask once, then run and surface the outcome from here. */}
       <ConfirmDialog
         open={!!jobToRun}
-        title={t('card.runNowConfirmTitle')}
-        message={t('card.runNowConfirmMessage')}
+        title={t('card.runNowConfirmTitle', { name: jobToRun?.name })}
+        message={jobToRun ? runConfirmation(jobToRun, t) : ''}
         confirmLabel={t('card.runNow')}
         cancelLabel={t('common:actions.cancel')}
         returnFocusTo={runOpenerRef.current}

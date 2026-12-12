@@ -104,19 +104,30 @@ test.describe('Cron job card layout', () => {
 
     const summary = page.getByTestId('cron-task-summary');
     await expect(summary.getByRole('button', { name: 'Enabled (1)', exact: true })).toHaveText('Enabled (1)');
-    await expect(summary).not.toContainText('Last run failed');
-    // Status chips double as filters: pausing hides the enabled card.
+    await expect(summary.getByRole('button', { name: 'Last run failed (0)' })).toBeVisible();
+    // The paused filter excludes the enabled task.
     const pausedChip = summary.getByRole('button', { name: /Paused/ });
     await pausedChip.click();
     await expect(card).toHaveCount(0);
-    // A filter that matches nothing shows the shared management-list empty state.
-    await expect(page.getByTestId('cron-filtered-empty')).toHaveText('No tasks match this filter');
+    const paused = page.getByTestId('cron-job-card-job-short-title');
+    await expect(paused.getByText('Paused', { exact: true })).toBeVisible();
+    await paused.getByRole('button', { name: 'Run Now' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Run “喝水” now?' });
+    await expect(confirm).toContainText('keep the task paused');
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await paused.getByRole('button', { name: 'Edit 喝水' }).click();
+    await expect(page.locator('#cron-preview')).toContainText('Next if enabled');
+    await page.keyboard.press('Escape');
+    await summary.getByRole('button', { name: /^Last run failed/ }).click();
+    await expect(page.getByTestId('cron-filtered-empty')).toHaveText('No tasks failed on their last run');
     await summary.getByRole('button', { name: /^All/ }).click();
     await expect(card).toBeVisible();
     const runNow = card.getByRole('button', { name: 'Run Now' });
     await expect(runNow).toBeVisible();
     await expect(runNow).toHaveCSS('opacity', '1');
-    const edit = title.getByRole('button', { name: `Edit ${cronJobs[0].name}` });
+    await runNow.hover();
+    await expect(page.getByRole('tooltip', { name: 'Run Now' })).toBeVisible();
+    const edit = card.getByRole('button', { name: `Edit ${cronJobs[0].name}` });
     await edit.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: `Edit "${cronJobs[0].name}"` })).toBeVisible();

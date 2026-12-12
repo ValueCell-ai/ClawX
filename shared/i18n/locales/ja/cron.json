@@ -1,14 +1,13 @@
 {
     "title": "定期タスク",
     "subtitle": "アシスタントのタスクを指定した日時に実行します",
-    "newTask": "新規タスク",
     "refresh": "更新",
     "gatewayWarning": "定期タスクを管理するにはローカルサービスを起動してください。",
     "stats": {
         "total": "すべて ({{count}})",
         "active": "有効 ({{count}})",
         "paused": "停止中 ({{count}})",
-        "failed": "失敗 ({{count}})"
+        "failed": "前回失敗 ({{count}})"
     },
     "empty": {
         "title": "定期タスクがありません",
@@ -17,15 +16,22 @@
     },
     "card": {
         "runNow": "今すぐ実行",
-        "deleteConfirm": "このタスクを削除してもよろしいですか？",
+        "deleteConfirm": "「{{name}}」を削除しますか？",
         "last": "前回",
         "next": "次回",
         "editTask": "「{{name}}」を編集",
-        "agentName": "アシスタント · {{name}}",
         "lastRunSuccess": "前回の実行に成功",
         "lastRunFailure": "前回の実行に失敗",
-        "runNowConfirmTitle": "このタスクを今すぐ実行しますか？",
-        "runNowConfirmMessage": "タスクがすぐに 1 回実行され、セッションの作成やメッセージ送信が行われる場合があります"
+        "runNowConfirmTitle": "「{{name}}」を今すぐ実行しますか？",
+        "runNowConfirmMessage": "結果の送信先は {{target}} です",
+        "paused": "一時停止中",
+        "neverRun": "未実行",
+        "more": "「{{name}}」のその他の操作",
+        "deleteTask": "「{{name}}」を削除",
+        "runPaused": "一時停止のまま一度だけ実行し、結果を {{target}} に送信します",
+        "runLocal": "結果は ClawX にのみ表示されます",
+        "runPausedLocal": "一時停止のまま一度だけ実行し、結果は ClawX にのみ表示されます",
+        "nextShort": "次回"
     },
     "dialog": {
         "createTitle": "タスク作成",
@@ -63,7 +69,7 @@
         "minuteLabel": "毎時の分",
         "cronExpressionLabel": "Cron 式",
         "cronPlaceholder": "Cron式（例：0 9 * * *）",
-        "deliveryTitle": "結果の配送先",
+        "deliveryTitle": "結果の送信先",
         "deliveryModeNone": "ClawX のみ",
         "deliveryModeAnnounce": "メッセージアプリ",
         "deliveryChannel": "チャンネル",
@@ -82,17 +88,12 @@
         "enableImmediately": "作成後すぐに有効化",
         "enableTask": "タスクを有効にする",
         "saveChanges": "変更を保存",
-        "submitHint": "はじめにタスク名とメッセージを入力してください"
+        "submitHint": "はじめにタスク名とメッセージを入力してください",
+        "nextIfEnabled": "有効にした場合の次回実行予定"
     },
     "presets": {
         "everyMinute": "毎分",
-        "every5Min": "5分ごと",
-        "every15Min": "15分ごと",
-        "everyHour": "1時間ごと",
-        "daily9am": "毎日 午前9時",
-        "daily6pm": "毎日 午後6時",
-        "weeklyMon": "毎週 (月曜 午前9時)",
-        "monthly1st": "毎月 (1日 午前9時)"
+        "everyHour": "1時間ごと"
     },
     "toast": {
         "created": "タスクを作成しました",
@@ -114,7 +115,7 @@
         "failedResolveDeliveryTarget": "既定の送信先を解決できませんでした",
         "discordIdRequired": "DiscordチャンネルIDを入力してください",
         "scheduleRequired": "スケジュールを選択または入力してください",
-        "schedulePast": "選択した時刻は過去です。未来の時刻を選択してください。"
+        "schedulePast": "現在より後の時刻を選択してください"
     },
     "schedule": {
         "everySeconds": "{{count}}秒ごと",
@@ -138,5 +139,11 @@
         "fri": "金曜日",
         "sat": "土曜日"
     },
-    "filteredEmpty": "条件に一致するタスクはありません"
+    "filteredEmpty": "条件に一致するタスクはありません",
+    "failedEmpty": "前回の実行に失敗したタスクはありません",
+    "date": {
+        "today": "今日",
+        "tomorrow": "明日",
+        "yesterday": "昨日"
+    }
 }
