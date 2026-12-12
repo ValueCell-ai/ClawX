@@ -82,9 +82,9 @@ test.describe('Channels account ID validation', () => {
     await expect(page.getByTestId('channel-account-feishu-default').getByRole('combobox')).toHaveCSS('font-size', '14px');
 
     await page.getByRole('button', { name: /Add Account|account\.add/i }).click();
-    await expect(page.getByText(/Configure Feishu \/ Lark|dialog\.configureTitle/)).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Feishu / Lark' })).toBeVisible();
 
-    const title = page.getByRole('heading', { name: /Configure Feishu \/ Lark|dialog\.configureTitle/ });
+    const title = page.getByRole('heading', { name: 'Add Account' });
     await expect(title).toHaveCSS('font-size', '20px');
     await expect(title).toHaveCSS('font-weight', '500');
 

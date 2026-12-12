@@ -58,7 +58,7 @@ test.describe('Plugin channel activation status', () => {
     await completeSetup(page);
     await navigateToSection(page, 'channels');
     await expect(page.getByTestId('channels-page')).toBeVisible();
-    await expect(page.getByTestId('channel-status-dingtalk')).toHaveText(/Connecting|连接中|接続中|Подключение/);
-    await expect(page.getByTestId('channel-status-dingtalk')).not.toHaveText(/Disconnected|未连接|未接続|Отключён/);
+    await expect(page.getByTestId('channel-status-dingtalk-default')).toHaveText(/Connecting|连接中|接続中|Подключение/);
+    await expect(page.getByTestId('channel-status-dingtalk-default')).not.toHaveText(/Disconnected|未连接|未接続|Отключён/);
   });
 });

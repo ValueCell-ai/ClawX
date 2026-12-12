@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Channels } from '@/pages/Channels/index';
+import enChannels from '@shared/i18n/locales/en/channels.json';
 import { CHANNEL_META, SUPPORTED_CHANNEL_TYPES } from '@shared/types/channel';
 
 const hostApiCallMock = vi.fn();
@@ -72,7 +74,10 @@ vi.mock('@/lib/host-events', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string) => {
+      const [, type] = /^meta\.(\w+)\.name$/.exec(key) ?? [];
+      return type ? enChannels.meta[type as keyof typeof enChannels.meta].name : key;
+    },
   }),
 }));
 
@@ -92,6 +97,10 @@ function createDeferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+function renderChannels() {
+  return render(<Channels />, { wrapper: TooltipProvider });
 }
 
 describe('Channels page status refresh', () => {
@@ -188,11 +197,11 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     await waitFor(() => {
       expect(screen.getByText('Feishu / Lark')).toBeInTheDocument();
-      expect(screen.getByText('Telegram')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'account.add' })).toBeInTheDocument();
     });
     for (const channelType of unsupportedChannelTypes) {
       expect(screen.queryByText(channelType, { exact: true })).not.toBeInTheDocument();
@@ -249,7 +258,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     await waitFor(() => {
       expect(screen.getByText('Feishu / Lark')).toBeInTheDocument();
@@ -258,7 +267,7 @@ describe('Channels page status refresh', () => {
     fireEvent.click(screen.getByRole('button', { name: 'account.add' }));
 
     await waitFor(() => {
-      expect(screen.getByText('dialog.configureTitle')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'account.add' })).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText('account.customIdLabel'), {
@@ -282,23 +291,20 @@ describe('Channels page status refresh', () => {
     expect(saveCalls).toHaveLength(0);
   });
 
-  it('uses a config-only refresh immediately after a channel save', async () => {
+  it('saves QQ Bot without online validation and immediately refreshes the configuration', async () => {
     subscribeHostEventMock.mockImplementation(() => vi.fn());
     hostApiCallMock.mockImplementation(async (path: string) => {
       if (path === 'channels.accounts') {
         return { success: true, channels: [] };
       }
       if (path === 'agents.list') return { success: true, agents: [] };
-      if (path === 'channels.validateCredentials') {
-        return { success: true, valid: true, warnings: [] };
-      }
       if (path === 'channels.saveConfig') {
         return { success: true, activationPending: true };
       }
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     await screen.findByRole('button', { name: /QQ Bot/ });
     hostApiCallMock.mockClear();
 
@@ -312,8 +318,9 @@ describe('Channels page status refresh', () => {
     fireEvent.click(screen.getByRole('button', { name: 'dialog.saveAndConnect' }));
 
     await waitFor(() => {
-      expect(screen.queryByText('dialog.configureTitle')).not.toBeInTheDocument();
+      expect(screen.queryByText('dialog.addTitle')).not.toBeInTheDocument();
     });
+    expect(hostApiCallMock.mock.calls.some(([path]) => path === 'channels.validateCredentials')).toBe(false);
     const postSaveAccountCalls = hostApiCallMock.mock.calls.filter(
       ([path]) => path === 'channels.accounts',
     );
@@ -353,9 +360,10 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'DingTalk' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByTestId('dingtalk-workspace-reset'));
-    fireEvent.click(screen.getByRole('button', { name: 'account.resetWorkspaceAuthConfirmAction' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'account.resetWorkspaceAuthConfirmAction' }));
 
     await waitFor(() => {
       expect(hostApiCallMock).toHaveBeenCalledWith(
@@ -402,7 +410,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     fireEvent.click(await screen.findByTestId('dingtalk-workspace-authorize'));
 
     expect(await screen.findByTestId('dingtalk-workspace-auth')).toBeInTheDocument();
@@ -426,7 +434,6 @@ describe('Channels page status refresh', () => {
     hostApiCallMock.mockImplementation(async (path: string) => {
       if (path === 'channels.accounts') return { success: true, channels: [] };
       if (path === 'agents.list') return { success: true, agents: [] };
-      if (path === 'channels.validateCredentials') return { success: true, valid: true, warnings: [] };
       if (path === 'channels.saveConfig') return { success: true };
       if (path === 'channels.dingtalkWorkspaceAuthStatus') return { success: true, status: 'needs_auth' };
       if (path === 'channels.dingtalkWorkspaceAuthStart') {
@@ -443,7 +450,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     fireEvent.click(await screen.findByRole('button', { name: /DingTalk/ }));
     fireEvent.change(document.getElementById('clientId') as HTMLInputElement, {
       target: { value: 'ding-client-id' },
@@ -486,7 +493,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     fireEvent.click(await screen.findByRole('button', { name: /Feishu/ }));
     fireEvent.change(document.getElementById('appId') as HTMLInputElement, {
       target: { value: 'cli_a8cf7d97fbb8d00d' },
@@ -506,7 +513,7 @@ describe('Channels page status refresh', () => {
       }],
     ]);
     expect(hostApiCallMock.mock.calls.filter(([path]) => path === 'channels.saveConfig')).toHaveLength(0);
-    expect(screen.getByText('dialog.configureTitle')).toBeInTheDocument();
+    expect(screen.getByText('dialog.addTitle')).toBeInTheDocument();
   });
 
   it('removes a channel optimistically before the host delete settles', async () => {
@@ -535,14 +542,14 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'account.appActions' }), { key: 'ArrowDown' });
+    renderChannels();
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Feishu / Lark' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'account.deleteChannel' }));
     fireEvent.click(await screen.findByTestId('confirm-dialog-confirm-button'));
 
     await waitFor(() => {
       expect(screen.queryByTestId('confirm-dialog-confirm-button')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'account.appActions' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('channel-group-feishu')).not.toBeInTheDocument();
     });
     expect(toastSuccessMock).not.toHaveBeenCalled();
 
@@ -581,13 +588,13 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
-    fireEvent.keyDown(await screen.findByRole('button', { name: 'account.appActions' }), { key: 'ArrowDown' });
+    renderChannels();
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Feishu / Lark' }), { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'account.deleteChannel' }));
     fireEvent.click(await screen.findByTestId('confirm-dialog-confirm-button'));
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'account.appActions' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('channel-group-feishu')).not.toBeInTheDocument();
     });
     await act(async () => {
       deleteDeferred.reject(new Error('delete failed'));
@@ -604,7 +611,7 @@ describe('Channels page status refresh', () => {
         'channels.accounts',
         expect.objectContaining({ mode: 'config', probe: false }),
       );
-      expect(screen.getByRole('button', { name: 'account.appActions' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Feishu / Lark' })).toBeInTheDocument();
     });
   });
 
@@ -617,7 +624,7 @@ describe('Channels page status refresh', () => {
       return vi.fn();
     });
 
-    render(<Channels />);
+    renderChannels();
 
     await waitFor(() => {
       expect(hostApiCallMock).toHaveBeenCalledWith('channels.accounts', expect.objectContaining({ mode: 'runtime' }));
@@ -642,7 +649,7 @@ describe('Channels page status refresh', () => {
   it('refetches when the gateway transitions to running after mount', async () => {
     gatewayState.status = { state: 'starting', port: 18789 };
 
-    const { rerender } = render(<Channels />);
+    const { rerender } = renderChannels();
 
     await waitFor(() => {
       expect(hostApiCallMock).toHaveBeenCalledWith('channels.accounts', expect.objectContaining({ mode: 'runtime' }));
@@ -700,7 +707,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByText('Feishu / Lark')).toBeInTheDocument();
 
@@ -748,7 +755,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     await waitFor(() => {
       expect(screen.getByText('WeChat')).toBeInTheDocument();
@@ -757,7 +764,7 @@ describe('Channels page status refresh', () => {
     fireEvent.click(screen.getByRole('button', { name: 'account.add' }));
 
     await waitFor(() => {
-      expect(screen.getByText('dialog.configureTitle')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'account.add' })).toBeInTheDocument();
     });
 
     expect(screen.queryByLabelText('account.customIdLabel')).not.toBeInTheDocument();
@@ -813,7 +820,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByText('Feishu / Lark')).toBeInTheDocument();
 
@@ -848,7 +855,7 @@ describe('Channels page status refresh', () => {
   it('keeps filled Feishu credentials when account ID is edited', async () => {
     subscribeHostEventMock.mockImplementation(() => vi.fn());
 
-    render(<Channels />);
+    renderChannels();
 
     await waitFor(() => {
       expect(screen.getByText('Feishu / Lark')).toBeInTheDocument();
@@ -932,7 +939,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByTestId('channels-health-banner')).toBeInTheDocument();
     expect(screen.getByText('health.state.degraded')).toBeInTheDocument();
@@ -983,7 +990,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByText('Feishu / Lark')).toBeInTheDocument();
     expect(screen.queryByTestId('channels-health-banner')).not.toBeInTheDocument();
@@ -1032,7 +1039,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     expect(await screen.findByTestId('channels-health-banner')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('channels-toggle-diagnostics'));
@@ -1085,7 +1092,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
     expect(await screen.findByTestId('channels-health-banner')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('channels-restart-gateway'));
@@ -1152,7 +1159,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByTestId('channels-health-banner')).toBeInTheDocument();
 
@@ -1222,7 +1229,7 @@ describe('Channels page status refresh', () => {
       throw new Error(`Unexpected host API path: ${path}`);
     });
 
-    render(<Channels />);
+    renderChannels();
 
     expect(await screen.findByTestId('channels-health-banner')).toBeInTheDocument();
     expect(screen.getByText(`health.reasons.${reason}`)).toBeInTheDocument();

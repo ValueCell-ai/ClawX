@@ -2,19 +2,19 @@
     "title": "消息遥控",
     "subtitle": "通过微信、飞书等应用与 ClawX 对话，交办任务、接收结果",
     "refresh": "刷新",
-    "addChannel": "连接消息应用",
+    "addChannel": "添加应用",
     "stats": {
         "total": "应用总数"
     },
     "gatewayWarning": "本地服务尚未启动，启动后即可连接消息应用",
     "availableChannels": "可用消息应用",
-    "supportedChannels": "添加消息应用",
+    "emptyChannels": "暂无已连接的应用，选择一个以开始",
     "pluginBadge": "插件",
     "available": "可用消息应用",
     "availableDesc": "连接一个新的消息应用",
-    "configured": "已连接的应用",
+    "configured": "已配置的应用",
     "configuredBadge": "已配置",
-    "deleteConfirm": "确定要从 ClawX 移除此应用及其所有账号吗？",
+    "deleteConfirm": "确定要移除 {{app}} 及其所有账号吗？",
     "toast": {
         "whatsappConnected": "WhatsApp 连接成功",
         "whatsappFailed": "WhatsApp 连接失败: {{error}}",
@@ -32,11 +32,15 @@
         "dingtalkWorkspaceAuthReset": "已取消钉钉办公能力授权",
         "dingtalkWorkspaceAuthResetFailed": "无法取消钉钉办公能力授权"
     },
+    "columns": {
+        "app": "应用",
+        "account": "账号",
+        "status": "连接状态",
+        "actions": "操作"
+    },
     "account": {
         "add": "添加账号",
-        "linkedAccount": "已关联账号",
-        "accountActions": "账号操作",
-        "appActions": "应用操作",
+        "actions": "账号操作",
         "edit": "编辑配置",
         "authorizeWorkspace": "授权办公能力",
         "resetWorkspaceAuth": "取消办公授权",
@@ -44,16 +48,15 @@
         "resetWorkspaceAuthConfirmAction": "取消授权",
         "delete": "删除账号",
         "deleteChannel": "移除应用",
-        "deleteConfirm": "确定要删除该账号吗？",
-        "bindAgentLabel": "交给哪位助手",
+        "deleteConfirm": "确定要删除 {{app}} 账号「{{account}}」吗？",
+        "bindAgentLabel": "交给助手",
         "unassigned": "未绑定",
         "mainAccount": "主账号",
         "customIdLabel": "账号 ID",
         "customIdPlaceholder": "例如：feishu-sales-bot",
-        "customIdHint": "使用小写账号 ID（字母、数字、连字符、下划线）来区分同一应用下的多个账号",
+        "customIdHint": "支持小写字母、数字、连字符和下划线",
         "invalidId": "账号 ID 不能为空",
         "invalidCanonicalId": "账号 ID 仅支持小写字母、数字、连字符和下划线；必须以字母或数字开头，且最长 64 个字符",
-        "idLabel": "ID: {{id}}",
         "connectionStatus": {
             "connected": "已连接",
             "connecting": "连接中",
@@ -61,26 +64,22 @@
             "disconnected": "未连接",
             "error": "连接失败"
         },
-        "accountIdExists": "账号 ID {{accountId}} 已存在"
+        "accountIdExists": "账号 ID {{accountId}} 已存在",
+        "rescan": "重新扫码"
     },
     "dialog": {
         "updateTitle": "更新 {{name}}",
         "configureTitle": "配置 {{name}}",
-        "addTitle": "连接消息应用",
-        "existingDesc": "更新您现有的配置",
-        "selectDesc": "选择要配置的应用类型",
+        "addTitle": "添加应用",
+        "prerequisites": "前置条件",
         "qrCode": "二维码",
         "token": "令牌",
-        "scanQR": "使用 {{name}} 扫描此二维码",
-        "feishuSetupHint": "在飞书或 Lark 开放平台创建应用并启用机器人，再填入 App ID 和 App Secret",
-        "whatsappSetupHint": "生成二维码后，用手机上的 WhatsApp 扫码连接 ClawX",
+        "scanQR": "请使用 {{name}} 扫描此二维码",
+        "wechatScanHint": "请使用微信扫描此二维码",
         "whatsappScanHint": "在手机 WhatsApp 中打开「已关联的设备」→「关联设备」，扫描下方二维码",
-        "refreshCode": "刷新代码",
+        "refreshCode": "刷新二维码",
         "loadingConfig": "正在加载配置...",
-        "howToConnect": "如何连接",
-        "viewDocs": "查看文档",
-        "channelName": "应用名称",
-        "channelNamePlaceholder": "我的 {{name}}",
+        "viewDocs": "接入指南",
         "credentialsVerified": "凭证已验证",
         "validationFailed": "验证失败",
         "warnings": "警告",
@@ -91,13 +90,12 @@
         "generateQRCode": "生成二维码",
         "updateAndReconnect": "更新并重新连接",
         "saveAndConnect": "保存并连接",
-        "envVar": "环境变量: {{var}}",
         "dingtalkWorkspaceAuthTitle": "授权钉钉办公能力",
-        "dingtalkWorkspaceAuthDescription": "机器人已连接。授权后可使用日历、文档、待办等钉钉办公能力；此步骤不会影响基础聊天",
+        "dingtalkWorkspaceAuthDescription": "机器人已连接，授权后可使用日历、文档、待办等钉钉办公能力；此步骤不会影响基础聊天",
         "dingtalkWorkspaceAuthStarting": "正在准备安全的钉钉授权…",
         "dingtalkWorkspaceAuthCodeHint": "请在钉钉授权页面确认以下授权码：",
         "dingtalkWorkspaceAuthOpen": "打开钉钉授权",
-        "dingtalkWorkspaceAuthWaiting": "正在等待授权。你也可以暂时跳过，仅使用聊天功能",
+        "dingtalkWorkspaceAuthWaiting": "正在等待授权；你也可以暂时跳过，仅使用聊天功能",
         "dingtalkWorkspaceAuthSkip": "暂不授权",
         "dingtalkWorkspaceAuthStart": "立即授权",
         "dingtalkWorkspaceAuthRetry": "重试",
@@ -118,8 +116,10 @@
         "validationErrors": {
             "feishuAppIdRequired": "请填写 App ID",
             "feishuAppSecretRequired": "请填写 App Secret",
-            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同。请到飞书开发者后台 → 凭证与基础信息 复制 App Secret"
-        }
+            "feishuAppSecretEqualsAppId": "App Secret 与 App ID 相同，请到飞书开发者后台 → 凭证与基础信息 复制 App Secret"
+        },
+        "rescanTitle": "重新扫码连接 {{name}}",
+        "appGuide": "{{name}} 接入指南"
     },
     "health": {
         "state": {
@@ -136,14 +136,14 @@
             "gateway_not_running": "网关当前未运行",
             "gateway_error": "网关当前处于错误状态",
             "runtime_error": "频道运行时返回了错误",
-            "dingtalk_dws_missing": "聊天可用。日历、文档等办公技能需要已随包提供的钉钉工作台 CLI（dws）",
-            "dingtalk_dws_auth_required": "聊天可用。日历、文档等办公技能还需要完成钉钉工作台授权"
+            "dingtalk_dws_missing": "聊天可用，日历、文档等办公技能需要已随包提供的钉钉工作台 CLI（dws）",
+            "dingtalk_dws_auth_required": "聊天可用，日历、文档等办公技能还需要完成钉钉工作台授权"
         },
         "recovery": {
             "verifying": "ClawX 正在验证网关响应",
             "restart-pending": "ClawX 正在等待重启其网关",
             "restart-executing": "ClawX 正在重启其网关",
-            "external-unavailable": "外部管理的网关当前不可用。ClawX 正在重连；如有需要，请使用“重启网关”"
+            "external-unavailable": "外部管理的网关当前不可用，ClawX 正在重连；如有需要，请使用“重启网关”"
         },
         "restartGateway": "重启网关",
         "copyDiagnostics": "复制诊断快照",
@@ -157,28 +157,24 @@
     },
     "meta": {
         "telegram": {
+            "name": "Telegram",
             "description": "使用 @BotFather 提供的机器人令牌连接 Telegram",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/TjiGwxsMWi7hpDkDAQBc0ydMnEf#PL8ndvsEwoYVWIx1T4mcB1EvnSb",
             "fields": {
                 "botToken": {
                     "label": "机器人令牌",
-                    "placeholder": "123456:ABC-DEF..."
+                    "placeholder": "123456:ABC-DEF...",
+                    "description": "向 @BotFather 发送 /newbot 以获取"
                 },
                 "allowedUsers": {
                     "label": "允许的用户 ID",
                     "placeholder": "例如 123456789, 987654321",
-                    "description": "允许使用机器人的用户 ID 列表（逗号分隔）。出于安全考虑，此项为必填"
+                    "description": "向 @userinfobot 发送消息以获取，多个 ID 用英文逗号分隔"
                 }
-            },
-            "instructions": [
-                "打开 Telegram 并搜索 @BotFather",
-                "发送 /newbot 并按照说明操作",
-                "复制提供的机器人令牌",
-                "在下方粘贴令牌",
-                "从 @userinfobot 获取您的用户 ID 并粘贴在下方"
-            ]
+            }
         },
         "discord": {
+            "name": "Discord",
             "description": "使用开发者门户提供的机器人令牌连接 Discord",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/BkOywJYCAiYRN9k4KTTceKPMnxg#C9zjdBRT1oqZ4VxF8q7ceRxQnLk",
             "fields": {
@@ -189,44 +185,30 @@
                 "guildId": {
                     "label": "服务器 ID",
                     "placeholder": "例如 123456789012345678",
-                    "description": "限制机器人仅在特定服务器工作。右键点击服务器 → 复制服务器 ID"
+                    "description": "右键点击服务器，选择「复制服务器 ID」"
                 },
                 "channelId": {
                     "label": "频道 ID (可选)",
                     "placeholder": "例如 123456789012345678",
-                    "description": "限制机器人仅在特定频道工作。右键点击频道 → 复制频道 ID"
+                    "description": "右键点击频道，选择「复制频道 ID」；填写后仅在该频道回复"
                 }
             },
-            "instructions": [
-                "前往 Discord 开发者门户 → Applications → New Application",
-                "在 Bot 部分：添加 Bot，然后复制 Bot Token",
-                "在 Bot → Privileged Gateway Intents 中启用 Message Content Intent 和 Server Members Intent",
-                "在 OAuth2 → URL Generator：选择 \"bot\" + \"applications.commands\"，添加消息权限",
-                "使用生成的 URL 邀请机器人加入您的服务器",
-                "在下方粘贴机器人令牌"
-            ]
+            "prerequisites": "启用 Message Content Intent 和 Server Members Intent，邀请机器人加入服务器"
         },
         "whatsapp": {
+            "name": "WhatsApp",
             "description": "在 WhatsApp 给 ClawX 交办任务、接收结果",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/ES7fwUfH8iGl8FkHYfFcyWB3n4d#doxcnsDDFbeEzqgjN6HSlyonLvc",
-            "instructions": [
-                "在手机上打开 WhatsApp",
-                "前往 设置 > 已关联设备 >包含连接设备",
-                "扫描下方显示的二维码",
-                "系统将自动识别您的手机号"
-            ]
+            "setupHint": "用手机上的 WhatsApp 扫码连接"
         },
         "wechat": {
+            "name": "微信",
             "description": "通过腾讯官方 OpenClaw 插件扫码连接个人微信",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GHYZwuPCriF0gWkXwkFcJ9zon3b",
-            "instructions": [
-                "点击生成二维码，ClawX 会在 OpenClaw 中安装并启用官方微信插件",
-                "使用微信扫描下方二维码，并在手机上确认连接",
-                "连接成功后，微信里会自动出现新的「微信 ClawBot」对话",
-                "之后可再次通过扫码流程添加更多微信账号，或重新连接已有账号"
-            ]
+            "setupHint": "首次生成二维码时会安装并启用官方微信插件"
         },
         "dingtalk": {
+            "name": "钉钉",
             "description": "连接钉钉机器人，聊天并处理办公任务",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/Y5eNwiSiZidkLskrwtJc1rUln0b#doxcnr8KfaA2mNPeQUeHO83eDPh",
             "fields": {
@@ -239,14 +221,10 @@
                     "placeholder": "您的应用密钥"
                 }
             },
-            "instructions": [
-                "ClawX 会安装官方钉钉连接器，并继续使用现有的 dingtalk 频道身份",
-                "在钉钉开发者后台创建企业内部应用并开启 Stream 模式",
-                "填写 Client ID (AppKey) 和 Client Secret (AppSecret)",
-                "聊天可立即使用；日历、文档和待办需要完成钉钉工作台授权（dws）"
-            ]
+            "prerequisites": "为企业内部应用启用 Stream 模式；日历和文档需另行授权"
         },
         "feishu": {
+            "name": "飞书 / Lark",
             "description": "连接飞书或 Lark 机器人",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GKn8wOvHnibpPNkNkPzcAvGlnzK#Py88dTltfoJc1jxAhIBcW3Pkn7b",
             "fields": {
@@ -259,15 +237,10 @@
                     "placeholder": "您的应用密钥"
                 }
             },
-            "instructions": [
-                "前往 飞书开放平台 (open.feishu.cn) 并创建企业自建应用",
-                "在应用详情页获取 App ID 和 App Secret 并填入下方",
-                "确保应用已开通“机器人”能力",
-                "保存配置后，根据网关提示扫码完成机器人创建",
-                "详细步骤请参考飞书官方文档"
-            ]
+            "prerequisites": "在飞书或 Lark 开放平台启用机器人"
         },
         "wecom": {
+            "name": "企业微信",
             "description": "连接企业微信机器人",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/JTGnwoV0RixKPtkr4w7c7gpAnDc",
             "fields": {
@@ -280,13 +253,10 @@
                     "placeholder": "您的企业微信机器人 Secret"
                 }
             },
-            "instructions": [
-                "您可以在企业微信管理后台创建应用并获取配置信息",
-                "确保已启用接收消息服务器配置",
-                "填写 Bot ID（可选企业 ID 或者直接使用机器人专属 ID）及 Secret 即可建立连接"
-            ]
+            "prerequisites": "在企业微信管理后台开启消息接收"
         },
         "qqbot": {
+            "name": "QQ 机器人",
             "description": "连接 QQ 机器人频道",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/KPIJwlyiGiupMrkiS9ice39Zn2c",
             "fields": {
@@ -298,13 +268,7 @@
                     "label": "Client Secret",
                     "placeholder": "您的 QQ 机器人 Client Secret"
                 }
-            },
-            "instructions": [
-                "前往 QQ 机器人开放平台注册应用",
-                "获取 App ID 和 Client Secret",
-                "在下方填写凭证信息"
-            ]
+            }
         }
-    },
-    "viewDocs": "查看文档"
+    }
 }

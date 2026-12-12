@@ -527,9 +527,11 @@ modes rather than adding a new color for each page:
   concise text when it changes a decision, communicates a limitation, explains
   an empty state or helps recover from an error. Do not repeat a tab label as a
   second heading; a useful subtitle may remain.
-- In Chinese copy, separate Chinese text and Latin words or numerals with spaces
-  where appropriate, and do not end strings with a trailing 句号; questions keep
-  ？ and trailing ellipses keep …. English, Japanese and Russian follow their
+- In Chinese UI copy, separate Chinese text and Latin words or numerals with
+  spaces where appropriate. Omit full stops (`。` and `．`) both at the end
+  and between clauses. Use `，` for closely linked clauses and `；` for distinct
+  related points. Keep `？` for questions and `…` for ellipses.
+  English, Japanese and Russian follow their
   natural sentence punctuation. Preserve the original names and descriptions
   supplied by skills and providers; do not introduce display aliases that
   require special mappings. All surrounding UI text follows the existing
@@ -634,6 +636,13 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
 - Configuration dialogs use the shared bounded header/body/footer layout, with
   the standard `max-w-xl` width. Content-heavy readers may need more room;
   choose a purposeful shared variant rather than per-provider layouts.
+- When no apps are configured, Messaging remote shows one prompt above the
+  cards. Each card pairs a 32px brand `ChannelLogo` with the app name. The whole
+  card opens setup. Configured accounts share one list grouped by app, with
+  a 24px brand logo per group and aligned account, status and assistant
+  columns. On narrow layouts, put the app above its rows and label each
+  assistant picker inline. Keep brand colors in both themes. Compact pickers
+  and sidebar chips use the monochrome default.
 - Avoid stacking modal dialogs. Skill-detail files use the existing right drawer
   and shared reader, with focus returning to their opener. Assistant files embed
   that same reader beside their file tree without opening another overlay.

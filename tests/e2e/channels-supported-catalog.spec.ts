@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { I18N_RESOURCES } from '../../shared/i18n/resources';
 import { navigateToSection } from './fixtures/navigation';
 import { completeSetup, expect, test } from './fixtures/electron';
 
@@ -21,6 +22,15 @@ const channelsResponse = {
       status: 'connected',
       accounts: [],
     },
+    {
+      channelType: 'wechat',
+      defaultAccountId: 'alpha-im-bot',
+      status: 'connected',
+      accounts: [
+        { accountId: 'alpha-im-bot', name: 'alpha-im-bot', configured: true, status: 'connected', isDefault: true },
+        { accountId: 'beta-im-bot', name: 'Marketing', configured: true, status: 'disconnected', isDefault: false },
+      ],
+    },
     ...unsupportedChannelTypes.map((channelType) => ({
       channelType,
       defaultAccountId: 'default',
@@ -39,11 +49,9 @@ const channelsResponse = {
 function measureSetupLayout(dialog: Locator) {
   return dialog.evaluate((element) => {
     const footer = element.querySelector('footer');
-    if (!footer) throw new Error('Missing channel setup footer');
     return {
-      width: element.offsetWidth,
-      footerWidth: footer.offsetWidth,
-      footerInset: element.offsetHeight - footer.offsetTop - footer.offsetHeight,
+      size: { width: element.offsetWidth, height: element.offsetHeight },
+      footerInset: footer ? element.offsetHeight - footer.offsetTop - footer.offsetHeight : null,
     };
   });
 }
@@ -91,45 +99,112 @@ test.describe('ClawX supported channel catalog', () => {
     const channelsPage = page.getByTestId('channels-page');
     await expect(channelsPage).toBeVisible();
     await expect(channelsPage.getByText('Feishu / Lark')).toBeVisible();
-    await expect(channelsPage.getByText('Telegram', { exact: true })).toBeVisible();
-    await expect(channelsPage.getByRole('button', { name: /Feishu \/ Lark/ }).getByText('Plugin', { exact: true })).toHaveCount(0);
+    await expect(channelsPage.getByText('Telegram', { exact: true })).toHaveCount(0);
+    const alpha = page.getByTestId('channel-account-wechat-alpha-im-bot');
+    await expect(alpha.getByText('alpha-im-bot')).toHaveCSS('font-size', '14px');
+    await expect(alpha.getByText('Connected', { exact: true })).toBeVisible();
+    const beta = page.getByTestId('channel-account-wechat-beta-im-bot');
+    await expect(beta.getByText('Marketing')).toBeVisible();
+    await expect(beta.getByText('beta-im-bot')).toBeVisible();
+    await expect(beta.getByText('Disconnected', { exact: true })).toBeVisible();
+    await alpha.getByRole('button', { name: 'Scan again' }).click();
+    const scan = page.getByRole('dialog', { name: 'Reconnect WeChat' });
+    await expect(scan.getByRole('button', { name: 'Generate QR Code' })).toBeVisible();
+    await expect(scan.locator('footer').getByRole('link', { name: 'WeChat setup guide' })).toBeVisible();
+    await scan.getByRole('button', { name: 'Close' }).click();
+    await expect(scan).toBeHidden();
 
-    for (const channelType of unsupportedChannelTypes) {
-      await expect(channelsPage.getByText(channelType, { exact: true })).toHaveCount(0);
-      await expect(channelsPage.getByText(`unsupported-${channelType}`)).toHaveCount(0);
-    }
-
-    const telegram = channelsPage.getByRole('button', { name: /Telegram/ });
-    await telegram.click();
-    const telegramDialog = page.getByRole('dialog', { name: 'Configure Telegram' });
-    const setupLayout = await measureSetupLayout(telegramDialog);
-    expect(setupLayout.footerInset).toBe(0);
-    await expect(telegramDialog.locator('footer').getByRole('button', { name: 'View Documentation' })).toBeVisible();
-    await telegramDialog.getByRole('button', { name: 'Close' }).click();
-    await expect(telegram).toBeFocused();
-
-    const feishu = channelsPage.getByTestId('channel-group-feishu').getByRole('button', { name: 'Add Account' });
+    const feishu = channelsPage.getByTestId('channel-group-feishu').getByRole('button', { name: 'Feishu / Lark' });
     await feishu.click();
+    await page.getByRole('menuitem', { name: 'Add Account' }).click();
     const feishuDialog = page.getByRole('dialog', { name: 'Configure Feishu / Lark' });
-    expect(await measureSetupLayout(feishuDialog)).toEqual(setupLayout);
-    await expect(feishuDialog.locator('footer').getByRole('button', { name: 'View Documentation' })).toBeVisible();
+    await expect(feishuDialog.getByRole('button', { name: 'Validate Configuration' })).toBeVisible();
+    expect((await measureSetupLayout(feishuDialog)).footerInset).toBe(0);
+    const guides = I18N_RESOURCES.en.channels.meta;
+    await expect(feishuDialog.locator('footer').getByRole('link', { name: 'Feishu / Lark setup guide' })).toHaveAttribute('href', guides.feishu.docsUrl);
     await feishuDialog.getByRole('button', { name: 'Close' }).click();
     await expect(feishu).toBeFocused();
 
-    const whatsapp = channelsPage.getByRole('button', { name: /WhatsApp/ });
-    await whatsapp.click();
-    const dialog = page.getByRole('dialog', { name: 'Configure WhatsApp' });
-    const footer = dialog.locator('footer');
-    expect(await measureSetupLayout(dialog)).toEqual(setupLayout);
-    await expect(footer.getByRole('button', { name: 'View Documentation' })).toBeVisible();
+    const add = channelsPage.getByRole('button', { name: 'Add Account', exact: true });
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: 'Add Account' });
+    for (const name of unsupportedChannelTypes) {
+      await expect(dialog.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+    const telegram = dialog.getByRole('button', { name: 'Telegram' });
+    const accountId = dialog.locator('#account-id');
+    await dialog.getByRole('button', { name: 'Feishu / Lark' }).click();
+    await expect(accountId).toHaveValue(/^feishu-/);
+    await accountId.fill('team-inbox');
+    await dialog.getByRole('button', { name: 'WeChat' }).click();
+    await expect(accountId).toHaveCount(0);
+    await telegram.click();
+    await expect(accountId).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Feishu / Lark' }).click();
+    await expect(accountId).toHaveValue('team-inbox');
+    const validate = dialog.getByRole('button', { name: 'Validate Configuration' });
+    for (const name of ['QQ Bot', 'DingTalk', 'WeCom']) {
+      await dialog.getByRole('button', { name, exact: true }).click();
+      await expect(validate).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Save & Connect' })).toBeVisible();
+    }
+    await telegram.click();
+    await expect(validate).toBeVisible();
+    const guide = dialog.getByRole('link', { name: 'Telegram setup guide' });
+    await expect(guide).toHaveAttribute('href', guides.telegram.docsUrl);
+    await expect(guide).toHaveCSS('border-top-style', 'solid');
+    await expect(guide).toHaveCSS('border-top-width', '1px');
+    await expect(dialog.getByText(/TELEGRAM_BOT_TOKEN/)).toHaveCount(0);
+    await expect(dialog.getByText(/@BotFather/)).toBeVisible();
+    await expect(dialog.getByText(/@userinfobot/)).toBeVisible();
+    await expect(dialog.locator('#allowedUsers')).toHaveAccessibleDescription(/@userinfobot/);
+    const setupLayout = await measureSetupLayout(dialog);
+    expect(setupLayout.footerInset).toBe(0);
+    await dialog.locator('#botToken').fill('telegram-draft');
+    await dialog.getByRole('button', { name: 'Discord' }).click();
+    await expect(validate).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Discord setup guide' })).toHaveAttribute('href', guides.discord.docsUrl);
+    await expect(dialog.getByRole('region', { name: 'Before you connect' })).toContainText(guides.discord.prerequisites);
+    await expect(dialog.getByText(guides.discord.fields.guildId.description)).toBeVisible();
+    await expect(dialog.getByText(guides.discord.fields.channelId.description)).toBeVisible();
+    await expect(dialog.locator('#token')).toHaveValue('');
+    await telegram.click();
+    await expect(dialog.locator('#botToken')).toHaveValue('telegram-draft');
+    await dialog.getByRole('button', { name: 'WhatsApp' }).click();
+    const detail = dialog.getByTestId('channel-setup-detail');
+    const qrLayout = { size: setupLayout.size, footerInset: null };
+    expect(await measureSetupLayout(dialog)).toEqual(qrLayout);
+    await expect(dialog.getByRole('link', { name: 'WhatsApp setup guide' })).toHaveAttribute('href', guides.whatsapp.docsUrl);
+    await expect(dialog.getByRole('heading', { name: 'Before you connect' })).toHaveCount(0);
     await expect(dialog.getByText(/Linked devices/)).toHaveCount(0);
-    await footer.getByRole('button', { name: 'Generate QR Code' }).click();
+    await detail.getByRole('button', { name: 'Generate QR Code' }).click();
     await expect(dialog.getByRole('img', { name: 'Scan this QR code with WhatsApp' })).toBeVisible();
     await expect(dialog.getByText(/Linked devices.*Link a device/)).toBeVisible();
+    expect(await measureSetupLayout(dialog)).toEqual(qrLayout);
+    await expect(detail.getByRole('button', { name: 'Refresh QR code' })).toBeVisible();
+    await telegram.click();
+    await expect(dialog.locator('#botToken')).toHaveValue('telegram-draft');
     expect(await measureSetupLayout(dialog)).toEqual(setupLayout);
-    await expect(footer.getByRole('button', { name: 'Refresh Code' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
-    await expect(whatsapp).toBeFocused();
+    await expect(add).toBeFocused();
+
+    await navigateToSection(page, 'general');
+    await page.getByRole('button', { name: '中文', exact: true }).click();
+    await navigateToSection(page, 'channels');
+    await expect(channelsPage.getByRole('button', { name: '微信', exact: true })).toBeVisible();
+    await expect(channelsPage.getByRole('button', { name: '飞书 / Lark', exact: true })).toBeVisible();
+    await channelsPage.getByRole('button', { name: '添加账号', exact: true }).click();
+    const localizedDialog = page.getByRole('dialog', { name: '添加账号' });
+    await localizedDialog.getByRole('button', { name: 'Telegram' }).click();
+    await expect(localizedDialog.locator('#botToken')).toHaveAccessibleDescription(I18N_RESOURCES.zh.channels.meta.telegram.fields.botToken.description);
+    for (const name of ['钉钉', '企业微信', 'QQ 机器人']) {
+      await localizedDialog.getByRole('button', { name, exact: true }).click();
+      await expect(localizedDialog.getByRole('heading', { name, exact: true })).toBeVisible();
+      await expect(localizedDialog.getByRole('link', { name: `${name} 接入指南` })).toBeVisible();
+      if (name === '企业微信') {
+        await expect(localizedDialog.getByRole('region', { name: '前置条件' })).toContainText('在企业微信管理后台开启消息接收');
+      }
+    }
   });
 });

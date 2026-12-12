@@ -18,7 +18,7 @@
       "missingBinary": "内置驱动文件缺失，请重新安装 ClawX",
       "missingBinaryDev": "开发环境缺少驱动",
       "permissions": "缺少 macOS 权限",
-      "startupFailed": "驱动启动失败。详细原因见应用日志",
+      "startupFailed": "驱动启动失败，详细原因见应用日志",
       "exited": "驱动意外退出",
       "stopFailed": "驱动清理失败，请重启 ClawX 后再继续"
     },
@@ -29,7 +29,7 @@
     "granted": "已授权",
     "notGranted": "未授权",
     "permissionHint": "授权后请重启 ClawX",
-    "permissionRequestIncomplete": "权限仍未授予。请在「系统设置 → 隐私与安全性」为列表中的对应应用授权，然后重启 ClawX",
+    "permissionRequestIncomplete": "权限仍未授予，请在「系统设置 → 隐私与安全性」为列表中的对应应用授权，然后重启 ClawX",
     "request": "请求权限",
     "error": "操作未完成，请重试"
   },

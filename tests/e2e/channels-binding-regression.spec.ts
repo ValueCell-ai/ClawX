@@ -109,7 +109,7 @@ test.describe('Channels binding regression', () => {
     await expect(feishuGroupHeader).toContainText(/Connected|已连接|接続済み|Подключён/);
 
     await page.getByRole('button', { name: /Add Account|添加账号|アカウントを追加/ }).click();
-    await expect(page.getByText(/Configure Feishu \/ Lark|dialog\.configureTitle/)).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add Account' })).toBeVisible();
 
     const accountIdInput = page.locator('#account-id');
     const newAccountId = await accountIdInput.inputValue();
@@ -118,11 +118,12 @@ test.describe('Channels binding regression', () => {
     await page.locator('#appSecret').fill('secret_test');
 
     await page.getByRole('button', { name: /Save & Connect|dialog\.saveAndConnect/ }).click();
-    await expect(page.getByText(/Configure Feishu \/ Lark|dialog\.configureTitle/)).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Add Account' })).toBeHidden();
 
     const newAccountRow = page.getByTestId(`channel-account-feishu-${newAccountId}`);
     await expect(newAccountRow).toBeVisible();
-    const bindingSelect = newAccountRow.getByRole('combobox');
+    await expect(page.getByTestId('channels-page').getByText('Handled by', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    const bindingSelect = newAccountRow.getByRole('combobox', { name: 'Handled by' });
     await expect(bindingSelect).toHaveAttribute('value', '');
 
     await selectValue(bindingSelect, 'code');

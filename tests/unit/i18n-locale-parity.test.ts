@@ -137,7 +137,7 @@ function collectLeafEntries(obj: JsonValue, prefix = '', out: Array<[string, str
     out.push([prefix, obj]);
     return out;
   }
-  if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  if (obj === null || typeof obj !== 'object') return out;
   for (const [key, value] of Object.entries(obj)) {
     collectLeafEntries(value, prefix ? `${prefix}.${key}` : key, out);
   }
@@ -281,23 +281,14 @@ describe('i18n locale parity', () => {
     }
   });
 
-  // Chinese UI copy never carries a trailing 句号: description-style strings end
-  // unpunctuated, questions keep ？ and trailing ellipses keep …. English,
-  // Japanese and Russian follow their natural sentence punctuation.
-  it.each(locales.filter((l) => l === 'zh'))(
-    'locale "%s" has no trailing 句号 in its copy',
-    (locale) => {
-      const offenders: string[] = [];
-      for (const namespace of listNamespaces(locale)) {
-        const entries = collectLeafEntries(readJson(path.join(LOCALES_DIR, locale, `${namespace}.json`)));
-        for (const [key, value] of entries) {
-          const trimmed = value.trim();
-          if (trimmed.endsWith('。') || trimmed.endsWith('．')) {
-            offenders.push(`${namespace}.${key}`);
-          }
-        }
+  it('omits full stops both within and at the end of Chinese UI copy', () => {
+    const offenders: string[] = [];
+    for (const namespace of listNamespaces('zh')) {
+      const entries = collectLeafEntries(readJson(path.join(LOCALES_DIR, 'zh', `${namespace}.json`)));
+      for (const [key, value] of entries) {
+        if (/[。．]/u.test(value)) offenders.push(`${namespace}.${key}`);
       }
-      expect(offenders).toEqual([]);
-    },
-  );
+    }
+    expect(offenders).toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Loader2, Plug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -48,39 +48,7 @@ export function ModelServiceIcon({ provider, alt = '', fallback, className }: {
   );
 }
 
-export function ModelConfigOption({ selected, icon, children, ...props }: Omit<ComponentPropsWithoutRef<typeof Button>, 'variant' | 'size' | 'className'> & {
-  selected: boolean;
-  icon: ReactNode;
-}) {
-  return (
-    <Button
-      {...props}
-      type="button"
-      variant="ghost"
-      size="sm"
-      aria-pressed={selected}
-      className={cn(
-        'h-auto min-h-9 w-full justify-start gap-2 whitespace-normal px-2 py-1.5 text-left focus-visible:ring-inset focus-visible:ring-offset-0',
-        selected && 'bg-accent hover:bg-accent dark:hover:bg-accent',
-      )}
-    >
-      {icon}
-      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
-    </Button>
-  );
-}
-
-export function ModelConfigHeading({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      {icon}
-      <div className="min-w-0">
-        <h3 className="break-words text-base font-medium">{title}</h3>
-        {children}
-      </div>
-    </div>
-  );
-}
+export { SplitPanelOption as ModelConfigOption, SplitPanelHeading as ModelConfigHeading } from '@/components/ui/split-panel-layout';
 
 export function ModelConfigActions({ onCancel, cancelDisabled, label, testId, onSubmit, disabled, busy, reserveLabels, footerTestId }: {
   onCancel: () => void | Promise<void>;

@@ -66,30 +66,35 @@ test.describe('Channel deletion responsiveness', () => {
     await navigateToSection(page, 'channels');
 
     const channelsPage = page.getByTestId('channels-page');
-    const appActions = channelsPage.getByRole('button', { name: 'App actions' });
-    const accountActions = channelsPage.getByRole('button', { name: 'Account actions' });
+    const appActions = channelsPage.getByTestId('channel-group-feishu').getByRole('button', { name: 'Feishu / Lark' });
+    const edit = channelsPage.getByRole('button', { name: 'Edit configuration' });
+    const remove = channelsPage.getByRole('button', { name: 'Account actions' });
+    await expect(channelsPage.getByText('Actions', { exact: true })).toHaveCount(1);
     await expect(channelsPage.getByRole('button', { name: 'Add Account' })).toBeVisible();
     await expect(channelsPage.getByRole('combobox', { name: 'Handled by' })).toBeVisible();
-    await accountActions.click();
-    await expect(page.getByRole('menuitem', { name: 'Remove app' })).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Edit configuration' }).click();
+    await edit.click();
     const editDialog = page.getByRole('dialog', { name: 'Update Feishu / Lark' });
     await expect(editDialog.locator('#appId')).toHaveValue('cli_configured');
+    const guide = editDialog.locator('footer').getByRole('link', { name: 'Feishu / Lark setup guide' });
+    await expect(guide).toBeVisible();
+    const inset = await guide.evaluate(el => el.getBoundingClientRect().left - el.closest('footer')!.getBoundingClientRect().left);
+    expect(inset).toBeLessThan(24);
     await page.keyboard.press('Escape');
     await expect(editDialog).toBeHidden();
-    await expect(accountActions).toBeFocused();
+    await expect(edit).toBeFocused();
 
-    await accountActions.click();
+    await remove.click();
+    await expect(page.getByRole('menuitem', { name: 'Remove app' })).toHaveCount(0);
     await page.getByRole('menuitem', { name: 'Delete Account' }).click();
     const accountConfirmation = page.getByRole('dialog', { name: 'Delete Account' });
-    await expect(accountConfirmation).toContainText('delete this account');
+    await expect(accountConfirmation).toContainText('Primary Account (default)');
     await accountConfirmation.getByRole('button', { name: 'Cancel' }).click();
-    await expect(accountActions).toBeFocused();
+    await expect(remove).toBeFocused();
 
     await appActions.click();
     await expect(page.getByRole('menuitem', { name: 'Delete Account' })).toHaveCount(0);
     await page.getByRole('menuitem', { name: 'Remove app' }).click();
-    await expect(page.getByRole('dialog', { name: 'Remove app' })).toContainText('all its accounts');
+    await expect(page.getByRole('dialog', { name: 'Remove app' })).toContainText('Feishu / Lark and all its accounts');
     await page.getByTestId('confirm-dialog-confirm-button').click();
 
     await expect(page.getByTestId('confirm-dialog-confirm-button')).toBeHidden();

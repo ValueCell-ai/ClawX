@@ -59,7 +59,7 @@
       "fallbackProviders": "跨 Provider 回退",
       "fallbackModelIds": "同 Provider 回退模型 ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
-      "fallbackModelIdsHelp": "每行一个模型 ID。会先使用当前 provider 的这些模型，再回退到其他 provider",
+      "fallbackModelIdsHelp": "每行一个模型 ID；会先使用当前 provider 的这些模型，再回退到其他 provider",
       "noFallbackOptions": "请先添加其他 provider，才能把它设为回退目标",
       "cancel": "取消",
       "add": "添加服务",
@@ -115,12 +115,12 @@
       "tokenDanceCallbackUnavailable": "无法启动 TokenDance 的安全本地回调",
       "tokenDanceTimedOut": "TokenDance 授权已超时，请重试",
       "tokenDanceExchangeFailed": "TokenDance 无法交换授权码（HTTP {{status}}）",
-      "tokenDanceMissingKey": "TokenDance 已完成授权，但未返回 API 密钥。请重新授权"
+      "tokenDanceMissingKey": "TokenDance 已完成授权，但未返回 API 密钥，请重新授权"
     },
     "recovery": {
-      "topUpBalance": "TokenDance 账户余额不足。请充值后重试",
-      "reauthorizeApiKey": "TokenDance 密钥已失效。请删除此提供商后重新授权 TokenDance",
-      "apiKeyQuota": "TokenDance 密钥已达到周期额度。请等待额度刷新，或重新授权 TokenDance"
+      "topUpBalance": "TokenDance 账户余额不足，请充值后重试",
+      "reauthorizeApiKey": "TokenDance 密钥已失效，请删除此提供商后重新授权 TokenDance",
+      "apiKeyQuota": "TokenDance 密钥已达到周期额度，请等待额度刷新，或重新授权 TokenDance"
     }
   },
   "gateway": {
@@ -173,9 +173,9 @@
     "errorDetails": "错误详情：",
     "toast": {
       "availableTitle": "ClawX 有新版本可用",
-      "availableDescription": "v{{version}} 已可下载。准备好后可开始下载",
+      "availableDescription": "v{{version}} 已可下载，准备好后可开始下载",
       "downloadedTitle": "ClawX 更新已就绪",
-      "downloadedDescription": "v{{version}} 已下载完成。重启即可安装",
+      "downloadedDescription": "v{{version}} 已下载完成，重启即可安装",
       "unknownVersion": "新版本"
     }
   },
@@ -232,7 +232,7 @@
     "installCmdDesc": "安装 ~/.local/bin/openclaw（无需管理员权限）",
     "installTitle": "安装 OpenClaw 命令",
     "installMessage": "安装 \"openclaw\" 命令？",
-    "installDetail": "这将创建 ~/.local/bin/openclaw。确保 ~/.local/bin 在您的 PATH 中",
+    "installDetail": "这将创建 ~/.local/bin/openclaw；确保 ~/.local/bin 在您的 PATH 中",
     "consoleUnavailable": "暂时无法打开 OpenClaw 控制台"
   },
   "support": {
@@ -243,7 +243,7 @@
     "actionDescription": "在桌面生成诊断 ZIP",
     "open": "查看并导出",
     "dialogTitle": "导出问题现场",
-    "dialogDescription": "查看将要导出的内容，并按需选择会话。ZIP 将保存到桌面",
+    "dialogDescription": "查看将要导出的内容，并按需选择会话；ZIP 将保存到桌面",
     "contentsTitle": "ZIP 将包含",
     "contents": {
       "transcripts": {
@@ -342,7 +342,7 @@
     "computer-use": {
       "title": "电脑操作",
       "description": "允许助手查看屏幕并操作这台电脑，管理所需的系统权限",
-      "developerHint": "电脑操作目前属于实验功能。请先在「高级」中开启开发者模式，再返回这里配置；系统权限需要单独授权"
+      "developerHint": "电脑操作目前属于实验功能，请先在「高级」中开启开发者模式，再返回这里配置；系统权限需要单独授权"
     },
     "advanced": {
       "title": "高级",

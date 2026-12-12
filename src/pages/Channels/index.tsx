@@ -1,9 +1,7 @@
-import { Select, SelectItem } from '@/components/ui/select';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { RefreshCw, Trash2, AlertCircle, Plus, Copy, RotateCcw, ChevronDown, ChevronUp, MoreHorizontal, Pencil } from 'lucide-react';
+import { RefreshCw, AlertCircle, Plus, Copy, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import * as Menu from '@/components/ui/dropdown-menu';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
@@ -16,21 +14,25 @@ import {
   type GatewayHealthSummary,
 } from '@/lib/host-api';
 import { hostEvents } from '@/lib/host-events';
-import { ChannelConfigModal } from '@/components/channels/ChannelConfigModal';
+import { ChannelConfigModal, type ChannelSetup } from '@/components/channels/ChannelConfigModal';
 import { isGatewayStopped } from '@/lib/gateway-status';
 import { cn } from '@/lib/utils';
 import {
-  CHANNEL_NAMES,
-  CHANNEL_META,
   getPrimaryChannels,
   isSupportedChannelType,
   type ChannelType,
 } from '@/types/channel';
-import { usesPluginManagedQrAccounts } from '@/lib/channel-alias';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { ChannelLogo } from '@/components/channels/ChannelLogo';
+import { ChannelAccountList, type ConfiguredApp, type DeleteTarget } from './ChannelAccountList';
+
+// Lead with QR pairing on first setup, without reordering the management list or dialog.
+const appCardTypes: ChannelType[] = [
+  'wechat', 'whatsapp', 'feishu', 'dingtalk',
+  'wecom', 'qqbot', 'telegram', 'discord',
+];
 
 type GatewayDiagnosticSnapshot = DiagnosticsGatewaySnapshotResult;
 
@@ -55,11 +57,6 @@ function isGatewayDiagnosticSnapshot(value: unknown): value is GatewayDiagnostic
 interface AgentItem {
   id: string;
   name: string;
-}
-
-interface DeleteTarget {
-  channelType: string;
-  accountId?: string;
 }
 
 type FetchPageDataOptions = {
@@ -111,19 +108,10 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
   const [diagnosticsSnapshot, setDiagnosticsSnapshot] = useState<GatewayDiagnosticSnapshot | null>(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
-  const [showConfigModal, setShowConfigModal] = useState(false);
-  const configOpenerRef = useRef<HTMLElement | null>(null);
-  const [selectedChannelType, setSelectedChannelType] = useState<ChannelType | null>(null);
-  const [selectedAccountId, setSelectedAccountId] = useState<string | undefined>(undefined);
-  const [allowExistingConfigInModal, setAllowExistingConfigInModal] = useState(true);
-  const [allowEditAccountIdInModal, setAllowEditAccountIdInModal] = useState(false);
-  const [existingAccountIdsForModal, setExistingAccountIdsForModal] = useState<string[]>([]);
-  const [initialConfigValuesForModal, setInitialConfigValuesForModal] = useState<Record<string, string> | undefined>(
-    undefined,
-  );
-  const [openDingTalkWorkspaceAuth, setOpenDingTalkWorkspaceAuth] = useState(false);
+  const [setup, setSetup] = useState<ChannelSetup | null>(null);
   const [resetDingTalkWorkspaceAccountId, setResetDingTalkWorkspaceAccountId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const resetOpenerRef = useRef<HTMLButtonElement | null>(null);
   const deleteOpenerRef = useRef<HTMLButtonElement | null>(null);
   const convergenceRefreshTimersRef = useRef<number[]>([]);
   const fetchInFlightRef = useRef(false);
@@ -137,14 +125,14 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
     : gatewayHealth;
   const visibleChannelGroups = useMemo(
     () => channelGroups.filter(
-      (group): group is ChannelGroupItem & { channelType: ChannelType } => (
+      (group): group is ConfiguredApp => (
         isSupportedChannelType(group.channelType)
       ),
     ),
     [channelGroups],
   );
-  const visibleAgents = agents;
-  const hasStableValue = visibleChannelGroups.length > 0 || visibleAgents.length > 0;
+
+  const hasStableValue = visibleChannelGroups.length > 0 || agents.length > 0;
   const isUsingStableValue = hasStableValue && (loading || Boolean(error));
 
   // Use refs to read current state inside fetchPageData without making it
@@ -154,8 +142,8 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
   channelGroupsRef.current = channelGroups;
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
-  const showConfigModalRef = useRef(showConfigModal);
-  showConfigModalRef.current = showConfigModal;
+  const showConfigModalRef = useRef(Boolean(setup));
+  showConfigModalRef.current = Boolean(setup);
 
   const ensureAgentsLoaded = useCallback(async () => {
     if (hasLoadedAgentsRef.current) return;
@@ -336,19 +324,16 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
     }
   }, [fetchPageData, gatewayStatus.state, scheduleConvergenceRefresh]);
 
-  const configuredTypes = useMemo(() => visibleChannelGroups.map((group) => group.channelType), [visibleChannelGroups]);
+  const configuredGroups = displayedChannelTypes
+    .map(type => visibleChannelGroups.find(group => group.channelType === type))
+    .filter((group): group is ConfiguredApp => Boolean(group));
 
-  const groupedByType = useMemo(() => {
-    return Object.fromEntries(visibleChannelGroups.map((group) => [group.channelType, group]));
-  }, [visibleChannelGroups]);
-
-  const configuredGroups = useMemo(() => {
-    return displayedChannelTypes
-      .map((type) => groupedByType[type])
-      .filter((group): group is ChannelGroupItem & { channelType: ChannelType } => Boolean(group));
-  }, [displayedChannelTypes, groupedByType]);
-
-  const unsupportedGroups = displayedChannelTypes.filter((type) => !configuredTypes.includes(type));
+  const openAccountSetup = (opener: HTMLButtonElement) => {
+    const accountsByApp = Object.fromEntries(configuredGroups.map(group => [
+      group.channelType, group.accounts.map(account => account.accountId),
+    ]));
+    setSetup({ mode: 'app', type: configuredGroups[0].channelType, apps: displayedChannelTypes, accountsByApp, opener });
+  };
 
   const handleRefresh = () => {
     void fetchPageData({ probe: true, forceAgentsRefresh: true });
@@ -452,13 +437,6 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
     [diagnosticsSnapshot],
   );
 
-  const statusLabel = useCallback(
-    (status: ChannelGroupItem['status']) => {
-      return t(`account.connectionStatus.${status}`);
-    },
-    [t],
-  );
-
   const handleBindAgent = async (channelType: string, accountId: string, agentId: string) => {
     try {
       if (!agentId) {
@@ -495,15 +473,6 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
     }
   };
 
-  const createNewAccountId = (channelType: string, existingAccounts: string[]): string => {
-    // Generate a collision-safe default account id for user editing.
-    let nextAccountId = `${channelType}-${crypto.randomUUID().slice(0, 8)}`;
-    while (existingAccounts.includes(nextAccountId)) {
-      nextAccountId = `${channelType}-${crypto.randomUUID().slice(0, 8)}`;
-    }
-    return nextAccountId;
-  };
-
   if (loading && !hasStableValue) {
     return (
       <div className={embedded ? "flex h-full min-h-0 flex-col items-center justify-center" : "flex flex-col -m-6 dark:bg-background h-[calc(100%+3rem)] items-center justify-center"}>
@@ -523,15 +492,18 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
           description={t('subtitle')}
           illustration={channelsHeaderIllustration}
           actions={(
-            <Button
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={gatewayStatus.state !== 'running'}
-              className="h-9 text-sm font-medium rounded-md px-3 border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 shadow-none text-foreground/80 hover:text-foreground transition-colors"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5 mr-2', isUsingStableValue && 'animate-spin')} />
-              {t('refresh')}
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={handleRefresh} disabled={gatewayStatus.state !== 'running'}>
+                <RefreshCw className={cn('mr-2 h-4 w-4', isUsingStableValue && 'animate-spin')} />
+                {t('refresh')}
+              </Button>
+              {configuredGroups.length > 0 && (
+                <Button size="sm" onClick={event => openAccountSetup(event.currentTarget)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('account.add')}
+                </Button>
+              )}
+            </>
           )}
         />
 
@@ -642,279 +614,51 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
-          {configuredGroups.length > 0 && (
-            <div className="mb-8">
-              <h2 className="text-lg font-sans text-foreground mb-4 font-medium tracking-normal">{t('configured')}</h2>
-              <div className="space-y-4">
-                {configuredGroups.map((group) => (
-                  <div
-                    key={group.channelType}
-                    data-testid={`channel-group-${group.channelType}`}
-                    className="rounded-xl border border-border bg-surface-modal p-4"
+          {configuredGroups.length > 0 ? (
+            <ChannelAccountList
+              groups={configuredGroups}
+              agents={agents}
+              onSetup={setSetup}
+              onBind={handleBindAgent}
+              onDelete={(target, opener) => {
+                deleteOpenerRef.current = opener;
+                setDeleteTarget(target);
+              }}
+              onResetWorkspace={(id, opener) => {
+                resetOpenerRef.current = opener;
+                setResetDingTalkWorkspaceAccountId(id);
+              }}
+            />
+          ) : (
+            <section aria-labelledby="channel-apps-heading" className="[container-type:inline-size]">
+              <p id="channel-apps-heading" className="mb-3 text-base text-muted-foreground">
+                {t(error ? 'availableChannels' : 'emptyChannels')}
+              </p>
+              <div className="grid grid-cols-1 gap-3 [@container(min-width:27rem)]:grid-cols-2 [@container(min-width:50rem)]:grid-cols-4">
+                {appCardTypes.map(type => (
+                  <Button
+                    key={type}
+                    variant="outline"
+                    className="group h-auto min-w-0 flex-col items-start justify-start whitespace-normal rounded-xl border-border bg-surface-modal p-4 text-left [overflow-wrap:anywhere] hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-inset focus-visible:ring-offset-0 dark:hover:bg-primary/10"
+                    onClick={event => setSetup({ mode: 'app', type, apps: displayedChannelTypes, opener: event.currentTarget })}
                   >
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/5 text-foreground dark:bg-white/5">
-                          <ChannelLogo type={group.channelType as ChannelType} />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="truncate text-base font-medium text-foreground">
-                            {CHANNEL_NAMES[group.channelType as ChannelType] || group.channelType}
-                          </h3>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span
-                              className="flex items-center gap-1"
-                              data-testid={`channel-status-${group.channelType}`}
-                            >
-                              <span
-                                className={cn(
-                                  'inline-block h-1.5 w-1.5 rounded-full shrink-0',
-                                  group.status === 'connected' && 'bg-green-500',
-                                  group.status === 'connecting' && 'bg-sky-500 animate-pulse',
-                                  group.status === 'degraded' && 'bg-yellow-500',
-                                  group.status === 'error' && 'bg-red-500',
-                                  group.status === 'disconnected' && 'bg-muted-foreground',
-                                )}
-                              />
-                              {statusLabel(group.status)}
-                            </span>
-                          </div>
-                          {group.statusNote && (
-                            <div className="mt-1 flex flex-wrap items-center gap-2">
-                              <p
-                                className="text-xs text-yellow-700 dark:text-yellow-400"
-                                data-testid={`channel-note-${group.channelType}`}
-                              >
-                                {t(`health.reasons.${group.statusNote}`)}
-                              </p>
-                              {group.channelType === 'dingtalk' && group.statusNote === 'dingtalk_dws_auth_required' && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 px-3 text-sm"
-                                  data-testid="dingtalk-workspace-authorize"
-                                  onClick={(event) => {
-                                    configOpenerRef.current = event.currentTarget;
-                                    setSelectedChannelType('dingtalk');
-                                    setSelectedAccountId(group.defaultAccountId);
-                                    setAllowExistingConfigInModal(false);
-                                    setAllowEditAccountIdInModal(false);
-                                    setExistingAccountIdsForModal([]);
-                                    setInitialConfigValuesForModal(undefined);
-                                    setOpenDingTalkWorkspaceAuth(true);
-                                    setShowConfigModal(true);
-                                  }}
-                                >
-                                  {t('account.authorizeWorkspace')}
-                                </Button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {group.channelType === 'dingtalk' && !group.statusNote && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-sm"
-                            data-testid="dingtalk-workspace-reset"
-                            onClick={() => setResetDingTalkWorkspaceAccountId(group.defaultAccountId)}
-                          >
-                            {t('account.resetWorkspaceAuth')}
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 text-sm"
-                          onClick={(event) => {
-                            configOpenerRef.current = event.currentTarget;
-                            const shouldUseGeneratedAccountId = !usesPluginManagedQrAccounts(group.channelType);
-                            const nextAccountId = shouldUseGeneratedAccountId
-                              ? createNewAccountId(
-                                  group.channelType,
-                                  group.accounts.map((item) => item.accountId),
-                                )
-                              : undefined;
-                            setSelectedChannelType(group.channelType as ChannelType);
-                            setSelectedAccountId(nextAccountId);
-                            setAllowExistingConfigInModal(false);
-                            setAllowEditAccountIdInModal(shouldUseGeneratedAccountId);
-                            setExistingAccountIdsForModal(group.accounts.map((item) => item.accountId));
-                            setInitialConfigValuesForModal(undefined);
-                            setShowConfigModal(true);
-                          }}
-                        >
-                          <Plus className="h-3.5 w-3.5 mr-1" />
-                          {t('account.add')}
-                        </Button>
-                        <ChannelActions scope="app" onDelete={(opener) => {
-                          deleteOpenerRef.current = opener;
-                          setDeleteTarget({ channelType: group.channelType });
-                        }} />
-                      </div>
-                    </div>
-
-                    <div className="divide-y divide-border border-t border-border">
-                      {group.accounts.map((account) => {
-                        const showAccountId = account.name === account.accountId
-                          && account.accountId !== 'default'
-                          && usesPluginManagedQrAccounts(group.channelType);
-                        const displayName =
-                          account.accountId === 'default' && account.name === account.accountId
-                            ? t('account.mainAccount')
-                            : showAccountId ? t('account.linkedAccount') : account.name;
-                        return (
-                          <div
-                            key={`${group.channelType}-${account.accountId}`}
-                            data-testid={`channel-account-${group.channelType}-${account.accountId}`}
-                            className="py-3 last:pb-0"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                              <div className="min-w-0">
-                                <p className="text-meta font-medium text-foreground truncate">{displayName}</p>
-                                {showAccountId && (
-                                  <p className="truncate text-xs text-muted-foreground" title={account.accountId}>
-                                    {t('account.idLabel', { id: account.accountId })}
-                                  </p>
-                                )}
-                                {account.lastError && (
-                                  <div className="text-xs text-destructive mt-1">{account.lastError}</div>
-                                )}
-                                {!account.lastError && account.statusReason && account.status === 'degraded' && (
-                                  <div className="text-xs text-yellow-700 dark:text-yellow-300 mt-1">
-                                    {t(`health.reasons.${account.statusReason}`)}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground">{t('account.bindAgentLabel')}</span>
-                                <Select
-                                  aria-label={t('account.bindAgentLabel')}
-                                  className="h-8 w-auto min-w-28 max-w-48 rounded-lg border border-input bg-background px-2 text-sm"
-                                  value={account.agentId || ''}
-                                  onValueChange={(value) => {
-                                    void handleBindAgent(group.channelType, account.accountId, value);
-                                  }}
-                                >
-                                  <SelectItem value="">{t('account.unassigned')}</SelectItem>
-                                  {visibleAgents.map((agent) => (
-                                    <SelectItem key={agent.id} value={agent.id}>
-                                      {agent.name}
-                                    </SelectItem>
-                                  ))}
-                                </Select>
-                                <ChannelActions
-                                  scope="account"
-                                  onEdit={(opener) => {
-                                    void (async () => {
-                                      try {
-                                        const result = await hostApi.channels.formValues(
-                                          group.channelType,
-                                          account.accountId,
-                                        );
-                                        setInitialConfigValuesForModal(
-                                          result.success ? result.values || {} : undefined,
-                                        );
-                                      } catch {
-                                        // Fall back to modal-side loading when prefetch fails.
-                                        setInitialConfigValuesForModal(undefined);
-                                      }
-                                      configOpenerRef.current = opener;
-                                      setSelectedChannelType(group.channelType as ChannelType);
-                                      setSelectedAccountId(account.accountId);
-                                      setAllowExistingConfigInModal(true);
-                                      setAllowEditAccountIdInModal(false);
-                                      setExistingAccountIdsForModal([]);
-                                      setShowConfigModal(true);
-                                    })();
-                                  }}
-                                  onDelete={(opener) => {
-                                    deleteOpenerRef.current = opener;
-                                    setDeleteTarget({ channelType: group.channelType, accountId: account.accountId });
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    <span className="mb-4 flex w-full items-start justify-between">
+                      <ChannelLogo type={type} variant="brand" className="h-8 w-8" />
+                      <Plus aria-hidden="true" className="mt-0.5 h-5 w-5 text-muted-foreground group-hover:text-primary group-focus-visible:text-primary" />
+                    </span>
+                    <span className="text-base font-medium">{t(`meta.${type}.name`)}</span>
+                  </Button>
                 ))}
               </div>
-            </div>
+            </section>
           )}
-
-          <div className="mb-8">
-            <h2 className="text-lg font-sans text-foreground mb-4 font-medium tracking-normal">
-              {t('supportedChannels')}
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {unsupportedGroups.map((type) => {
-                const meta = CHANNEL_META[type];
-                return (
-                  <button
-                    key={type}
-                    onClick={(event) => {
-                      configOpenerRef.current = event.currentTarget;
-                      setSelectedChannelType(type);
-                      setSelectedAccountId(undefined);
-                      setAllowExistingConfigInModal(true);
-                      setAllowEditAccountIdInModal(false);
-                      setExistingAccountIdsForModal([]);
-                      setInitialConfigValuesForModal(undefined);
-                      setShowConfigModal(true);
-                    }}
-                    className={cn(
-                      'group relative flex items-start gap-3 overflow-hidden rounded-xl border border-border bg-surface-modal p-4 text-left transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                    )}
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/5 text-foreground dark:bg-white/5">
-                      <ChannelLogo type={type} />
-                    </div>
-                    <div className="flex min-w-0 flex-1 flex-col py-0.5">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="truncate text-base font-medium text-foreground">{meta.name}</h3>
-                      </div>
-                      <p className="text-sm text-muted-foreground line-clamp-2 leading-[1.5]">
-                        {t(meta.description.replace('channels:', ''))}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       </div>
 
-      {showConfigModal && (
+      {setup && (
         <ChannelConfigModal
-          initialSelectedType={selectedChannelType}
-          accountId={selectedAccountId}
-          configuredTypes={configuredTypes}
-          allowExistingConfig={allowExistingConfigInModal}
-          allowEditAccountId={allowEditAccountIdInModal}
-          existingAccountIds={existingAccountIdsForModal}
-          initialConfigValues={initialConfigValuesForModal}
-          openDingTalkWorkspaceAuth={openDingTalkWorkspaceAuth}
-          showChannelName={false}
-          returnFocusTo={configOpenerRef.current}
-          onClose={() => {
-            setShowConfigModal(false);
-            setSelectedChannelType(null);
-            setSelectedAccountId(undefined);
-            setAllowExistingConfigInModal(true);
-            setAllowEditAccountIdInModal(false);
-            setExistingAccountIdsForModal([]);
-            setInitialConfigValuesForModal(undefined);
-            setOpenDingTalkWorkspaceAuth(false);
-          }}
+          setup={setup}
+          onClose={() => setSetup(null)}
           onChannelSaved={async () => {
             // The host may still be restarting Gateway for plugin activation.
             // Read the committed file-backed view immediately and let the
@@ -934,6 +678,7 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
         confirmLabel={t('account.resetWorkspaceAuthConfirmAction')}
         cancelLabel={t('common:actions.cancel')}
         variant="destructive"
+        returnFocusTo={resetOpenerRef.current}
         onConfirm={() => {
           void handleResetDingTalkWorkspaceAuth();
         }}
@@ -943,7 +688,12 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
       <ConfirmDialog
         open={!!deleteTarget}
         title={t(deleteTarget?.accountId ? 'account.delete' : 'account.deleteChannel')}
-        message={deleteTarget?.accountId ? t('account.deleteConfirm') : t('deleteConfirm')}
+        message={deleteTarget?.accountId
+          ? t('account.deleteConfirm', {
+              app: t(`meta.${deleteTarget.channelType}.name`),
+              account: deleteTarget.name ? `${deleteTarget.name} (${deleteTarget.accountId})` : deleteTarget.accountId,
+            })
+          : t('deleteConfirm', { app: deleteTarget && t(`meta.${deleteTarget.channelType}.name`) })}
         confirmLabel={t('common:actions.delete')}
         cancelLabel={t('common:actions.cancel')}
         variant="destructive"
@@ -954,44 +704,6 @@ export function Channels({ embedded = false }: { embedded?: boolean }) {
         onCancel={() => setDeleteTarget(null)}
       />
     </div>
-  );
-}
-
-function ChannelActions({ scope, onDelete, onEdit }: {
-  scope: 'app' | 'account';
-  onDelete: (opener: HTMLButtonElement) => void;
-  onEdit?: (opener: HTMLButtonElement) => void;
-}) {
-  const { t } = useTranslation('channels');
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const label = t(scope === 'app' ? 'account.appActions' : 'account.accountActions');
-
-  return (
-    <Menu.Root modal={false}>
-      <Menu.Trigger asChild>
-        <Button ref={triggerRef} size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={label} title={label}>
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content align="end" sideOffset={6} className="clawx-menu-list min-w-40 rounded-xl border border-border bg-surface-modal p-1.5 shadow-xl">
-          {onEdit && (
-            <Menu.Item className="clawx-menu-item flex items-center gap-2 text-sm" onSelect={() => {
-              if (triggerRef.current) onEdit(triggerRef.current);
-            }}>
-              <Pencil className="h-3.5 w-3.5" />
-              {t('account.edit')}
-            </Menu.Item>
-          )}
-          <Menu.Item className="clawx-menu-item flex items-center gap-2 text-sm text-destructive" onSelect={() => {
-            if (triggerRef.current) onDelete(triggerRef.current);
-          }}>
-            <Trash2 className="h-3.5 w-3.5" />
-            {t(scope === 'app' ? 'account.deleteChannel' : 'account.delete')}
-          </Menu.Item>
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
   );
 }
 

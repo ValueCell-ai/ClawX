@@ -2,18 +2,18 @@
     "title": "メッセージ遠隔操作",
     "subtitle": "メッセージアプリで ClawX に依頼し、結果を受け取れます",
     "refresh": "更新",
-    "addChannel": "メッセージアプリを接続",
+    "addChannel": "アプリを追加",
     "stats": {
         "total": "全チャンネル"
     },
     "gatewayWarning": "メッセージアプリに接続するにはローカルサービスを起動してください。",
     "availableChannels": "利用可能なチャンネル",
-    "supportedChannels": "メッセージアプリを追加",
+    "emptyChannels": "まだアプリが接続されていません。接続するアプリを選んでください。",
     "available": "利用可能なチャンネル",
     "availableDesc": "新しいチャンネルを接続",
-    "configured": "接続済みアプリ",
+    "configured": "設定済みのアプリ",
     "configuredBadge": "設定済み",
-    "deleteConfirm": "このメッセージアプリと、そのすべてのアカウントを ClawX から削除しますか？",
+    "deleteConfirm": "{{app}} とすべてのアカウントを削除しますか？",
     "pluginBadge": "プラグイン",
     "toast": {
         "whatsappConnected": "WhatsApp が正常に接続されました",
@@ -32,11 +32,15 @@
         "dingtalkWorkspaceAuthReset": "DingTalk ワークスペース認可を解除しました",
         "dingtalkWorkspaceAuthResetFailed": "DingTalk ワークスペース認可を解除できませんでした"
     },
+    "columns": {
+        "app": "アプリ",
+        "account": "アカウント",
+        "status": "接続状態",
+        "actions": "操作"
+    },
     "account": {
         "add": "アカウントを追加",
-        "linkedAccount": "連携済みアカウント",
-        "accountActions": "アカウントの操作",
-        "appActions": "アプリの操作",
+        "actions": "アカウントの操作",
         "edit": "設定を編集",
         "authorizeWorkspace": "ワークスペースを認可",
         "resetWorkspaceAuth": "ワークスペース認可を解除",
@@ -44,16 +48,15 @@
         "resetWorkspaceAuthConfirmAction": "認可を解除",
         "delete": "アカウントを削除",
         "deleteChannel": "アプリを削除",
-        "deleteConfirm": "このアカウントを削除してもよろしいですか？",
+        "deleteConfirm": "{{app}} のアカウント「{{account}}」を削除しますか？",
         "bindAgentLabel": "担当アシスタント",
         "unassigned": "未割り当て",
         "mainAccount": "メインアカウント",
         "customIdLabel": "アカウント ID",
         "customIdPlaceholder": "例: feishu-sales-bot",
-        "customIdHint": "同じチャンネル内の複数アカウントを区別するため、英小文字・数字・ハイフン・アンダースコアのみの ID を設定してください。",
+        "customIdHint": "英小文字、数字、ハイフン、アンダースコアが使えます。",
         "invalidId": "アカウント ID は空にできません",
         "invalidCanonicalId": "アカウント ID は英小文字・数字・ハイフン・アンダースコアのみ使用でき、先頭は英小文字または数字、最大 64 文字です。",
-        "idLabel": "ID: {{id}}",
         "connectionStatus": {
             "connected": "接続済み",
             "connecting": "接続中",
@@ -61,26 +64,22 @@
             "disconnected": "未接続",
             "error": "異常"
         },
-        "accountIdExists": "アカウント ID {{accountId}} はすでに存在します"
+        "accountIdExists": "アカウント ID {{accountId}} はすでに存在します",
+        "rescan": "再スキャン"
     },
     "dialog": {
         "updateTitle": "{{name}} を更新",
         "configureTitle": "{{name}} を設定",
-        "addTitle": "メッセージアプリを接続",
-        "existingDesc": "既存の設定を更新します",
-        "selectDesc": "設定するチャンネルタイプを選択してください",
+        "addTitle": "アプリを追加",
+        "prerequisites": "接続前の準備",
         "qrCode": "QRコード",
         "token": "トークン",
         "scanQR": "{{name}} でこのQRコードをスキャンしてください",
-        "feishuSetupHint": "Feishu または Lark の開発者コンソールでアプリを作成し、ボットを有効にしてから App ID と App Secret を入力してください。",
-        "whatsappSetupHint": "QR コードを生成し、スマートフォンの WhatsApp と ClawX を連携します。",
+        "wechatScanHint": "WeChat でこの QR コードをスキャンしてください",
         "whatsappScanHint": "スマートフォンの WhatsApp で「リンク済みデバイス」→「デバイスをリンク」を開き、このコードをスキャンしてください。",
-        "refreshCode": "コードを更新",
+        "refreshCode": "QR コードを更新",
         "loadingConfig": "設定を読み込み中...",
-        "howToConnect": "接続方法",
-        "viewDocs": "ドキュメントを表示",
-        "channelName": "チャンネル名",
-        "channelNamePlaceholder": "マイ {{name}}",
+        "viewDocs": "接続ガイド",
         "credentialsVerified": "認証情報が確認されました",
         "validationFailed": "検証に失敗しました",
         "warnings": "警告",
@@ -91,7 +90,6 @@
         "generateQRCode": "QRコードを生成",
         "updateAndReconnect": "更新して再接続",
         "saveAndConnect": "保存して接続",
-        "envVar": "環境変数: {{var}}",
         "dingtalkWorkspaceAuthTitle": "DingTalk ワークスペースを認可",
         "dingtalkWorkspaceAuthDescription": "ボットは接続済みです。カレンダー、ドキュメント、タスクなどの DingTalk ワークスペース機能へのアクセスは任意で認可できます。",
         "dingtalkWorkspaceAuthStarting": "安全な DingTalk 認可を準備しています…",
@@ -119,7 +117,9 @@
             "feishuAppIdRequired": "App ID を入力してください。",
             "feishuAppSecretRequired": "App Secret を入力してください。",
             "feishuAppSecretEqualsAppId": "App Secret が App ID と同一です。Feishu 開発者コンソール → 認証情報と基本情報 から App Secret をコピーしてください。"
-        }
+        },
+        "rescanTitle": "{{name}} に再接続",
+        "appGuide": "{{name}} の接続ガイド"
     },
     "health": {
         "state": {
@@ -157,28 +157,24 @@
     },
     "meta": {
         "telegram": {
+            "name": "Telegram",
             "description": "@BotFather からのボットトークンを使用して Telegram に接続します",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/TjiGwxsMWi7hpDkDAQBc0ydMnEf#MEkKdqXP1orZU2x4SrFcdUHgnl1",
             "fields": {
                 "botToken": {
                     "label": "ボットトークン",
-                    "placeholder": "123456:ABC-DEF..."
+                    "placeholder": "123456:ABC-DEF...",
+                    "description": "@BotFather に /newbot を送信してトークンを取得します。"
                 },
                 "allowedUsers": {
                     "label": "許可されたユーザーID",
                     "placeholder": "例: 123456789, 987654321",
-                    "description": "ボットの使用を許可するユーザーIDのリスト（カンマ区切り）。セキュリティのため必須です。"
+                    "description": "@userinfobot にメッセージを送って ID を取得します。複数の ID は半角カンマで区切ります。"
                 }
-            },
-            "instructions": [
-                "Telegramを開き、@BotFatherを検索します",
-                "/newbot を送信し、指示に従います",
-                "提供されたボットトークンをコピーします",
-                "トークンを以下に貼り付けます",
-                "@userinfobot からユーザーIDを取得し、以下に貼り付けます"
-            ]
+            }
         },
         "discord": {
+            "name": "Discord",
             "description": "Developer Portal からのボットトークンを使用して Discord に接続します",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/BkOywJYCAiYRN9k4KTTceKPMnxg#QS6LdxnA2oNtfcxtFc8cgabnnNd",
             "fields": {
@@ -189,44 +185,30 @@
                 "guildId": {
                     "label": "サーバーID",
                     "placeholder": "例: 123456789012345678",
-                    "description": "ボットを特定のサーバーに制限します。サーバーを右クリック → サーバーIDをコピー。"
+                    "description": "サーバーを右クリックして ID をコピーします。"
                 },
                 "channelId": {
                     "label": "チャンネルID (任意)",
                     "placeholder": "例: 123456789012345678",
-                    "description": "ボットを特定のチャンネルに制限します。チャンネルを右クリック → チャンネルIDをコピー。"
+                    "description": "右クリックで ID をコピーできます。指定したチャンネルでのみ応答します。"
                 }
             },
-            "instructions": [
-                "Discord Developer Portal → Applications → New Application に移動します",
-                "Bot セクションで: Add Bot をクリックし、Bot Token をコピーします",
-                "Bot → Privileged Gateway Intents で Message Content Intent と Server Members Intent を有効にします",
-                "OAuth2 → URL Generator で: \"bot\" + \"applications.commands\" を選択し、メッセージ権限を追加します",
-                "生成された URL を使用してボットをサーバーに招待します",
-                "以下にボットトークンを貼り付けます"
-            ]
+            "prerequisites": "Message Content Intent と Server Members Intent を有効にし、ボットをサーバーに招待してください。"
         },
         "whatsapp": {
+            "name": "WhatsApp",
             "description": "WhatsApp から ClawX にタスクを依頼し、結果を受け取れます。",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/ES7fwUfH8iGl8FkHYfFcyWB3n4d#doxcnUElomBZLi0NnKLUzn6zLbd",
-            "instructions": [
-                "携帯電話で WhatsApp を開きます",
-                "設定 > リンクされたデバイス > デバイスをリンク に移動します",
-                "以下に表示されるQRコードをスキャンします",
-                "システムが自動的に電話番号を識別します"
-            ]
+            "setupHint": "スマートフォンの WhatsApp でスキャンして接続します。"
         },
         "wechat": {
+            "name": "WeChat",
             "description": "Tencent 公式の OpenClaw プラグインを使い、QRコードをスキャンして個人 WeChat に接続します",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GHYZwuPCriF0gWkXwkFcJ9zon3b",
-            "instructions": [
-                "QRコードを生成すると、ClawX が OpenClaw に公式 WeChat プラグインをインストールして有効化します",
-                "以下の QR コードを WeChat でスキャンし、スマートフォン側で接続を確認します",
-                "接続が完了すると、WeChat に新しい「WeChat ClawBot」チャットが自動で表示されます",
-                "後から同じ QR フローを使って、別の WeChat アカウントを追加したり既存アカウントを再接続したりできます"
-            ]
+            "setupHint": "初回の QR コード生成時に WeChat 公式プラグインがインストールされ、有効になります。"
         },
         "dingtalk": {
+            "name": "DingTalk",
             "description": "DingTalk ボットを接続して、チャットや業務を進めます。",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/Y5eNwiSiZidkLskrwtJc1rUln0b#doxcnDgA78n43DbkiQjI1OqUA7b",
             "fields": {
@@ -239,14 +221,10 @@
                     "placeholder": "アプリのシークレット"
                 }
             },
-            "instructions": [
-                "ClawX は公式 DingTalk コネクタをインストールし、既存の dingtalk チャネル ID を維持します",
-                "DingTalk 開発者コンソールで社内アプリを作成し Stream モードを有効にします",
-                "Client ID (AppKey) と Client Secret (AppSecret) を入力します",
-                "チャットはすぐ使えます。カレンダー、ドキュメント、ToDo には DingTalk workspace 認可（dws）が必要です"
-            ]
+            "prerequisites": "社内アプリで Stream モードを有効にしてください。カレンダーとドキュメントには別途認可が必要です。"
         },
         "feishu": {
+            "name": "Feishu / Lark",
             "description": "Feishu または Lark のボットに接続します。",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GKn8wOvHnibpPNkNkPzcAvGlnzK#GdHUdp9t9oqyegxwV8ScLvVGn1c",
             "fields": {
@@ -259,14 +237,10 @@
                     "placeholder": "アプリのシークレット"
                 }
             },
-            "instructions": [
-                "ドキュメントを読み、Feishu Open Platform に移動します",
-                "新しいアプリケーションを作成します",
-                "App ID と App Secret を取得します",
-                "イベント購読を設定します"
-            ]
+            "prerequisites": "Feishu または Lark の開発者ポータルでボットを有効にしてください。"
         },
         "wecom": {
+            "name": "WeCom",
             "description": "WeCom のボットに接続します。",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/JTGnwoV0RixKPtkr4w7c7gpAnDc",
             "fields": {
@@ -279,13 +253,10 @@
                     "placeholder": "WeCom Bot のシークレット"
                 }
             },
-            "instructions": [
-                "WeCom 管理コンソールでアプリケーションを作成し、設定情報を取得します",
-                "メッセージ受信サーバー設定が有効になっていることを確認します",
-                "ボット ID (または 企業 ID) とシークレットを入力して接続を確立します"
-            ]
+            "prerequisites": "WeCom 管理画面でメッセージ受信を有効にしてください。"
         },
         "qqbot": {
+            "name": "QQ Bot",
             "description": "QQ ボットチャンネルに接続します",
             "fields": {
                 "appId": {
@@ -297,13 +268,7 @@
                     "placeholder": "QQ ボットの Client Secret"
                 }
             },
-            "instructions": [
-                "QQ ボットオープンプラットフォームでアプリを登録します",
-                "App ID と Client Secret を取得します",
-                "認証情報を入力します"
-            ],
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/KPIJwlyiGiupMrkiS9ice39Zn2c"
         }
-    },
-    "viewDocs": "ドキュメントを表示"
+    }
 }

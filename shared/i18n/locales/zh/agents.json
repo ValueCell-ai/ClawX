@@ -19,7 +19,7 @@
         "instructionsPlaceholder": "例如：帮我研究问题，优先查找一手资料，区分事实与推测，结论保持简洁",
         "instructionsHint": "保存到新助手的 SOUL.md",
         "submit": "创建助手",
-        "boundaryHint": "创建时会为助手准备独立的资料目录和会话数据。实际工具权限和消息路由由运行配置决定"
+        "boundaryHint": "创建时会为助手准备独立的资料目录和会话数据；实际工具权限和消息路由由运行配置决定"
     },
     "deleteDialog": {
         "title": "永久删除助手？",
@@ -34,7 +34,7 @@
         "modelProviderLabel": "Provider",
         "modelProviderEmpty": "尚未配置模型服务，请在「AI 模型」中添加",
         "unsavedChangesTitle": "未保存的修改",
-        "unsavedChangesMessage": "你有未保存的修改。关闭后这些修改将被丢弃",
+        "unsavedChangesMessage": "你有未保存的修改，关闭后这些修改将被丢弃",
         "closeWithoutSaving": "不保存并关闭"
     },
     "toast": {

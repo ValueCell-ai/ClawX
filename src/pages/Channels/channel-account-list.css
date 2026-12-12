@@ -1,0 +1,84 @@
+/* Keep one app column per group. The remaining columns repeat for each account. */
+.channel-list-heading,
+.channel-list-group {
+  --app-width: max(22%, 10.75rem);
+  --account-columns: minmax(0, 31fr) minmax(0, 16fr) minmax(0, 22fr) 4.25rem;
+  display: grid;
+}
+
+.channel-list-heading {
+  grid-template-columns: var(--app-width) var(--account-columns);
+}
+
+.channel-list-group {
+  grid-template-columns: var(--app-width) minmax(0, 1fr);
+}
+
+.channel-list-app {
+  align-self: start;
+  padding: 9px 12px 9px 0;
+  min-width: 0;
+}
+
+.channel-list-row {
+  display: grid;
+  grid-template-columns: var(--account-columns);
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 0;
+  row-gap: 4px;
+}
+
+.channel-list-name {
+  padding-right: 12px;
+}
+
+.channel-list-binding {
+  margin-left: -8px;
+}
+
+.channel-list-binding label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@container (width < 46rem) {
+  .channel-list-heading {
+    display: none;
+  }
+
+  .channel-list-group {
+    display: block;
+    padding: 8px 0;
+  }
+
+  .channel-list-app {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .channel-list-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .channel-list-binding {
+    margin-left: 0;
+  }
+
+  .channel-list-binding label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .channel-list-actions {
+    justify-self: end;
+  }
+}

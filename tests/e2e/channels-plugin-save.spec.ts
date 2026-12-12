@@ -51,7 +51,18 @@ test.describe('Plugin-backed channel save', () => {
 
     const channelsPage = page.getByTestId('channels-page');
     await expect(channelsPage).toBeVisible();
-    await channelsPage.getByRole('button', { name: /QQ Bot/ }).click();
+    const catalog = channelsPage.getByRole('region', { name: 'No apps connected yet. Choose one to get started.' });
+    const cards = catalog.getByRole('button');
+    await expect(cards).toHaveCount(8);
+    await expect(cards.first()).toHaveAccessibleName('WeChat');
+    const logos = cards.locator('img');
+    await expect(logos).toHaveCount(8);
+    await expect.poll(() => logos.evaluateAll(images => images.every(image =>
+      image instanceof HTMLImageElement && image.naturalWidth > 0 && image.width === 32 && getComputedStyle(image).filter === 'none'
+    ))).toBe(true);
+    const qq = catalog.getByRole('button', { name: 'QQ Bot', exact: true });
+    await qq.click();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'QQ Bot', exact: true })).toBeVisible();
 
     await page.locator('#appId').fill('qq-app-id');
     await page.locator('#clientSecret').fill('qq-client-secret');
@@ -67,6 +78,6 @@ test.describe('Plugin-backed channel save', () => {
         clientSecret: 'qq-client-secret',
       },
     });
-    await expect(page.getByText(/Configure QQ Bot|dialog\.configureTitle/i)).not.toBeVisible();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
   });
 });

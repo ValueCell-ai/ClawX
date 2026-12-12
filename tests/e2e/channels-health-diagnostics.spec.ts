@@ -139,7 +139,7 @@ test.describe('Channels health diagnostics', () => {
 
     await completeSetup(page);
     await navigateToSection(page, 'channels');
-    await expect(page.getByTestId('channel-status-dingtalk')).toHaveText(/Connected|已连接|接続済み|Подключ/);
+    await expect(page.getByTestId('channel-status-dingtalk-default')).toHaveText(/Connected|已连接|接続済み|Подключ/);
     await expect(page.getByTestId('channel-note-dingtalk')).toContainText(/bundled|随包|同梱|встроенн/i);
     await expect(page.getByTestId('dingtalk-workspace-authorize')).toHaveCount(0);
 
@@ -164,6 +164,7 @@ test.describe('Channels health diagnostics', () => {
     await expect(page.getByTestId('dingtalk-workspace-auth')).not.toBeVisible({ timeout: 8_000 });
     await expect(page.getByTestId('dingtalk-workspace-authorize')).toHaveCount(0);
 
+    await page.getByTestId('channel-group-dingtalk').getByRole('button', { name: 'DingTalk', exact: true }).click();
     await page.getByTestId('dingtalk-workspace-reset').click();
     await page.getByRole('button', {
       name: /Remove authorization|取消授权|認可を解除|Отменить авторизацию/i,
@@ -295,7 +296,7 @@ test.describe('Channels health diagnostics', () => {
     await expect(page.getByTestId('channels-health-banner')).toBeVisible();
     await expect(page.getByText(/Gateway degraded|状态波动|ゲートウェイ劣化/)).toBeVisible();
     await expect(page.getByTestId('channels-recovery-status')).toContainText(/externally managed Gateway is unavailable|外部管理的网关当前不可用|外部管理のゲートウェイを利用できません/i);
-    await expect(page.getByTestId('channel-status-feishu')).toBeVisible();
+    await expect(page.getByTestId('channel-status-feishu-default')).toBeVisible();
 
     await expect(page.getByTestId('channels-restart-gateway')).toHaveCSS('font-size', '14px');
     await expect(page.getByTestId('channels-restart-gateway')).toHaveCSS('border-radius', '6px');
