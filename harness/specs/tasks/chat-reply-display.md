@@ -19,6 +19,7 @@ expectedUserBehavior:
   - Concise is the local default. Detailed keeps the inline timeline and persists across reloads.
   - Each eligible turn can expand its process from the duration label or View process.
   - In the expanded Concise process, each tool opens its own details directly. Detailed keeps consecutive tool calls grouped.
+  - In both modes, users can toggle individual thoughts. Live thoughts start open and completed text starts collapsed.
   - Running and unresolved turns and turns without a reply after the last tool stay inline.
 requiredProfiles:
   - fast
@@ -34,6 +35,7 @@ requiredTests:
   - tests/e2e/chat-file-changes.spec.ts
 acceptance:
   - Use the ordered ACP tool boundary for completed turns with trailing assistant text.
+  - Fold explicit thoughts anywhere in a settled reply, including turns with no tool. Keep every reply segment after the boundary.
   - Keep output images, attachments, file activity and actionable errors visible.
   - Reopening the process restores the original timeline order.
 docs:

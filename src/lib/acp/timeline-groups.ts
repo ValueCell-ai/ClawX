@@ -45,23 +45,35 @@ export function conciseAssistantTurn(items: TimelineItem[], status?: AcpTurnTimi
   const fullTurn = { items, processLength: 0 };
   if (status === 'running' || items.some(isPendingActivity)) return fullTurn;
 
-  // Tool updates reuse the original timeline item. Find the boundary in display order.
+  // Only tool calls delimit prose. Explicit thoughts can occur anywhere, including
+  // after a subagent yields or between two segments of the same reply.
+  let processLength = 0;
+  let hasReply = false;
+  let hasThought = false;
   for (let index = items.length - 1; index >= 0; index -= 1) {
-    const tool = items[index];
-    if (tool.kind !== 'tool-call') continue;
-    if (status !== 'complete' && !tool.historical) return fullTurn;
-
-    const hasReply = items.slice(index + 1).some((item) => (
-      item.kind === 'message-segment' && item.role === 'assistant' && !item.compat?.provisionalText
-      && item.parts.some((part) => part.kind === 'markdown' && part.text.trim().length > 0)
-    ));
-    if (!hasReply) return fullTurn;
-    return {
-      items: items.filter((item, itemIndex) => itemIndex > index || keepProcessItemVisible(item)),
-      processLength: index + 1,
-    };
+    const item = items[index];
+    if (item.kind === 'tool-call') {
+      if (status !== 'complete' && !item.historical) return fullTurn;
+      processLength = index + 1;
+      break;
+    }
+    if (item.kind === 'thought') {
+      if (status !== 'complete' && !item.historical) return fullTurn;
+      hasThought = true;
+    }
+    if (item.kind === 'message-segment' && item.role === 'assistant' && !item.compat?.provisionalText
+      && item.parts.some((part) => part.kind === 'markdown' && part.text.trim().length > 0)) {
+      hasReply = true;
+    }
   }
-  return fullTurn;
+  if (!hasReply || (!processLength && !hasThought)) return fullTurn;
+
+  // Keep the expanded prefix contiguous so later thoughts reappear in place.
+  while (items[processLength]?.kind === 'thought') processLength += 1;
+  return {
+    items: items.filter((item, index) => (index >= processLength && item.kind !== 'thought') || keepProcessItemVisible(item)),
+    processLength,
+  };
 }
 
 function isUserMessageSegment(item: TimelineItem): item is MessageSegmentItem & { role: 'user' } {
@@ -122,16 +134,10 @@ function assistantGroupForItem(
 
 function appendAssistantItem(groups: AcpTimelineDisplayGroup[], item: TimelineItem): void {
   const group = assistantGroupForItem(groups, item);
-  if (item.kind === 'message-segment') {
+  if (item.kind === 'message-segment' || item.kind === 'thought') {
     const { attachments, remaining } = extractAttachments(item.parts);
     group.attachments.push(...attachments);
     if (remaining.length > 0) group.items.push(remaining === item.parts ? item : { ...item, parts: remaining });
-    return;
-  }
-  if (item.kind === 'thought') {
-    const { attachments, remaining } = extractAttachments(item.parts);
-    group.attachments.push(...attachments);
-    group.items.push(remaining === item.parts ? item : { ...item, parts: remaining });
     return;
   }
   if (item.kind === 'tool-call') {

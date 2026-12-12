@@ -1152,6 +1152,11 @@ test.describe('ClawX ACP inline timeline', () => {
           status: 'completed',
         },
         {
+          sessionUpdate: 'agent_thought_chunk',
+          messageId: 'timed-history-thought',
+          content: { type: 'text', text: 'Reviewing the last tool result.' },
+        },
+        {
           sessionUpdate: 'agent_message_chunk',
           messageId: 'timed-history-assistant',
           content: { type: 'text', text: 'Historical turn measured' },
@@ -1167,6 +1172,7 @@ test.describe('ClawX ACP inline timeline', () => {
       const duration = turn.getByTestId('acp-turn-duration');
       const separator = turn.getByTestId('acp-turn-duration-separator');
       const process = turn.getByTestId('acp-turn-process');
+      const thought = turn.getByTestId('acp-thought-block');
       const tool = turn.getByTestId('acp-tool-call-card');
       const progress = turn.getByText('I will read the activity log.', { exact: true });
       const reply = turn.getByTestId('acp-assistant-message').filter({ hasText: 'Historical turn measured' });
@@ -1175,22 +1181,30 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(duration).toHaveText('Took 6 sec');
       await expect(duration).toHaveCSS('font-size', '14px');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(separator).toHaveCSS('height', '1px');
+      await expect(separator).toHaveCSS('margin-inline-start', '0px');
       await expect(process).toHaveCount(0);
       await expect(progress).toHaveCount(0);
       await expect(tool).toHaveCount(0);
+      await expect(thought).toHaveCount(0);
       const restingColor = await toggle.evaluate((element) => getComputedStyle(element).color);
       const foregroundColor = await reply.evaluate((element) => getComputedStyle(element).color);
       expect(restingColor).not.toBe(foregroundColor);
-      await toggle.hover();
-      await expect(toggle).toHaveCSS('color', foregroundColor);
-      await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      const expectDurationHover = async () => {
+        // Recheck the pointer and both colors together as the theme transitions.
+        await expect.poll(async () => {
+          await toggle.hover();
+          const color = await reply.evaluate((element) => getComputedStyle(element).color);
+          return toggle.evaluate((element, expected) => (
+            element.matches(':hover') && getComputedStyle(element).color === expected
+          ), color);
+        }).toBe(true);
+        await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      };
+      await expectDurationHover();
       await page.evaluate(() => document.documentElement.classList.toggle('dark'));
-      await expect.poll(async () => {
-        const currentForeground = await reply.evaluate((element) => getComputedStyle(element).color);
-        const currentHoverColor = await toggle.evaluate((element) => getComputedStyle(element).color);
-        return currentForeground !== foregroundColor && currentHoverColor === currentForeground;
-      }).toBe(true);
-      await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(reply).not.toHaveCSS('color', foregroundColor);
+      await expectDurationHover();
       await page.evaluate(() => document.documentElement.classList.toggle('dark'));
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await turn.evaluate((element) => {
@@ -1207,8 +1221,29 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(process.getByText('I will read the activity log.', { exact: true })).toBeVisible();
       await expect(progress).toHaveCSS('font-size', '16px');
       await expect(process.getByTestId('acp-tool-call-card')).toBeVisible();
+      await expect(process.getByTestId('acp-thought-block')).toContainText('Reviewing the last tool result.');
+      await expect(thought).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(thought).toHaveCSS('border-left-width', '0px');
+      const thoughtToggle = thought.getByRole('button', { name: 'Thought', exact: true });
+      const thoughtDetails = thought.locator('.clawx-inline-disclosure');
+      await expect(thoughtToggle).toHaveCSS('font-size', '14px');
+      await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(thoughtDetails).toHaveCSS('height', '0px');
+      await thoughtToggle.click();
+      await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(thoughtDetails).toBeVisible();
+      await expect(thought.locator('p')).toHaveCSS('color', await thought.evaluate((el) => getComputedStyle(el).color));
+      await thoughtToggle.press('Enter');
+      await expect(thoughtDetails).toHaveCSS('height', '0px');
       await expect(process).toHaveCSS('border-left-width', '1px');
+      await expect(separator).toHaveCSS('border-top-left-radius', '12px');
+      await expect(separator).toHaveCSS('border-left-color', await process.evaluate(el => getComputedStyle(el).borderLeftColor));
       await expect(process).toHaveCSS('row-gap', '6px');
+      const processMessage = process.getByTestId('acp-assistant-message');
+      for (const side of ['top', 'bottom']) {
+        await expect(processMessage).toHaveCSS(`margin-${side}`, '4px');
+        await expect(reply).toHaveCSS(`margin-${side}`, '0px');
+      }
       await expect.poll(async () => {
         const [toggleBounds, durationBounds, separatorBounds, processBounds, progressBounds, toolBounds, replyBounds] = await Promise.all([
           toggle.boundingBox(),
@@ -1220,12 +1255,12 @@ test.describe('ClawX ACP inline timeline', () => {
           reply.boundingBox(),
         ]);
         return !!toggleBounds && !!durationBounds && !!separatorBounds && !!processBounds && !!progressBounds && !!toolBounds && !!replyBounds
-          && separatorBounds.x === durationBounds.x
-          && separatorBounds.x === toggleBounds.x
-          && separatorBounds.x === replyBounds.x
+          && durationBounds.x === toggleBounds.x && toggleBounds.x === replyBounds.x
+          && separatorBounds.x === processBounds.x
+          && separatorBounds.y + separatorBounds.height === processBounds.y
           && processBounds.x === replyBounds.x + 8
           && progressBounds.x > replyBounds.x && toolBounds.x > replyBounds.x
-          && separatorBounds.width === toggleBounds.width
+          && separatorBounds.x + separatorBounds.width === toggleBounds.x + toggleBounds.width
           && separatorBounds.width < replyBounds.width
           && separatorBounds.x + separatorBounds.width > durationBounds.x + durationBounds.width
           && toggleBounds.y + toggleBounds.height < separatorBounds.y
@@ -1234,7 +1269,10 @@ test.describe('ClawX ACP inline timeline', () => {
       }).toBe(true);
       await toggle.click();
       await expect(process).toHaveCount(0);
+      await expect(separator).toHaveCSS('height', '1px');
+      await expect(separator).toHaveCSS('margin-inline-start', '0px');
       await expect(progress).toHaveCount(0);
+      await expect(thought).toHaveCount(0);
       await expect(reply).toBeVisible();
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1263,9 +1301,20 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(progress).toBeVisible();
       await expect(progress).toHaveCSS('font-size', '16px');
       await expect(tool).toBeVisible();
+      await expect(thought).toBeVisible();
       await expect(reply).toBeVisible();
       await expect(toggle).toHaveCount(0);
       await expect(process).toHaveCount(0);
+      await page.setViewportSize({ width: 720, height: 800 });
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
+      await thoughtToggle.click();
+      await expect(thoughtDetails).toBeVisible();
+      await expect.poll(() => thought.evaluate((el) => {
+        const paragraph = el.querySelector('p');
+        return paragraph && el.scrollWidth <= el.clientWidth
+          && getComputedStyle(paragraph).color === getComputedStyle(el).color;
+      })).toBe(true);
     } finally {
       await closeElectronApp(app);
     }

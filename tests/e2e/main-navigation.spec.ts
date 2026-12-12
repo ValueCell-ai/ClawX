@@ -206,7 +206,10 @@ test.describe('ClawX main navigation without setup flow', () => {
       await expect(page.getByTestId('chat-page')).toBeVisible();
       await expect(page.getByTestId('main-content')).toBeVisible();
       await expect(page.getByTestId('sidebar-resize-handle')).toBeVisible();
-      await expect(page.getByTestId('main-content')).toHaveCSS('border-top-left-radius', '16px');
+      for (const surface of ['main-content', 'chat-page']) {
+        await expect(page.getByTestId(surface)).toHaveCSS('border-top-left-radius', '16px');
+        await expect(page.getByTestId(surface)).toHaveCSS('border-bottom-left-radius', '16px');
+      }
 
       await navigateToSection(page, 'models');
       await expect(page.getByTestId('models-page')).toBeVisible();

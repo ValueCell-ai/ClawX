@@ -71,6 +71,8 @@ export type ThoughtItem = {
   id: string;
   messageId: string;
   parts: RenderPart[];
+  /** Allows replay without turn timing to fold thoughts even when no tool ran. */
+  historical?: boolean;
 };
 
 export type ToolCallItem = {

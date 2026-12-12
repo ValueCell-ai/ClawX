@@ -695,9 +695,8 @@ export function Chat() {
       data-testid="chat-page"
       className={cn(
         'relative flex min-h-0 -m-6 overflow-hidden transition-colors duration-500',
-        'bg-background',
-        isMac && 'z-20 rounded-tl-2xl shadow-[inset_1px_1px_0_hsl(var(--border)/0.55)]',
-        isWindows && 'rounded-tl-2xl',
+        'rounded-[inherit] bg-background',
+        isMac && 'z-20 shadow-[inset_1px_1px_0_hsl(var(--border)/0.55)]',
       )}
       style={{ height: isMac ? 'calc(100vh - 1px)' : 'calc(100vh - 2.5rem)' }}
     >

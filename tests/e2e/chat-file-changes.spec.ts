@@ -629,7 +629,7 @@ test.describe('ClawX chat file changes', () => {
     }
   });
 
-  test('keeps tool cards and file activity aligned with assistant prose in a wide transcript', async ({ launchElectronApp }) => {
+  test('indents process tools and aligns file activity with assistant prose in a wide transcript', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
       await installFileActivityMocks(app, {
@@ -674,14 +674,18 @@ test.describe('ClawX chat file changes', () => {
       const tool = turn.getByTestId('acp-tool-call-card');
 
       await expect.poll(async () => {
-        const boxes = await Promise.all([
+        const [prose, call, activity] = await Promise.all([
           message.boundingBox(),
           tool.boundingBox(),
           files.boundingBox(),
         ]);
-        if (boxes.some((box) => !box)) return false;
-        const widths = boxes.map((box) => box!.width);
-        return Math.min(...widths) > 600 && Math.max(...widths) - Math.min(...widths) <= 2;
+        if (!prose || !call || !activity) return false;
+        // Process rows are inset on the leading side only. File activity stays outside.
+        return Math.min(prose.width, call.width, activity.width) > 600
+          && call.x > prose.x
+          && Math.abs(call.x + call.width - (prose.x + prose.width)) <= 2
+          && Math.abs(activity.x - prose.x) <= 2
+          && Math.abs(activity.width - prose.width) <= 2;
       }).toBe(true);
     } finally {
       await closeElectronApp(app);

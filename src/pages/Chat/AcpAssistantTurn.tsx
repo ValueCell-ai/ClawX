@@ -107,9 +107,10 @@ function formatDuration(durationMs: number, language: string): string {
   return seconds === 0 ? minutes : `${minutes} ${formatDurationUnit(seconds, 'second', language)}`;
 }
 
-function AcpTurnHeader({ timing, processExpanded, onToggleProcess }: {
+function AcpTurnHeader({ timing, processExpanded, connectProcess, onToggleProcess }: {
   timing?: AcpTurnTiming;
   processExpanded: boolean;
+  connectProcess: boolean;
   onToggleProcess?: () => void;
 }) {
   const { t, i18n } = useTranslation('chat');
@@ -146,13 +147,19 @@ function AcpTurnHeader({ timing, processExpanded, onToggleProcess }: {
       ) : (
         <span data-testid="acp-turn-duration" className={labelClass}>{label}</span>
       )}
-      <Separator className="bg-border/40" data-testid="acp-turn-duration-separator" />
+      <Separator
+        data-testid="acp-turn-duration-separator"
+        className={connectProcess
+          ? 'ms-2 -mb-3 h-3 w-auto rounded-ss-xl border-s border-t border-border/60 bg-transparent'
+          : 'bg-border/40'}
+      />
     </div>
   );
 }
 
 export function AcpAssistantTurn({
   group,
+  isStreaming,
   collapseProcess,
   streamingSegmentIds,
   fileSummaries = [],
@@ -161,6 +168,7 @@ export function AcpAssistantTurn({
   onPermissionSelect,
 }: {
   group: AcpAssistantTurnDisplayGroup;
+  isStreaming: boolean;
   collapseProcess: boolean;
   streamingSegmentIds: ReadonlySet<string>;
   fileSummaries?: AcpTurnFileSummary[];
@@ -177,11 +185,11 @@ export function AcpAssistantTurn({
     [collapseProcess, group.items, timing?.status],
   );
   const hasCollapsedProcess = concise.items.length < group.items.length;
-  const processLength = processExpanded && hasCollapsedProcess ? concise.processLength : 0;
+  const showProcess = processExpanded && hasCollapsedProcess;
   const { processItems, renderItems } = useMemo(() => ({
-    processItems: group.items.slice(0, processLength),
-    renderItems: partitionTurnItems(processLength ? group.items.slice(processLength) : concise.items),
-  }), [concise.items, group.items, processLength]);
+    processItems: showProcess ? group.items.slice(0, concise.processLength) : [],
+    renderItems: partitionTurnItems(showProcess ? group.items.slice(concise.processLength) : concise.items),
+  }), [concise, group.items, showProcess]);
 
   const renderItem = (item: TurnRenderItem, inProcess = false) => {
     if (item.kind === 'tool-call-group') {
@@ -198,7 +206,12 @@ export function AcpAssistantTurn({
     if (item.kind === 'message-segment') {
       if (item.role === 'user') return <AcpMessageSegment key={item.id} item={item} />;
       return (
-        <div key={item.id} data-acp-item-id={item.id} data-testid="acp-assistant-message" className={cn('flex flex-col gap-2', assistantTurnBlockClassName)}>
+        <div
+          key={item.id}
+          data-acp-item-id={item.id}
+          data-testid="acp-assistant-message"
+          className={cn('flex flex-col gap-2', assistantTurnBlockClassName, inProcess && 'my-1')}
+        >
           {item.parts.map((part, index) => (
             <AcpRenderPart
               key={`${part.kind}:${index}`}
@@ -234,7 +247,7 @@ export function AcpAssistantTurn({
     if (item.kind === 'thought') {
       return (
         <div key={item.id} data-acp-item-id={item.id} className={assistantTurnBlockClassName}>
-          <AcpThoughtBlock item={item} />
+          <AcpThoughtBlock item={item} inProcess={inProcess} isRunning={isStreaming || timing?.status === 'running'} />
         </div>
       );
     }
@@ -265,7 +278,8 @@ export function AcpAssistantTurn({
           <AcpTurnHeader
             key={timing?.status === 'running' ? timing.startedAtMs : undefined}
             timing={timing}
-            processExpanded={processExpanded}
+            processExpanded={showProcess}
+            connectProcess={processItems.length > 0}
             onToggleProcess={hasCollapsedProcess ? () => setProcessExpanded((expanded) => !expanded) : undefined}
           />
           {processItems.length > 0 && (

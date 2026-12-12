@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   CircleDashed,
   Loader2,
   Wrench,
   XCircle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
+import { AcpActivityToggle } from './AcpActivityToggle';
 import type { RenderPart, ToolCallItem } from '@/lib/acp/timeline-types';
 import { cn } from '@/lib/utils';
 import { AcpRenderPart } from './AcpMessageSegment';
@@ -132,9 +130,9 @@ export function AcpToolCallCard({ item, variant = 'standalone' }: {
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
         {hasDetails ? (
-          <Button
-            type="button"
-            variant="ghost"
+          <AcpActivityToggle
+            expanded={expanded}
+            inProcess={inProcess}
             data-testid="acp-tool-toggle"
             onClick={() => {
               setExpansionState((state) => {
@@ -144,17 +142,12 @@ export function AcpToolCallCard({ item, variant = 'standalone' }: {
                 return { ...currentState, expanded: !expanded, manualOverride: true };
               });
             }}
-            aria-expanded={expanded}
             aria-label={inProcess ? undefined : toggleLabel}
             title={toggleLabel}
-            className={cn(
-              'h-auto min-w-0 flex-1 justify-start gap-2 rounded-lg px-1 text-left leading-5',
-              inProcess ? 'py-0.5 text-muted-foreground' : 'py-1',
-            )}
+            className="flex-1"
           >
-            {expanded ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
             {identity}
-          </Button>
+          </AcpActivityToggle>
         ) : (
           <div className={cn(
             'flex min-w-0 flex-1 items-center gap-2 leading-5',

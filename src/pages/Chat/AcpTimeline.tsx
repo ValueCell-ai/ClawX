@@ -90,6 +90,7 @@ export function AcpTimeline({
           <div key={group.id} data-acp-group-id={group.id}>
             <AcpAssistantTurn
               group={group}
+              isStreaming={isStreaming && index === groups.length - 1}
               collapseProcess={conciseReplies && !!group.userMessageId && (index !== groups.length - 1 || !latestTurnExpanded)}
               streamingSegmentIds={streamingSegmentIds}
               fileSummaries={fileActivity?.turnSummariesByTurnId[group.id]}

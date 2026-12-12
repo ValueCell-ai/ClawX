@@ -309,11 +309,18 @@ describe('ACP chat timeline components', () => {
     expect(earlierSegment?.querySelector('strong')).not.toBeInTheDocument();
     expect(earlierSegment?.querySelector('[data-sd-animate]')).not.toBeInTheDocument();
     expect(thought).toHaveTextContent('Private *literal thought');
+    const thoughtToggle = screen.getByRole('button', { name: 'Thought' });
+    expect(thoughtToggle).toHaveAttribute('aria-expanded', 'true');
     expect(thought.querySelector('em')).not.toBeInTheDocument();
     expect(thought.querySelector('[data-sd-animate]')).not.toBeInTheDocument();
     expect(activeStreamdownRoot).not.toHaveClass('space-y-0');
 
     rerender(<AcpTimeline snapshot={state} isStreaming={false} />);
+    expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(thoughtToggle);
+    expect(thoughtToggle).toHaveAttribute('aria-expanded', 'true');
+    rerender(<AcpTimeline snapshot={state} isStreaming={false} />);
+    expect(thoughtToggle).toHaveAttribute('aria-expanded', 'true');
     const settledStreamdownRoot = activeSegment?.querySelectorAll('.clawx-streamdown')[1];
     expect(settledStreamdownRoot).toBe(activeStreamdownRoot);
     expect(settledStreamdownRoot?.querySelector('p')).toBe(activeParagraph);
@@ -602,6 +609,42 @@ describe('ACP chat timeline components', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('acp-tool-call-card')).toBeVisible();
+  });
+
+  it('restores interleaved thoughts in place without hiding or repeating either reply segment', () => {
+    const state = snapshot({
+      itemOrder: ['user', 'first', 'thought', 'second'],
+      itemsById: {
+        user: {
+          kind: 'message-segment', id: 'user', role: 'user', messageId: 'user', segmentIndex: 0,
+          parts: [{ kind: 'markdown', text: 'Explain' }],
+        },
+        first: {
+          kind: 'message-segment', id: 'first', role: 'assistant', messageId: 'answer', segmentIndex: 0,
+          parts: [{ kind: 'markdown', text: 'First part' }],
+        },
+        thought: {
+          kind: 'thought', id: 'thought', messageId: 'answer', historical: true,
+          parts: [{ kind: 'markdown', text: 'Reviewing' }],
+        },
+        second: {
+          kind: 'message-segment', id: 'second', role: 'assistant', messageId: 'answer', segmentIndex: 1,
+          parts: [{ kind: 'markdown', text: 'Second part' }],
+        },
+      },
+    });
+    const { container, rerender } = render(<AcpTimeline snapshot={state} conciseReplies isStreaming />);
+    const order = () => Array.from(container.querySelectorAll('[data-acp-item-id]'), el => el.getAttribute('data-acp-item-id'));
+    expect(order()).toEqual(state.itemOrder);
+    rerender(<AcpTimeline snapshot={state} conciseReplies />);
+    expect(order()).toEqual(['user', 'first', 'second']);
+    const toggle = screen.getByRole('button', { name: 'View process' });
+    fireEvent.click(toggle);
+    expect(order()).toEqual(state.itemOrder);
+    fireEvent.click(toggle);
+    expect(order()).toEqual(['user', 'first', 'second']);
+    rerender(<AcpTimeline snapshot={state} />);
+    expect(order()).toEqual(state.itemOrder);
   });
 
   it('formats Chinese whole-turn minutes and seconds with processing and completed copy', () => {

@@ -586,22 +586,28 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
 
 - When the conversation shows the **Back to bottom** control, use the shared
   bottom fade on the transcript viewport. Place the control above the fade.
-- In Concise mode, a settled turn with assistant text after its last tool call
-  puts the process through that call behind the duration label. Use the tool's
-  position in the rendered timeline. A provisional image receipt alone is
-  insufficient to identify a reply. Turns with no tool or no trailing reply
-  keep their inline content.
+- In Concise mode, a settled turn with a reply folds explicit ACP thoughts
+  wherever they occur, including turns without tools. For turns with tools,
+  require assistant text after the last tool call and also fold the process
+  through that call. Use the tool's position in the rendered timeline. Keep
+  all subsequent reply segments visible, even when interleaved with thoughts.
+  A provisional image receipt alone does not qualify as a reply.
 - Keep active work, turns awaiting confirmation and turns with a current run error inline.
   Keep images, attachment previews, file activity and actionable errors directly
   available in the turn. Fold only when a reply stays on screen.
 - The duration label becomes a disclosure with a chevron when there is a
   process to show. Use **View process** when timing is unavailable. Expanding
-  shows the original items in order with a thin, muted leading rule and
-  compact spacing between entries. Use the same brief height transition as
+  shows the original items in order. Join the short separator to the process
+  rule with a rounded corner while expanded. Keep consecutive tool rows
+  compact with a little more space around prose. Use the same brief height transition as
   tool details when opening the process, and respect reduced motion. Show each
   tool call as a row that opens its input and output directly. Align the final
   reply with the transcript column. Detailed mode keeps consecutive tool calls
   grouped in the inline timeline.
+- Use the tool row disclosure and transition for each thought, with a muted
+  brain icon, label and Markdown text on a transparent surface. Keep live
+  thoughts open and collapse completed text by default in both modes.
+  Respect manual toggles and keep errors and images visible by default.
 - Tool cards use a concise localized action name and a matching icon for
   recognized tools. Concise process rows show the action, status, and a short
   target when available from the recorded input. The opened row shows the

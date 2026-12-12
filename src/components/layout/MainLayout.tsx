@@ -32,7 +32,7 @@ export function MainLayout() {
         <main
           data-testid="main-content"
           className={cn(
-            'relative min-h-0 flex-1 overflow-auto rounded-tl-2xl border-l border-border/60 bg-background p-6',
+            'relative min-h-0 flex-1 overflow-auto rounded-l-2xl border-l border-border/60 bg-background p-6',
             !isWin && 'border-t border-border/60',
           )}
         >
