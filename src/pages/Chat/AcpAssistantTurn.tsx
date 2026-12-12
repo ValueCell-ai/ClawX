@@ -147,10 +147,12 @@ function AcpTurnHeader({ timing, processExpanded, connectProcess, onToggleProces
       ) : (
         <span data-testid="acp-turn-duration" className={labelClass}>{label}</span>
       )}
+      {/* Keep the same 1px layout height during expansion. A shrinking first
+          frame would re-enable automatic scrolling at the bottom. */}
       <Separator
         data-testid="acp-turn-duration-separator"
         className={connectProcess
-          ? 'ms-2 -mb-3 h-3 w-auto rounded-ss-xl border-s border-t border-border/60 bg-transparent'
+          ? 'ms-2 -mb-3 box-content h-3 w-auto rounded-ss-xl border-s border-t border-border/60 bg-transparent'
           : 'bg-border/40'}
       />
     </div>

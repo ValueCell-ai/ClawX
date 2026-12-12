@@ -898,7 +898,7 @@ export function ChatInput({
 
   if (statusOnly) {
     return (
-      <div className="relative mx-auto w-full max-w-3xl shrink-0 p-4 pb-6">
+      <div className="relative mx-auto w-[calc(100%-2rem)] max-w-4xl shrink-0 pt-4 pb-6">
         <div
           data-testid="chat-composer-working-indicator"
           role="status"
@@ -926,8 +926,8 @@ export function ChatInput({
   return (
     <div
       className={cn(
-        'relative mx-auto w-full max-w-3xl shrink-0 px-4 [container-type:inline-size]',
-        welcome ? 'my-auto py-4' : 'pt-4 pb-3',
+        'relative mx-auto shrink-0 [container-type:inline-size]',
+        welcome ? 'my-auto w-full max-w-3xl p-4' : 'w-[calc(100%-2rem)] max-w-4xl pt-4 pb-3',
       )}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

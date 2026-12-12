@@ -11,6 +11,7 @@ touchedAreas:
   - shared/i18n/locales/**
   - src/lib/acp/timeline-groups.ts
   - src/pages/Chat/**
+  - src/styles/globals.css
   - src/pages/Settings/Preferences.tsx
   - src/stores/settings.ts
   - tests/e2e/**
@@ -38,6 +39,8 @@ acceptance:
   - Fold explicit thoughts anywhere in a settled reply, including turns with no tool. Keep every reply segment after the boundary.
   - Keep output images, attachments, file activity and actionable errors visible.
   - Reopening the process restores the original timeline order.
+  - Opening activity keeps the selected row in place. Returning to the bottom restores automatic following.
+  - Tool details label input and output separately and wrap long lines without losing recorded content.
 docs:
   required: true
 ---

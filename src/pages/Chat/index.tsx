@@ -377,7 +377,7 @@ export function Chat() {
   const familyRequestIdRef = useRef(0);
   const selectedFamilySessionKeyRef = useRef(currentSessionKey);
   const spawnInvalidationRef = useRef({ sessionKey: '', signature: '' });
-  const { contentRef, scrollRef, scrollToBottom, isAtBottom } = useStickToBottomInstant(
+  const { contentRef, scrollRef, scrollToBottom, stopScroll, isAtBottom } = useStickToBottomInstant(
     currentSessionKey,
     acpSending || acpCancelling,
   );
@@ -763,7 +763,13 @@ export function Chat() {
               <div data-testid="chat-scroll-column" className="relative min-h-0 min-w-0 flex-1">
                 <div
                   ref={scrollRef}
-                  className={cn('h-full min-h-0 min-w-0 overflow-y-auto', showScrollToLatest && 'clawx-scroll-fade')}
+                  className={cn('-mx-1.5 h-full min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable_both-edges]', showScrollToLatest && 'clawx-scroll-fade')}
+                  onClickCapture={(event) => {
+                    // Expand in place instead of following the growing transcript to the bottom.
+                    if (event.target instanceof Element && event.target.closest('button[aria-expanded="false"]:not([aria-haspopup])')) {
+                      stopScroll();
+                    }
+                  }}
                   data-testid="chat-scroll-container"
                 >
                   <div ref={contentRef} className="mx-auto max-w-4xl space-y-4">

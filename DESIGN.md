@@ -98,7 +98,7 @@ colors:
   primary: "hsl(221.2 83.2% 53.3%)"
   primary-action: "hsl(221.2 83.2% 53.3%)"
   primary-action-hover: "hsl(224.3 76.3% 48%)"
-  message-user: "hsl(221.2 83.2% 53.3%)"
+  message-user: "hsl(219 95% 94%)"
   on-primary: "hsl(210 40% 98%)"
   foreground: "hsl(225 23% 15%)"
   muted-foreground: "hsl(220 10% 44%)"
@@ -109,6 +109,7 @@ colors:
   border: "hsl(220 13% 89%)"
   primary-dark: "hsl(217.2 91.2% 59.8%)"
   primary-action-dark: "hsl(221.2 83.2% 53.3%)"
+  message-user-dark: "hsl(218 32% 23%)"
   on-primary-dark: "hsl(210 40% 98%)"
   foreground-dark: "hsl(210 20% 96%)"
   muted-foreground-dark: "hsl(220 8% 72%)"
@@ -391,7 +392,11 @@ components:
     typography: "{typography.control}"
   message-user:
     backgroundColor: "{colors.message-user}"
-    textColor: "{colors.on-primary}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.reading}"
+  message-user-dark:
+    backgroundColor: "{colors.message-user-dark}"
+    textColor: "{colors.foreground-dark}"
     typography: "{typography.reading}"
   popup-title:
     textColor: "{colors.foreground}"
@@ -455,8 +460,8 @@ text and interactive states checked against their rendered surfaces. The filled 
 `bg-primary-action` and `hover:bg-primary-action-hover` in both themes so its
 light label meets contrast requirements;
 `primary` remains the brighter dark-mode accent for text and selections. User
-message bubbles use `bg-message-user` with `text-primary-foreground` for readable
-conversation text; do not apply the decorative brand blue to long-form text.
+message bubbles pair `bg-message-user` with `text-foreground` for reading.
+Use a light blue tint in light mode and a muted deep blue in dark mode.
 
 For interaction states, apply these roles consistently across light and dark
 modes rather than adding a new color for each page:
@@ -584,6 +589,11 @@ throughout the app, including reopened conversations.
 Explain the last-tool-call heuristic and its risk of hiding useful content in a
 question-mark tooltip on **Concise**, rather than a persistent row description.
 
+- In a conversation, align the composer and transcript edges up to a shared
+  maximum width of 56rem. Keep the welcome composer narrower. Group the
+  workspace and question directory controls in the upper right.
+- Keep the clicked row in place when opening a process, thought or tool.
+  Resume following new content when the reader returns to the bottom.
 - When the conversation shows the **Back to bottom** control, use the shared
   bottom fade on the transcript viewport. Place the control above the fade.
 - In Concise mode, a settled turn with a reply folds explicit ACP thoughts
@@ -610,9 +620,11 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
   Respect manual toggles and keep errors and images visible by default.
 - Tool cards use a concise localized action name and a matching icon for
   recognized tools. Concise process rows show the action, status, and a short
-  target when available from the recorded input. The opened row shows the
-  recorded input and output, using the recorded argument summary if the input
-  is unavailable.
+  target when available from the recorded input. Show a check with an
+  accessible label for success and visible labels for other states.
+  Label the available input and output separately in one surface. Wrap
+  long lines and bound the height of text blocks. Use the recorded argument
+  summary if the input is unavailable.
   A tool group header lists the first two distinct action names in call
   order and adds a localized suffix when more distinct actions follow.
 

@@ -44,6 +44,8 @@
     "acp": {
         "thought": "Размышление",
         "tool": "Инструмент",
+        "toolInput": "Ввод",
+        "toolOutput": "Вывод",
         "toolName": {
             "updatePlan": "Обновить план",
             "webFetch": "Прочитать веб-страницу",

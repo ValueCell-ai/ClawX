@@ -1521,9 +1521,11 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(page.getByTestId('acp-chat-timeline')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText('Plan the migration')).toBeVisible();
       const bubble = page.getByTestId('acp-user-message').getByText('Plan the migration').locator('..');
-      await expect(bubble).toHaveCSS('background-color', 'rgb(37, 99, 235)');
+      await expect(bubble).toHaveCSS('background-color', 'rgb(225, 235, 254)');
+      await expect(bubble).toHaveCSS('color', 'rgb(29, 34, 47)');
       await page.evaluate(() => document.documentElement.classList.add('dark'));
-      await expect(bubble).toHaveCSS('background-color', 'rgb(37, 99, 235)');
+      await expect(bubble).toHaveCSS('background-color', 'rgb(40, 54, 77)');
+      await expect(bubble).toHaveCSS('color', 'rgb(243, 245, 247)');
       await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
       await emitAcpSessionUpdates(app, [
@@ -1738,7 +1740,7 @@ test.describe('ClawX ACP inline timeline', () => {
       const page = await openChat(app, MAIN_SESSION_KEY);
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
 
-      const output = 'line one\n  indented line\ncolumn_a\tcolumn_b';
+      const output = 'line one\n  indented line\ncolumn_a\tcolumn_b\n' + 'long'.repeat(500);
       await emitAcpSessionUpdates(app, [
         {
           sessionUpdate: 'tool_call',
@@ -1753,7 +1755,10 @@ test.describe('ClawX ACP inline timeline', () => {
       const pre = page.getByTestId('acp-tool-output-pre');
       await expect(pre).toBeVisible({ timeout: 30_000 });
       await expect.poll(() => pre.evaluate((element) => element.textContent)).toBe(output);
-      await expect.poll(() => pre.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe('pre');
+      await expect(pre).toHaveCSS('white-space', 'pre-wrap');
+      expect(await pre.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await pre.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+      await expect(page.getByTestId('acp-tool-call-card').locator('dt')).toHaveText(['Output']);
     } finally {
       await closeElectronApp(app);
     }
@@ -2094,18 +2099,30 @@ test.describe('ClawX ACP inline timeline', () => {
       const reply = page.getByText('Hangzhou is cloudy today.', { exact: true });
       await expect(reply).toBeVisible();
       await expect(page.getByTestId('acp-tool-call-card')).toHaveCount(0);
+      const initialY = await duration.evaluate(el => el.getBoundingClientRect().top);
       await duration.click();
       await expect(group).toHaveCount(0);
 
       const processCards = process.getByTestId('acp-tool-call-card');
       await expect(processCards).toHaveCount(11 + additionalTools.length);
+      await expect(page.getByTestId('chat-scroll-to-latest')).toBeVisible();
+      await process.evaluate(async el => {
+        const disclosure = el.closest('.clawx-inline-disclosure');
+        if (disclosure) await Promise.all(disclosure.getAnimations().map(a => a.finished));
+      });
+      await expect(duration).toBeInViewport();
+      expect(await duration.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(initialY, 0);
+      await expect(processCards.first().getByText('Completed', { exact: true })).toHaveClass(/sr-only/);
       await expect(processCards.nth(0).getByRole('button', { name: 'Update plan', exact: true })).toBeVisible();
       await expect(processCards.nth(0).getByText('Update plan', { exact: true })).toHaveCSS('font-size', '14px');
       const fetchToggle = processCards.nth(1).getByRole('button', { name: 'Read web page', exact: true });
       await expect(fetchToggle).toHaveAttribute('aria-expanded', 'false');
+      const fetchY = await fetchToggle.evaluate(el => el.getBoundingClientRect().top);
       await fetchToggle.click();
+      await expect(processCards.nth(1).locator('dt')).toHaveText(['Input', 'Output']);
       await expect(processCards.nth(1).getByTestId('acp-tool-input-pre')).toBeVisible();
       await expect(processCards.nth(1).getByTestId('acp-tool-input-pre')).toHaveText('url: https://example.com/weather');
+      expect(await fetchToggle.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(fetchY, 0);
       await fetchToggle.click();
       await expect(processCards.nth(2).getByText('Failed', { exact: true })).toBeVisible();
       const code = processCards.nth(9);

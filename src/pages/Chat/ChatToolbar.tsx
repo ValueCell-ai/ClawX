@@ -33,7 +33,7 @@ export function ChatToolbar({
   const questionDirectoryAvailable = questionDirectoryCount > 1 && !!onToggleQuestionDirectory;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-0.5 rounded-lg border border-border bg-surface-modal p-0.5">
       {WORKSPACE_BROWSER_ENABLED && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -48,6 +48,7 @@ export function ChatToolbar({
               onClick={() => (browserActive ? closePanel() : openBrowser())}
               disabled={!workspaceAvailable}
               aria-label={t('toolbar.workspace')}
+              aria-pressed={browserActive}
             >
               <FolderTree className="h-4 w-4" />
             </Button>

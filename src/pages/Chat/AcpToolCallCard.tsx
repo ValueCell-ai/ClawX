@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   CircleDashed,
@@ -14,18 +14,32 @@ import { AcpRenderPart } from './AcpMessageSegment';
 import { describeToolCall } from './tool-call-presentation';
 
 const TOOL_AUTO_COLLAPSE_DELAY_MS = 1_000;
+const toolTextClass = 'max-h-60 min-w-0 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-xs leading-relaxed text-foreground';
 type ExpansionState = {
   toolCallId: string;
   expanded: boolean;
   manualOverride: boolean;
 };
 
-function statusLabelKey(status: ToolCallItem['status']): string {
-  return `acp.${status}`;
+function formatToolText(text: string): string {
+  const trimmed = text.trim();
+  if (!((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']')))) {
+    return text;
+  }
+  try {
+    const value = JSON.parse(trimmed);
+    // Preserve recorded values if parsing would round an ID or discard duplicate keys.
+    const compact = trimmed.replace(/"(?:[^"\\]|\\.)*"|\s+/g, token => token.startsWith('"') ? token : '');
+    if (JSON.stringify(value) !== compact) return text;
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return text;
+  }
 }
 
 function formatToolInput(input: unknown): string | null {
   if (input === undefined) return null;
+  if (typeof input === 'string') return formatToolText(input);
 
   try {
     return JSON.stringify(input, null, 2) ?? String(input);
@@ -42,13 +56,12 @@ function StatusIcon({ status }: { status: ToolCallItem['status'] }) {
 }
 
 function AcpToolOutputPart({ part }: { part: RenderPart }) {
+  const text = part.kind === 'markdown' ? part.text : null;
+  const display = useMemo(() => text === null ? null : formatToolText(text), [text]);
   if (part.kind === 'markdown') {
     return (
-      <pre
-        data-testid="acp-tool-output-pre"
-        className="max-h-96 overflow-auto whitespace-pre rounded-xl border border-black/10 bg-surface-input px-3 py-2 font-mono text-xs leading-relaxed text-foreground dark:border-white/10"
-      >
-        {part.text}
+      <pre data-testid="acp-tool-output-pre" className={toolTextClass}>
+        {display}
       </pre>
     );
   }
@@ -68,9 +81,9 @@ export function AcpToolCallCard({ item, variant = 'standalone' }: {
   const title = inProcess
     ? (presentation ? t(presentation.labelKey) : (name || item.title))
     : (presentation ? `${t(presentation.labelKey)}${argumentsSuffix}` : item.title);
-  const toolInput = inProcess && item.input === undefined
+  const toolInput = useMemo(() => inProcess && item.input === undefined
     ? argumentsSuffix.slice(1).trim() || null
-    : formatToolInput(item.input);
+    : formatToolInput(item.input), [argumentsSuffix, inProcess, item.input]);
   const hasDetails = Boolean(item.error) || item.outputParts.length > 0 || toolInput !== null;
   const isFinished = item.status === 'completed' || item.status === 'failed';
   const shouldStartExpanded = !hasDetails || !((inProcess || item.historical) && isFinished);
@@ -158,36 +171,40 @@ export function AcpToolCallCard({ item, variant = 'standalone' }: {
             {identity}
           </div>
         )}
-        <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-medium text-muted-foreground">
           <StatusIcon status={item.status} />
-          {t(statusLabelKey(item.status))}
+          <span className={item.status === 'completed' ? 'sr-only' : undefined}>{t(`acp.${item.status}`)}</span>
         </span>
       </div>
 
       {hasDetails && (
         <div className="clawx-inline-disclosure" data-state={expanded ? 'open' : 'closed'}>
-          <div className="min-h-0 overflow-hidden" aria-hidden={!expanded}>
+          <div className="min-h-0 min-w-0 overflow-hidden" aria-hidden={!expanded} inert={!expanded}>
             {item.error && (
               <div className="mt-3 rounded-xl border border-red-500/20 bg-surface-input px-3 py-2 text-sm text-red-700 dark:text-red-400">
                 {item.error}
               </div>
             )}
 
-            {toolInput !== null && (
-              <pre
-                data-testid="acp-tool-input-pre"
-                className="mt-3 max-h-96 overflow-auto whitespace-pre rounded-xl border border-black/10 bg-surface-input px-3 py-2 font-mono text-xs leading-relaxed text-foreground dark:border-white/10"
-              >
-                {toolInput}
-              </pre>
-            )}
-
-            {item.outputParts.length > 0 && (
-              <div className="mt-3 flex flex-col gap-2">
-                {item.outputParts.map((part, index) => (
-                  <AcpToolOutputPart key={`${part.kind}:${index}`} part={part} />
-                ))}
-              </div>
+            {(toolInput !== null || item.outputParts.length > 0) && (
+              <dl className="my-2 divide-y divide-border rounded-xl border border-border bg-surface-input px-3">
+                {toolInput !== null && (
+                  <div className="py-2">
+                    <dt className="mb-1 text-xs font-medium text-muted-foreground">{t('acp.toolInput')}</dt>
+                    <dd><pre data-testid="acp-tool-input-pre" className={toolTextClass}>{toolInput}</pre></dd>
+                  </div>
+                )}
+                {item.outputParts.length > 0 && (
+                  <div className="py-2">
+                    <dt className="mb-1 text-xs font-medium text-muted-foreground">{t('acp.toolOutput')}</dt>
+                    <dd className="flex min-w-0 flex-col gap-2">
+                      {item.outputParts.map((part, index) => (
+                        <AcpToolOutputPart key={`${part.kind}:${index}`} part={part} />
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
             )}
           </div>
         </div>

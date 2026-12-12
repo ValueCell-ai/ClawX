@@ -61,6 +61,8 @@ vi.mock('react-i18next', () => ({
       const labels: Record<string, string> = {
         'acp.thought': 'Thought',
         'acp.tool': 'Tool',
+        'acp.toolInput': 'Input',
+        'acp.toolOutput': 'Output',
         'acp.expandTool': 'Expand tool result',
         'acp.collapseTool': 'Collapse tool result',
         'acp.expandToolGroup': 'Expand tool calls',
@@ -450,6 +452,25 @@ describe('ACP chat timeline components', () => {
     expect(output).toHaveTextContent('**literal tool output**');
     expect(output.querySelector('strong')).not.toBeInTheDocument();
     expect(output.querySelector('[data-streamdown]')).not.toBeInTheDocument();
+  });
+
+  it('labels tool sections and formats JSON without changing literal or incomplete output', () => {
+    const record = { steps: ['one', 'two'], name: 'a  b' };
+    const unchanged = [
+      '{"items":[1,…(truncated)…',
+      '{"key":1,"key":2}',
+      '{"id":9007199254740993}',
+      'line one\n\tline two',
+    ];
+    render(<AcpToolCallCard item={toolCallItem({
+      input: 'echo "hello"',
+      outputParts: [JSON.stringify(record), ...unchanged].map(text => ({ kind: 'markdown', text })),
+    })} />);
+    expect(screen.getAllByRole('term').map(el => el.textContent)).toEqual(['Input', 'Output']);
+    expect(screen.getByTestId('acp-tool-input-pre').textContent).toBe('echo "hello"');
+    expect(screen.getAllByTestId('acp-tool-output-pre').map(el => el.textContent))
+      .toEqual([JSON.stringify(record, null, 2), ...unchanged]);
+    expect(screen.getByText('Completed')).toHaveClass('sr-only');
   });
 
   it('derives only the open assistant segment while the renderer is streaming', () => {

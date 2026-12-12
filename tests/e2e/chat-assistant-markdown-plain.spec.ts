@@ -146,7 +146,16 @@ test.describe('ClawX chat Markdown styling', () => {
 
       // Keep the text column narrow enough that the fixture must wrap on every
       // platform regardless of font metrics or the host window's default size.
-      await page.setViewportSize({ width: 720, height: 800 });
+      for (const width of [1440, 720]) {
+        await page.setViewportSize({ width, height: 800 });
+        const timeline = page.getByTestId('acp-chat-timeline');
+        const composer = page.getByTestId('chat-composer');
+        await expect.poll(async () => {
+          const [conversation, input] = await Promise.all([timeline.boundingBox(), composer.boundingBox()]);
+          return !!conversation && !!input && Math.abs(conversation.x - input.x) <= 1
+            && Math.abs(conversation.width - input.width) <= 1;
+        }).toBe(true);
+      }
 
       await page.evaluate(() => {
         const root = document.documentElement;

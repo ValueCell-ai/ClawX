@@ -44,6 +44,8 @@
     "acp": {
         "thought": "思考",
         "tool": "ツール",
+        "toolInput": "入力",
+        "toolOutput": "出力",
         "toolName": {
             "updatePlan": "計画を更新",
             "webFetch": "Webページを読む",

@@ -44,6 +44,8 @@
     "acp": {
         "thought": "思考",
         "tool": "工具",
+        "toolInput": "输入",
+        "toolOutput": "输出",
         "toolName": {
             "updatePlan": "更新计划",
             "webFetch": "读取网页",

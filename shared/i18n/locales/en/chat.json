@@ -44,6 +44,8 @@
     "acp": {
         "thought": "Thought",
         "tool": "Tool",
+        "toolInput": "Input",
+        "toolOutput": "Output",
         "toolName": {
             "updatePlan": "Update plan",
             "webFetch": "Read web page",
