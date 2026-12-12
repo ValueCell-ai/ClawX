@@ -42,7 +42,17 @@ import { useComposerDraftStore } from '@/stores/composer-drafts';
 import { useSessionAttentionStore } from '@/stores/session-attention';
 import { useGatewayStore } from '@/stores/gateway';
 import { useAgentsStore } from '@/stores/agents';
-import { groupSessionsByWorkspace, type WorkspaceSessionEntry } from './session-buckets';
+import {
+  getWorkspaceGroupDeleteTestId,
+  getWorkspaceGroupRenameTestId,
+  getWorkspaceGroupStateKey,
+  getWorkspaceGroupTestId,
+  getWorkspaceGroupToggleTestId,
+  getWorkspaceLoadMoreTestId,
+  getWorkspaceTestIdSegment,
+  groupSessionsByWorkspace,
+  type WorkspaceSessionEntry,
+} from './session-buckets';
 import { matchesTaskSearch } from './task-search';
 import type { ChatSession } from '@/stores/chat';
 import * as DropdownMenu from '@/components/ui/dropdown-menu';
@@ -68,6 +78,7 @@ import { isDefaultWorkspacePath } from '@/lib/workspace-context';
 import { useWorkspaceAvailability } from '@/hooks/use-workspace-availability';
 import { projectSessionRunState } from '@/stores/chat/session-status';
 import { getSessionDisplayTitle } from '@shared/chat/session-title';
+import { isCronSessionKey } from '@shared/chat/cron-session-key';
 import { IssueReportExport } from '@/components/settings/IssueReportExport';
 import { toUiChannelType } from '@/lib/channel-alias';
 
@@ -118,34 +129,6 @@ const taskMenuItemClass = 'clawx-menu-item flex cursor-pointer items-center text
 const INITIAL_NOW_MS = Date.now();
 const INITIAL_WORKSPACE_SESSION_LIMIT = 5;
 const WORKSPACE_SESSION_LIMIT_INCREMENT = 5;
-
-function getWorkspaceTestIdSegment(workspacePath: string): string {
-  return encodeURIComponent(workspacePath.trim() || 'workspace');
-}
-
-export function getWorkspaceGroupStateKey(workspacePath: string): string {
-  return workspacePath;
-}
-
-export function getWorkspaceGroupTestId(workspacePath: string): string {
-  return `workspace-session-group-${getWorkspaceTestIdSegment(workspacePath)}`;
-}
-
-export function getWorkspaceGroupToggleTestId(workspacePath: string): string {
-  return `workspace-session-group-toggle-${getWorkspaceTestIdSegment(workspacePath)}`;
-}
-
-export function getWorkspaceGroupRenameTestId(workspacePath: string): string {
-  return `workspace-session-group-rename-${getWorkspaceTestIdSegment(workspacePath)}`;
-}
-
-function getWorkspaceGroupDeleteTestId(workspacePath: string): string {
-  return `workspace-session-group-delete-${getWorkspaceTestIdSegment(workspacePath)}`;
-}
-
-function getWorkspaceLoadMoreTestId(workspacePath: string): string {
-  return `workspace-session-load-more-${getWorkspaceTestIdSegment(workspacePath)}`;
-}
 
 function getAgentIdFromSessionKey(sessionKey: string): string {
   if (!sessionKey.startsWith('agent:')) return 'main';
@@ -435,10 +418,11 @@ export function Sidebar() {
   const searchActive = searchQuery.trim().length > 0;
   const pinnedKeys = new Set(pinnedSessionKeys);
   const eligibleEntries = workspaceSessionGroups.flatMap((group) => group.sessions.map((entry) => ({ ...entry, group })));
+  const untitledSession = t('sidebar.untitledSession');
   const matchesSearch = (entry: typeof eligibleEntries[number]) => matchesTaskSearch(
     searchQuery, entry.session, sessionLabels,
     agentNameById[getAgentIdFromSessionKey(entry.session.key)] || getAgentIdFromSessionKey(entry.session.key),
-    entry.group.label, entry.group.workspacePath,
+    entry.group.label, entry.group.workspacePath, untitledSession,
   );
   const entriesByKey = new Map(eligibleEntries.map((entry) => [entry.session.key, entry]));
   const pinnedEntries = pinnedSessionKeys.flatMap((key) => {
@@ -484,7 +468,8 @@ export function Sidebar() {
     const agentName = agentNameById[agentId] || agentId;
     const isEditing = editingSessionKey === s.key;
     const isCurrentSession = isOnChat && currentSessionKey === s.key;
-    const sessionLabel = getSessionDisplayTitle(s, sessionLabels);
+    const sessionTitle = getSessionDisplayTitle(s, sessionLabels);
+    const sessionLabel = sessionTitle || untitledSession;
     const relativeTime = formatSessionRelativeTime(activityMs, nowMs, i18n.language);
     const runState = projectSessionRunState(s);
     const attention = sessionAttentionByKey[s.key];
@@ -516,6 +501,7 @@ export function Sidebar() {
             <Input
               autoFocus
               value={editingLabel}
+              placeholder={untitledSession}
               onChange={(e) => setEditingLabel(e.target.value)}
               onKeyDown={handleRenameKeyDown}
               className="h-7 min-w-0 flex-1 text-meta"
@@ -553,7 +539,7 @@ export function Sidebar() {
                 }
                 navigate('/');
               }}
-              onDoubleClick={() => handleStartRename(s.key, sessionLabel)}
+              onDoubleClick={() => handleStartRename(s.key, sessionTitle)}
               className={cn(
                 'flex-1 min-w-0 rounded-xl text-left px-2.5 py-2 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover:pr-9 group-focus-within:pr-9 group-has-[[data-state=open]]:pr-9',
                 isCurrentSession
@@ -562,6 +548,18 @@ export function Sidebar() {
               )}
             >
               <div className="flex min-w-0 items-center gap-1.5">
+                {isCronSessionKey(s.key) && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span role="img" aria-label={t('sidebar.cronTasks')} title="" className="inline-flex shrink-0 text-muted-foreground">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipPortal>
+                      <TooltipContent side="right">{t('sidebar.cronTasks')}</TooltipContent>
+                    </TooltipPortal>
+                  </Tooltip>
+                )}
                 {channelType && channelDescription && (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -652,7 +650,7 @@ export function Sidebar() {
                   {pinned ? <PinOff className="mr-2 h-4 w-4" /> : <Pin className="mr-2 h-4 w-4" />}
                   {t(pinned ? 'chat:sessionList.unpin' : 'chat:sessionList.pin')}
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className={taskMenuItemClass} onSelect={() => handleStartRename(s.key, sessionLabel)}>
+                <DropdownMenu.Item className={taskMenuItemClass} onSelect={() => handleStartRename(s.key, sessionTitle)}>
                   <Pencil className="mr-2 h-4 w-4" />{t('common:sidebar.renameSession')}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item data-testid={`sidebar-session-delete-${s.key}`} className={cn(taskMenuItemClass, "text-destructive focus:text-destructive")} onSelect={() => {

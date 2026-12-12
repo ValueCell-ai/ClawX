@@ -550,6 +550,12 @@ modes rather than adding a new color for each page:
   neutral metadata. Keep a badge on the same line as the associated content
   when there is room; avoid repeating the same label for every item when a
   group heading can express it once.
+- Keep conversation titles consistent in sidebar rows, search, the conversation
+  header and the issue report picker. Preserve manual names. When no usable
+  title exists, show the first user prompt or a localized untitled placeholder.
+  Keep internal session keys and heartbeat markers out of titles. Identify a
+  scheduled task with a muted 14px clock and localized tooltip before its name.
+  Omit the generated `Automation:` prefix only for scheduled sessions.
 - Sidebar session rows use a 14px channel logo inside a blue-tinted chip, with
   a localized “From” tooltip. Treat `openclaw-weixin` as WeChat for the icon
   while retaining the original ID in its tooltip; use a message-square-share icon for

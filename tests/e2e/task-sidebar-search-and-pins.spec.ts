@@ -83,7 +83,6 @@ test('searches beyond pagination and collapsed workspaces, persists pins through
     const timeBounds = await ordinaryTime.boundingBox();
     // The invisible menu trigger must not leave a button-width gap after timeago.
     expect(Math.abs(rowBounds!.x + rowBounds!.width - timeBounds!.x - timeBounds!.width)).toBeLessThanOrEqual(1);
-    await ordinaryRow.screenshot({ path: testInfo.outputPath('task-row-idle.png') });
     await ordinaryRow.hover();
     await expect(ordinaryActions).toHaveCSS('opacity', '1');
     await expect(ordinaryTime).toBeHidden();
@@ -100,6 +99,9 @@ test('searches beyond pagination and collapsed workspaces, persists pins through
     await expect(ordinaryActions).toBeFocused();
     await page.getByTestId('chat-composer-input').focus();
     await expect(ordinaryTime).toBeVisible();
+    // Capture idle after the pointer interaction so a native screenshot cannot interrupt hover.
+    await expect(ordinaryActions).toHaveCSS('opacity', '0');
+    await ordinaryRow.screenshot({ path: testInfo.outputPath('task-row-idle.png') });
     await expect(page.getByTestId(`sidebar-session-${needle}`)).toHaveCount(0);
     await page.getByTestId('session-list-toggle-all').click();
     await page.getByTestId('sidebar-search-toggle').click();

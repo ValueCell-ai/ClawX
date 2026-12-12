@@ -2,7 +2,7 @@ import { create, type StoreApi } from 'zustand';
 import { hostApi, type SessionLabelSummary } from '@/lib/host-api';
 import {
   isAcpWorkingDirectoryTruncatedTitle,
-  isOpenClawSessionIdFallbackTitle,
+  isSyntheticSessionTitle,
   stripAcpWorkingDirectoryPrefix,
 } from '@shared/chat/session-title';
 import {
@@ -25,16 +25,7 @@ import {
   isOpenClawHeartbeatOnlySession,
   shouldRetainSessionInCatalog,
 } from './chat/session-key-utils';
-import {
-  LABEL_FETCH_RETRY_DELAYS_MS,
-  abandonSessionLabelHydration,
-  beginSessionLabelHydration,
-  clearSessionLabelHydrationTracking,
-  finishSessionLabelHydration,
-  getSessionLabelHydrationCandidate,
-  getSessionLabelHydrationVersion,
-  isSessionLabelHydrationVersionCurrent,
-} from './chat/session-label-hydration';
+import { createSessionLabelHydration, LABEL_FETCH_RETRY_DELAYS_MS } from './chat/session-label-hydration';
 import { useComposerDraftStore } from './composer-drafts';
 import { useSessionAttentionStore, type SessionAttentionTransition } from './session-attention';
 import {
@@ -47,6 +38,16 @@ import {
 export type { ChatSession } from './chat/types';
 
 type ChatSet = StoreApi<ChatState>['setState'];
+
+const {
+  abandonSessionLabelHydration,
+  beginSessionLabelHydration,
+  clearSessionLabelHydrationTracking,
+  finishSessionLabelHydration,
+  getSessionLabelHydrationCandidate,
+  getSessionLabelHydrationVersion,
+  isSessionLabelHydrationVersionCurrent,
+} = createSessionLabelHydration();
 
 let loadSessionsInFlight: Promise<void> | null = null;
 let lastLoadSessionsAt = 0;
@@ -133,17 +134,10 @@ function mergeSessionActivity(
   return next;
 }
 
-function isSyntheticSessionFallbackLabel(
-  session: ChatSession | undefined,
-  label: string | null | undefined,
-): boolean {
-  return Boolean(session && label && isOpenClawSessionIdFallbackTitle(label, session.sessionId));
-}
-
 function hasExplicitSessionLabel(session: ChatSession | undefined): boolean {
   return typeof session?.label === 'string'
     && Boolean(session.label.trim())
-    && !isSyntheticSessionFallbackLabel(session, session.label);
+    && !isSyntheticSessionTitle(session, session.label);
 }
 
 function cleanSessionLabelText(text: string): string {
@@ -202,11 +196,11 @@ function applySessionBackendLabels(set: ChatSet, sessions: ChatSession[]): void 
 
       const derivedTitle = session.derivedTitle || '';
       const derivedTitleUnavailable = isAcpWorkingDirectoryTruncatedTitle(derivedTitle)
-        || isSyntheticSessionFallbackLabel(session, derivedTitle);
+        || isSyntheticSessionTitle(session, derivedTitle);
       const label = derivedTitleUnavailable ? '' : toAutomaticSessionLabel(derivedTitle);
       if (!label && derivedTitleUnavailable) {
         const cachedLabel = nextLabels[session.key];
-        if (cachedLabel === '…' || isSyntheticSessionFallbackLabel(session, cachedLabel)) {
+        if (cachedLabel === '…' || isSyntheticSessionTitle(session, cachedLabel)) {
           if (nextLabels === state.sessionLabels) nextLabels = { ...state.sessionLabels };
           delete nextLabels[session.key];
         }
@@ -242,12 +236,10 @@ function getHeartbeatCachedLabelCleanup(
   const staleLabelKeys = new Set<string>();
 
   for (const session of sessions) {
-    if (!isOpenClawHeartbeatPollText(sessionLabels[session.key])) continue;
-    const heartbeatMarkedSession = {
-      ...session,
-      lastMessagePreview: OPENCLAW_HEARTBEAT_POLL_SENTINEL,
-    };
-    if (isOpenClawHeartbeatOnlySession(heartbeatMarkedSession) && !hasSubmittedPrompt(session.key)) hiddenSessionKeys.add(session.key);
+    const cachedLabel = sessionLabels[session.key];
+    if (!isOpenClawHeartbeatPollText(cachedLabel)) continue;
+    // A stale heartbeat label must not overwrite the preview of a real conversation.
+    if (isOpenClawHeartbeatOnlySession(session, cachedLabel) && !hasSubmittedPrompt(session.key)) hiddenSessionKeys.add(session.key);
     else staleLabelKeys.add(session.key);
   }
 
@@ -463,7 +455,7 @@ function applySessionLabelSummaries(
 
       const labelText = toAutomaticSessionLabel(summary.firstUserText || '');
       const existingLabel = nextLabels[summary.sessionKey]?.trim();
-      const existingLabelIsFallback = isSyntheticSessionFallbackLabel(session, existingLabel);
+      const existingLabelIsFallback = isSyntheticSessionTitle(session, existingLabel);
       if (labelText && (!existingLabel || existingLabelIsFallback) && !hasExplicitSessionLabel(session)) {
         if (nextLabels === state.sessionLabels) nextLabels = { ...state.sessionLabels };
         nextLabels[summary.sessionKey] = labelText;

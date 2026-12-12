@@ -13,11 +13,12 @@ export function matchesTaskSearch(
   assistantName: string,
   workspaceLabel: string,
   workspacePath: string,
+  untitledSession = '',
 ): boolean {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const text = normalize([
-    getSessionDisplayTitle(session, labels), assistantName, workspaceLabel, workspacePath, session.workspacePath ?? '',
+    getSessionDisplayTitle(session, labels, untitledSession), assistantName, workspaceLabel, workspacePath, session.workspacePath ?? '',
   ].join(' '));
   return words.every((word) => text.includes(word));
 }

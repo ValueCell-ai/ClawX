@@ -76,10 +76,10 @@ export function isPlaceholderChannelSession(session: ChatSession): boolean {
   return true;
 }
 
-export function isOpenClawHeartbeatOnlySession(session: ChatSession): boolean {
+export function isOpenClawHeartbeatOnlySession(session: ChatSession, cachedLabel?: string): boolean {
   if (!isClawXDesktopSessionKey(session.key)) return false;
 
-  const hasHeartbeat = [session.label, session.displayName, session.derivedTitle, session.lastMessagePreview]
+  const hasHeartbeat = [session.label, session.displayName, session.derivedTitle, session.lastMessagePreview, cachedLabel]
     .some(containsOpenClawHeartbeatPollSentinel);
   if (!hasHeartbeat) return false;
 

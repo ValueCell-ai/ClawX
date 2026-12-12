@@ -124,7 +124,8 @@ describe('chat store session label summary hydration', () => {
   });
 
   it('keeps only the default main session special during label hydration', async () => {
-    const { getSessionLabelHydrationCandidate } = await import('@/stores/chat/session-label-hydration');
+    const { createSessionLabelHydration } = await import('@/stores/chat/session-label-hydration');
+    const { getSessionLabelHydrationCandidate } = createSessionLabelHydration();
 
     expect(getSessionLabelHydrationCandidate(
       { key: 'agent:main:main', displayName: 'Main', updatedAt: 1001 },
@@ -178,6 +179,64 @@ describe('chat store session label summary hydration', () => {
       {},
       { includeWorkspacePath: true },
     )).toEqual({ sessionKey: 'agent:research:main', version: '0|1001|' });
+  });
+
+  it('restores the title and workspace when hot updates recreate only the chat store', async () => {
+    const key = 'agent:main:session-reload';
+    const hydration = await import('@/stores/chat/session-label-hydration');
+    gatewayRpcMock.mockResolvedValue({ sessions: [{ key, updatedAt: Date.now() }] });
+    hostApiFetchMock.mockResolvedValue({
+      summaries: [{ sessionKey: key, firstUserText: 'Morning plan', workspacePath: '/project' }],
+    });
+
+    // Vite can keep the hydration module alive while replacing the store.
+    vi.doMock('@/stores/chat/session-label-hydration', () => hydration);
+    try {
+      for (let load = 0; load < 2; load++) {
+        vi.resetModules();
+        const { useChatStore } = await import('@/stores/chat');
+        useChatStore.setState({ currentSessionKey: key, sessions: [] });
+        await useChatStore.getState().loadSessions();
+        expect(useChatStore.getState().sessionLabels[key]).toBe('Morning plan');
+        expect(useChatStore.getState().sessions.find(session => session.key === key)?.workspacePath).toBe('/project');
+      }
+      expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.doUnmock('@/stores/chat/session-label-hydration');
+    }
+  });
+
+  it('recovers mixed heartbeat and session-key labels from the first prompt even with a known workspace', async () => {
+    const keys = ['agent:main:main', 'agent:main:session-123'];
+    const sessions = keys.map((key, index) => {
+      const marker = index ? key : '[OpenClaw heartbeat poll]';
+      return {
+        key, label: marker, derivedTitle: marker, displayName: marker,
+        lastMessagePreview: 'Real reply', updatedAt: Date.now(), workspacePath: '/project',
+      };
+    });
+    gatewayRpcMock.mockResolvedValue({ sessions });
+    hostApiFetchMock.mockResolvedValue({
+      success: true,
+      summaries: keys.map((sessionKey, i) => ({ sessionKey, firstUserText: `Question ${i}` })),
+    });
+    const { useChatStore } = await import('@/stores/chat');
+    useChatStore.setState({
+      currentSessionKey: keys[0],
+      sessionLabels: { [keys[0]]: '[OpenClaw heartbeat poll]', [keys[1]]: keys[1] },
+    });
+    await useChatStore.getState().loadSessions();
+    await useChatStore.getState().loadSessions({ force: true });
+    expect(useChatStore.getState().sessionLabels).toMatchObject({
+      [keys[0]]: 'Question 0',
+      [keys[1]]: 'Question 1',
+    });
+    expect(useChatStore.getState().currentSessionKey).toBe(keys[0]);
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    expect(hostApiFetchMock).toHaveBeenCalledWith('/api/sessions/summaries', {
+      method: 'POST',
+      body: JSON.stringify({ sessionKeys: keys }),
+    });
   });
 
   it('replaces OpenClaw UUID-date fallback labels with the first user prompt', async () => {

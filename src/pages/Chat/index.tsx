@@ -253,11 +253,12 @@ export function Chat() {
     () => (agents ?? []).find((agent) => agent.id === currentAgentId) ?? null,
     [agents, currentAgentId],
   );
+  const untitledSession = t('common:sidebar.untitledSession');
   const catalogSessionTitle = currentSession?.createdLocally
     ? t('newSession')
     : currentSession
-      ? getSessionDisplayTitle(currentSession, sessionLabels)
-      : currentSessionKey;
+      ? getSessionDisplayTitle(currentSession, sessionLabels, untitledSession)
+      : untitledSession;
   const effectiveWorkspace = useMemo(
     () => resolveEffectiveWorkspace({
       session: currentSession,

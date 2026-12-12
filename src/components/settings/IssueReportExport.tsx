@@ -48,8 +48,8 @@ export function IssueReportExport({
     .sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))
     .map((session) => ({
       key: session.key,
-      label: getSessionDisplayTitle(session, sessionLabels),
-    })), [sessionLabels, sessions]);
+      label: getSessionDisplayTitle(session, sessionLabels, t('common:sidebar.untitledSession')),
+    })), [sessionLabels, sessions, t]);
 
   const availableSessionKeys = useMemo(
     () => new Set(availableSessions.map((session) => session.key)),

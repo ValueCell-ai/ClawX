@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
 const workspace = '/workspace';
@@ -8,6 +9,7 @@ const cases = [
   { key: 'agent:main:third-party:direct:fixture', label: 'Third party', channel: 'sample-channel' },
   { key: 'agent:main:task-webchat', label: 'Desktop chat', channel: 'webchat' },
   { key: 'agent:main:task-no-channel', label: 'No channel' },
+  { key: 'agent:main:cron:briefing', label: 'Automation: Morning briefing' },
 ] as const;
 
 test('shows channel icons with unclipped names and preserves session selection', async ({ launchElectronApp }) => {
@@ -44,6 +46,16 @@ test('shows channel icons with unclipped names and preserves session selection',
     });
 
     const page = await getStableWindow(app);
+    // Another Electron window can take focus during the tooltip delay.
+    // Re-enter the target when this happens instead of waiting on a lost hover.
+    const showTooltip = async (trigger: Locator, tooltip: Locator) => {
+      await trigger.scrollIntoViewIfNeeded();
+      await expect(async () => {
+        await page.mouse.move(600, 100);
+        await trigger.hover();
+        await expect(tooltip).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 8_000 });
+    };
     await page.reload();
     const weixin = page.getByTestId(`sidebar-session-channel-${cases[0].key}`);
     const wechat = page.getByTestId(`sidebar-session-channel-${cases[1].key}`);
@@ -69,9 +81,8 @@ test('shows channel icons with unclipped names and preserves session selection',
     expect(Math.abs(channelBounds!.y - agentBounds!.y)).toBeLessThanOrEqual(1);
     await expect(agentLabel).toHaveCSS('height', '20px');
     expect(await agentLabel.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-    await agentLabel.hover();
     const agentTooltip = page.getByTestId(`sidebar-session-agent-tooltip-${cases[2].key}`);
-    await expect(agentTooltip).toBeVisible();
+    await showTooltip(agentLabel, agentTooltip);
     await expect(agentTooltip).toContainText('Assigned to assistant Research');
     expect(await agentTooltip.evaluate((el) => !el.closest('[data-testid="sidebar"]'))).toBe(true);
     await page.mouse.move(600, 100, { steps: 5 });
@@ -85,9 +96,8 @@ test('shows channel icons with unclipped names and preserves session selection',
     await expect(fallbackIcon).toBeVisible();
     await expect(fallbackIcon).toHaveCSS('width', '14px');
 
-    await weixin.hover();
     const weixinTooltip = page.getByTestId(`sidebar-session-channel-tooltip-${cases[0].key}`);
-    await expect(weixinTooltip).toBeVisible();
+    await showTooltip(weixin, weixinTooltip);
     await expect(weixinTooltip).toContainText('From openclaw-weixin');
     expect(await weixinTooltip.evaluate((el) => !el.closest('[data-testid="sidebar"]'))).toBe(true);
     const tipBounds = await weixinTooltip.boundingBox();
@@ -99,17 +109,24 @@ test('shows channel icons with unclipped names and preserves session selection',
     await page.setViewportSize({ width: 640, height: 700 });
     await page.evaluate(() => document.documentElement.classList.add('dark'));
     expect(await weixinLogo.evaluate((el) => getComputedStyle(el).filter)).toContain('invert');
-    await unknown.hover();
     const unknownTooltip = page.getByTestId(`sidebar-session-channel-tooltip-${cases[3].key}`);
+    await showTooltip(unknown, unknownTooltip);
     await expect(unknownTooltip).toContainText('From sample-channel');
     const narrowBounds = await unknownTooltip.boundingBox();
     expect(narrowBounds!.x).toBeGreaterThanOrEqual(0);
     expect(narrowBounds!.x + narrowBounds!.width).toBeLessThanOrEqual(640);
+    await page.mouse.move(600, 100, { steps: 5 });
+    await expect(unknownTooltip).toBeHidden();
 
     await expect(page.getByTestId(`sidebar-session-channel-${cases[4].key}`)).toHaveCount(0);
     await page.locator('[data-testid^="workspace-session-load-more-"]').click();
     await expect(page.getByTestId(`sidebar-session-${cases[5].key}`)).toBeVisible();
     await expect(page.getByTestId(`sidebar-session-channel-${cases[5].key}`)).toHaveCount(0);
+    const scheduled = page.getByTestId(`sidebar-session-${cases[6].key}`);
+    await expect(scheduled).toHaveText('Morning briefing');
+    const clock = scheduled.getByRole('img', { name: 'Cron Tasks' });
+    await expect(clock).toHaveCSS('width', '14px');
+    await showTooltip(clock, page.getByRole('tooltip', { name: 'Cron Tasks' }));
     await weixin.click();
     await expect(page.getByTestId(`sidebar-session-${cases[0].key}`)).toHaveAttribute('aria-current', 'page');
   } finally {

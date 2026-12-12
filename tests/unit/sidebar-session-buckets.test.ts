@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSessionActivityMs } from '@/components/layout/session-buckets';
+import { Sidebar } from '@/components/layout/Sidebar';
 import {
-  Sidebar,
+  getSessionActivityMs,
   getWorkspaceGroupRenameTestId,
   getWorkspaceGroupStateKey,
   getWorkspaceGroupTestId,
   getWorkspaceGroupToggleTestId,
-} from '@/components/layout/Sidebar';
+} from '@/components/layout/session-buckets';
 import { formatSessionRelativeTime } from '@/lib/relative-time';
 import { useAgentsStore } from '@/stores/agents';
 import { useChatStore } from '@/stores/chat';

@@ -42,6 +42,8 @@ ownedPaths:
   - tests/unit/quick-access-skills-cache.test.ts
   - shared/workspace.ts
   - shared/chat/session-title.ts
+  - shared/chat/cron-session-key.ts
+  - src/stores/chat/session-label-hydration.ts
   - electron/services/sessions-api.ts
   - electron/main/index.ts
   - electron/main/menu.ts
@@ -146,6 +148,8 @@ requiredRules:
   - electron-rendering-performance
   - docs-sync
 ---
+
+Verify that a recreated chat store restores sidebar titles and workspace groups from Main-owned summaries. Check that the sidebar and search use the same readable title, scheduled sessions show a clock, and a mixed heartbeat conversation keeps its selection. A pending or missing title uses localized placeholder text and starts with a blank rename field.
 
 File New Chat and CmdOrCtrl+N reuse the sidebar's session action in the existing
 main window. CmdOrCtrl+N input that bypasses macOS NSMenu is handled by Main's
