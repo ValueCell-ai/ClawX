@@ -4,7 +4,7 @@
     "description": "Let assistants view the screen and operate this computer",
     "enable": "Allow computer operation",
     "runtimeStatus": "Runtime status",
-    "warning": "Use the /computer-use skill in a task.",
+    "startTask": "Start a task with /computer-use",
     "off": "Disabled",
     "running": "Driver running",
     "unavailable": "Driver unavailable",

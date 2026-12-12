@@ -512,7 +512,18 @@ export function ChatInput({
   }, [welcome, loadQuickSkills, draftKey]);
 
   const requestEditorSkills = useCallback(() => { void loadQuickSkills(true); }, [loadQuickSkills]);
-  const selectWelcomeSkill = (name: string) => { editorRef.current?.insertSkill({ name }, true); };
+  const selectWelcomeSkill = useCallback((name: string) => { editorRef.current?.insertSkill({ name }, true); }, []);
+
+  // A shortcut from another page follows the same catalog and editor rules as a welcome chip.
+  useEffect(() => {
+    const { pendingSkill } = useComposerDraftStore.getState();
+    if (!pendingSkill || pendingSkill.sessionKey !== draftKey || !welcome || skillsLoading) return;
+    if (!skillsError && (loadedSkillsScope !== quickSkillsScope || inputDisabled || sending || voiceStatus !== 'idle')) return;
+    useComposerDraftStore.setState({ pendingSkill: null });
+    if (skillsError) toast.error(t('welcome.skillsFailed'));
+    else if (!quickSkills.some(skill => skill.name === pendingSkill.name)) toast.error(t('welcome.skillUnavailable'));
+    else selectWelcomeSkill(pendingSkill.name);
+  }, [draftKey, welcome, skillsLoading, skillsError, loadedSkillsScope, quickSkillsScope, inputDisabled, sending, voiceStatus, quickSkills, selectWelcomeSkill, t]);
 
   const handleSelectModel = async (modelRef: string) => {
     if (!currentSessionKey || !currentAgent || sessionModel.writing || admissionInFlight.current) return;

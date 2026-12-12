@@ -62,10 +62,11 @@ test('Computer Use is default off and only the explicit button requests permissi
   const request = settingsCard.getByTestId('computer-use-request-permissions');
   await expect(settingsPage).toBeVisible();
   await expect(settingsPage).toContainText('Let assistants view the screen and operate this computer');
-  await expect(settingsPage).not.toContainText('/computer-use skill');
+  await expect(settingsPage.getByTestId('computer-use-start-task')).toHaveCount(0);
   await expect(settingsPage).not.toContainText('computer tool');
   await expect(settingsPage.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
-  await expect(settingsCard.getByRole('heading', { name: 'Runtime status' })).toBeVisible();
+  await expect(settingsCard.getByRole('status', { name: 'Runtime status' })).toBeVisible();
+  await expect(toggle).toHaveAccessibleDescription('Disabled');
   await expect(settingsCard.getByRole('heading', { name: 'macOS Permissions' })).toBeVisible();
   await expect(settingsCard.getByTestId('computer-use-runtime')).toHaveText('Disabled');
   await expect(toggle).not.toBeChecked();
@@ -85,11 +86,40 @@ test('Computer Use is default off and only the explicit button requests permissi
   await expect(page.getByTestId('computer-use-accessibility')).toHaveText('Granted');
   await expect(page.getByTestId('computer-use-screen-recording')).toHaveText('Granted');
   await expect(page.getByTestId('computer-use-runtime')).toContainText(/running|运行|実行中|работает/);
-  await expect(page.getByTestId('computer-use-page')).toContainText('Use the /computer-use skill in a task.');
+  await expect(settingsPage.getByRole('button', { name: 'Start a task with /computer-use' })).toBeVisible();
   await toggle.click();
   await expect(toggle).not.toBeChecked();
+  await expect(settingsPage.getByTestId('computer-use-start-task')).toHaveCount(0);
   await expect(request).toHaveCount(0);
   expect(await electronApp.evaluate(() => (globalThis as unknown as { computerUseCalls: string[] }).computerUseCalls.filter((action) => action === 'requestPermissions'))).toHaveLength(1);
+});
+
+test('running Computer Use opens an editable task with the skill and keeps the draft', async ({ electronApp, page }) => {
+  await installIpcMocks(electronApp, {
+    gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 },
+    gatewayRpc: { '["sessions.list",{}]': { success: true, result: { sessions: [] } } },
+    hostApi: {
+      '["/api/agents","GET"]': {
+        success: true, defaultAgentId: 'main',
+        agents: [{ id: 'main', name: 'Main', workspace: '~/.openclaw/workspace', mainSessionKey: 'agent:main:main' }],
+      },
+      '["/api/skills/quick-access","POST"]': { success: true, skills: [{ name: 'computer-use', description: 'Computer Use' }] },
+    },
+  });
+  await installComputerFixture(electronApp);
+  await page.getByTestId('setup-skip-button').click();
+  await enableDeveloperMode(page);
+  await page.getByTestId('sidebar-new-chat').click();
+  const input = page.getByTestId('chat-composer-input');
+  await input.fill('Inspect the desktop');
+  await navigateToSection(page, 'computer-use');
+  await page.getByTestId('computer-use-toggle').click();
+  await page.getByTestId('computer-use-request-permissions').click();
+  await page.getByTestId('computer-use-start-task').click();
+  await expect(input.getByTestId('chat-composer-skill-token')).toHaveText('/computer-use');
+  await expect(input).toHaveText('/computer-use Inspect the desktop');
+  await expect(input).toBeFocused();
+  await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
 });
 
 test('unsupported platforms cannot opt in and non-macOS does not show macOS permissions', async ({ electronApp, page }) => {

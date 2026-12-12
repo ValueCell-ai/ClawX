@@ -6,13 +6,15 @@ import type { ComputerUseStatus } from '@shared/host-api/contract';
 import { hostApi } from '@/lib/host-api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Accessibility, Check, Monitor } from 'lucide-react';
+import { ArrowUpRight, Monitor, PersonStanding } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import { useNewChatAction } from '@/components/layout/use-new-chat-action';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
 import computerUseHeaderIllustration from '@/assets/illustrations/computer-use-header.webp';
 
 export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation(['common', 'settings']);
+  const startComputerTask = useNewChatAction('computer-use');
   const devModeUnlocked = useSettingsStore((state) => state.devModeUnlocked);
   const [status, setStatus] = useState<ComputerUseStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,53 +96,60 @@ export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
               </Button>
             </div>
           ) : (
-            <section data-testid="computer-use-settings" className="divide-y divide-border rounded-xl border border-border bg-surface-modal px-4" aria-busy={busy}>
-              <div className="flex items-center justify-between gap-4 py-3">
-                <label htmlFor="computer-use-enabled" className="text-sm font-medium">{t('computerUse.enable')}</label>
-                <Switch id="computer-use-enabled" data-testid="computer-use-toggle" checked={status?.enabled ?? false}
-                  disabled={busy || !status || (!status.supported && !status.enabled)}
-                  onCheckedChange={(enabled) => void run(() => hostApi.computerUse.setEnabled(enabled))} />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3">
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-sm font-medium">{t('computerUse.runtimeStatus')}</h2>
-                  {reason && <p data-testid="computer-use-reason" className="text-meta text-muted-foreground">{t(`computerUse.reasons.${reason}`)}</p>}
-                  {status && !status.supported && !reason && <p className="text-meta text-muted-foreground">{t('computerUse.unsupported')}</p>}
-                  {runtimeState === 'running' && <p className="text-sm text-muted-foreground">{t('computerUse.warning')}</p>}
+            <div data-testid="computer-use-settings" className="space-y-6 [container-type:inline-size]" aria-busy={busy}>
+              <section className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-modal p-4">
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="computer-use-enabled" className="block text-base font-medium">{t('computerUse.enable')}</label>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <Badge variant={runtimeTone} role="status" aria-label={t('computerUse.runtimeStatus')} data-testid="computer-use-runtime">
+                      <span id="computer-use-runtime">{t(`computerUse.${runtimeState}`)}</span>
+                    </Badge>
+                    {reason && <p data-testid="computer-use-reason" className="text-meta text-muted-foreground">{t(`computerUse.reasons.${reason}`)}</p>}
+                    {status && !status.supported && !reason && <p className="text-meta text-muted-foreground">{t('computerUse.unsupported')}</p>}
+                    {canRetry && (
+                      <Button data-testid="computer-use-retry" variant="outline" size="sm" disabled={busy}
+                        onClick={() => void run(hostApi.computerUse.retry)}>{t('computerUse.retry')}</Button>
+                    )}
+                    {runtimeState === 'running' && (
+                      <Button variant="outline" size="sm" className="h-auto min-h-9 gap-1.5 whitespace-normal" disabled={busy}
+                        onClick={startComputerTask} data-testid="computer-use-start-task">
+                        {t('computerUse.startTask')}
+                        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                      </Button>
+                    )}
+                  </div>
                   {status && failure === 'status' && <p role="status" className="text-meta text-muted-foreground">{t('computerUse.statusError')}</p>}
                   {failure === 'action' && <p role="alert" className="text-sm text-destructive">{t('computerUse.error')}</p>}
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge variant={runtimeTone} role="status" data-testid="computer-use-runtime">{t(`computerUse.${runtimeState}`)}</Badge>
-                  {canRetry && (
-                    <Button data-testid="computer-use-retry" variant="outline" size="sm" disabled={busy}
-                      onClick={() => void run(hostApi.computerUse.retry)}>{t('computerUse.retry')}</Button>
-                  )}
-                </div>
-              </div>
+                <Switch id="computer-use-enabled" data-testid="computer-use-toggle" aria-describedby="computer-use-runtime"
+                  checked={status?.enabled ?? false} disabled={busy || !status || (!status.supported && !status.enabled)}
+                  onCheckedChange={(enabled) => void run(() => hostApi.computerUse.setEnabled(enabled))} />
+              </section>
               {permissions && (
-                <section className="py-3">
-                  <h2 className="text-sm font-medium">{t('computerUse.permissions')}</h2>
-                  <dl className="mt-1 text-sm">
+                <section className="space-y-3">
+                  <h2 className="text-base font-medium">{t('computerUse.permissions')}</h2>
+                  <dl className="grid gap-3 [@container(min-width:40rem)]:grid-cols-2">
                     {[
-                      { key: 'accessibility', testId: 'computer-use-accessibility', icon: Accessibility, allowed: permissions.accessibility },
+                      { key: 'accessibility', testId: 'computer-use-accessibility', icon: PersonStanding, allowed: permissions.accessibility },
                       { key: 'screenRecording', testId: 'computer-use-screen-recording', icon: Monitor, allowed: permissions.screenRecording === 'granted' },
                     ].map(({ key, testId, icon: Icon, allowed }) => (
-                      <div key={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
-                        <dt className="flex items-center gap-2"><Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{t(`computerUse.${key}`)}</dt>
-                        <dd data-testid={testId}>
-                          {allowed ? (
-                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                              <Check aria-hidden="true" className="size-3.5 shrink-0" />
-                              {t('computerUse.granted')}
-                            </span>
-                          ) : <Badge variant="warning">{t('computerUse.notGranted')}</Badge>}
+                      <div key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-modal p-4">
+                        <dt className="flex items-center gap-3 text-sm font-medium">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-input">
+                            <Icon aria-hidden="true" className="size-5" />
+                          </span>
+                          {t(`computerUse.${key}`)}
+                        </dt>
+                        <dd className="flex">
+                          <Badge variant={allowed ? 'success' : 'warning'} data-testid={testId}>
+                            {t(allowed ? 'computerUse.granted' : 'computerUse.notGranted')}
+                          </Badge>
                         </dd>
                       </div>
                     ))}
                   </dl>
                   {!granted && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       {permissionRequestCompleted && status?.enabled ? (
                         <p role="status" data-testid="computer-use-permission-feedback" className="text-sm text-amber-700 dark:text-amber-400">
                           {t('computerUse.permissionRequestIncomplete')}
@@ -155,7 +164,7 @@ export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
                   )}
                 </section>
               )}
-            </section>
+            </div>
           )}
         </div>
       </div>

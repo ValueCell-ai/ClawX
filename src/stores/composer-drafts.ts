@@ -18,6 +18,7 @@ export type FailedPrompt = {
 };
 
 type ComposerDraftState = {
+  pendingSkill: { sessionKey: string; name: string } | null;
   drafts: Record<string, string>;
   editorDrafts: Record<string, ComposerEditorDraft>;
   setEditorDraft: (sessionKey: string, draft: ComposerEditorDraft) => void;
@@ -39,6 +40,7 @@ type ComposerDraftState = {
 };
 
 export const useComposerDraftStore = create<ComposerDraftState>((set, get) => ({
+  pendingSkill: null,
   drafts: {},
   editorDrafts: {},
   setEditorDraft: (sessionKey, draft) => set(state => {
@@ -170,7 +172,7 @@ export const useComposerDraftStore = create<ComposerDraftState>((set, get) => ({
   clearDraft: (sessionKey) => {
     if (!sessionKey) return;
     set((state) => {
-      if (!(sessionKey in state.drafts) && !(sessionKey in state.modelRefs)
+      if (state.pendingSkill?.sessionKey !== sessionKey && !(sessionKey in state.drafts) && !(sessionKey in state.modelRefs)
         && !(sessionKey in state.editorDrafts) && !(sessionKey in state.attachments)
         && !(sessionKey in state.thinkingLevels) && !(sessionKey in state.failedPrompts)
         && !(sessionKey in state.submissions)) return state;
@@ -188,7 +190,10 @@ export const useComposerDraftStore = create<ComposerDraftState>((set, get) => ({
       delete failedPrompts[sessionKey];
       const submissions = { ...state.submissions };
       delete submissions[sessionKey];
-      return { drafts, editorDrafts, attachments, modelRefs, thinkingLevels, failedPrompts, submissions };
+      return {
+        pendingSkill: state.pendingSkill?.sessionKey === sessionKey ? null : state.pendingSkill,
+        drafts, editorDrafts, attachments, modelRefs, thinkingLevels, failedPrompts, submissions,
+      };
     });
   },
 }));

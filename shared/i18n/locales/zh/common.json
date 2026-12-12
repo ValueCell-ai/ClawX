@@ -4,7 +4,7 @@
     "description": "允许助手查看屏幕并操作这台电脑",
     "enable": "允许电脑操作",
     "runtimeStatus": "运行状态",
-    "warning": "在任务中使用 /computer-use 技能",
+    "startTask": "使用 /computer-use 开始任务",
     "off": "已关闭",
     "running": "驱动运行中",
     "unavailable": "驱动不可用",
