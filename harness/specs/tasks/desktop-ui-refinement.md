@@ -18,6 +18,7 @@ touchedAreas:
   - harness/specs/scenarios/*.md
   - harness/specs/tasks/*.md
   - package.json
+  - patches/openclaw@2026.10.10.patch
   - pnpm-lock.yaml
   - pnpm-workspace.yaml
   - tailwind.config.js
@@ -160,6 +161,7 @@ requiredTests:
   - tests/e2e/channels-supported-catalog.spec.ts
   - tests/e2e/chat-acp-attachments.spec.ts
   - tests/e2e/chat-acp-inline-timeline.spec.ts
+  - tests/e2e/chat-acp-slash-command-replies.spec.ts
   - tests/e2e/chat-execution-agent.spec.ts
   - tests/e2e/chat-failed-prompts.spec.ts
   - tests/e2e/chat-file-changes.spec.ts
@@ -247,7 +249,8 @@ layout. The checks below cover the workflows shared by this change.
 
 - Start with a local draft distinct from the main session, even if the catalog
   loads late. Show no historical usage on a blank draft. Create its session on
-  first send. Selecting an existing chat restores history without recreating it.
+  first send. If main is absent, bind the draft to the configured default
+  assistant. Selecting an existing chat restores history without recreating it.
 - Choosing another assistant starts a fresh task with its workspace and skills.
   Carry unsent content without sending, moving history or overriding the recipient
   at dispatch. Keep shortcuts disabled until availability is known and invalidate
@@ -255,13 +258,18 @@ layout. The checks below cover the workflows shared by this change.
 - Chat and schedules share Lexical editing, selection and undo. The Skills button
   and slash picker insert atomic tokens at the caret and serialize plain slash
   names. Check IME, multiline text, dictation, token deletion, unknown skills,
-  keyboard navigation and draft isolation across sessions.
+  keyboard navigation and draft isolation across sessions. Group native chat
+  commands separately from skills and preserve Enter submission of commands.
 - Recover native clipboard paths through Main only for matching files. Preserve
   order, removal and session ownership through staging. Replace placeholders
   with authorized IDs before sending. Block premature submission, retain failed
   prompts for retry and clear all draft state on explicit deletion.
 
 ## Models and usage
+
+- Adding a service by API key or OAuth preserves the existing default model.
+  Never route an unconfigured chat to a utility-only model by insertion order.
+  Only offer fallback edits that can be applied to the intended runtime policy.
 
 - Resolve task overrides before assistant and native defaults. Group models by
   provider and preserve full IDs. Choosing a model keeps the picker open and
@@ -292,6 +300,7 @@ layout. The checks below cover the workflows shared by this change.
 - Live thoughts start open and completed thoughts collapse. Respect manual
   toggles. Keep unresolved turns, errors, approvals, images and files accessible.
   Only verified results from the current turn settle pending image work.
+  Resume bounded checks for pending image work after switching sessions.
   Preserve the clicked row while expanding and resume following at the bottom.
 
 ## Assistants, skills and files
@@ -307,9 +316,12 @@ layout. The checks below cover the workflows shared by this change.
 - Protect main and shared owners. For a running Gateway use serialized
   `agents.delete` with `deleteFiles: false`. Only a stopped Gateway permits
   offline removal. Rejected or uncertain deletion leaves files intact. After
-  confirmation reconcile accounts, sessions and managed workspaces.
+  confirmation reconcile accounts, sessions and managed workspaces. Apply the
+  same lifecycle and ownership checks to failed creation rollback. Preserve a
+  concurrently modified entry and its files.
 - Preserve original skill names, descriptions, filters and independent switches.
-  Gate discovery on support. Read skill files in a drawer that returns focus to
+  Keep eligible local skills removable without discovery. Gate discovery on
+  support. Read skill files in a drawer that returns focus to
   details without changing the conversation file or slide position.
 - Preserve workspace-scoped search, tree expansion, hidden-file preference and
   keyboard resizing. Maximize and restore the panel in split and drawer layouts.
@@ -324,6 +336,7 @@ layout. The checks below cover the workflows shared by this change.
   deletion confirmations.
 - Keep task actions usable with long names. Check recurring and one-time schedules,
   time picker scrolling, assistant choice, skill insertion and delivery targets.
+  Keep the instruction editor usable when zoomed or in narrow windows.
   Preserve identifiers and distinguish empty selections from real options.
 - Show Computer Use enablement, runtime and permissions independently. Require
   explicit permission requests. Offer retry for startup failure or unexpected exit.
