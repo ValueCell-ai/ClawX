@@ -18,6 +18,7 @@
     "actions": {
         "installSkill": "添加技能",
         "toggle": "启用 {{name}}",
+        "uninstall": "卸载「{{name}}」",
         "clearSearch": "清空搜索"
     },
     "noSkills": "未找到技能",
@@ -25,6 +26,7 @@
     "noSkillsAvailable": "暂无可用技能",
     "noEnabledSkills": "暂无已开启技能",
     "noDisabledSkills": "暂无已禁用技能",
+    "uninstallConfirm": "将删除该技能的本地文件和配置，此操作无法撤销",
     "detail": {
         "title": "技能详情",
         "skillSource": "技能来源",

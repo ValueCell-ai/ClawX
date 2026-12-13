@@ -18,6 +18,7 @@
     "actions": {
         "installSkill": "Add skills",
         "toggle": "Enable {{name}}",
+        "uninstall": "Uninstall {{name}}",
         "clearSearch": "Clear search"
     },
     "noSkills": "No skills found",
@@ -25,6 +26,7 @@
     "noSkillsAvailable": "No skills available",
     "noEnabledSkills": "No enabled skills",
     "noDisabledSkills": "No disabled skills",
+    "uninstallConfirm": "This permanently deletes the local skill files and settings.",
     "detail": {
         "title": "Skill details",
         "skillSource": "Skill source",

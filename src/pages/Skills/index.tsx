@@ -5,8 +5,10 @@
 import { Suspense, lazy, useEffect, useRef, useState, useCallback } from 'react';
 import { Search, Puzzle, Lock, Package, X, AlertCircle, Trash2, FolderOpen, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/ui/tooltip';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { useSkillsStore } from '@/stores/skills';
@@ -79,6 +81,14 @@ function resolveSkillSourceLabel(skill: Skill, t: TFunction<'skills'>): string {
     return t('source.badge.agentsPersonal', { defaultValue: 'Personal .agents' });
   if (source === 'agents-skills-project') return t('source.badge.agentsProject', { defaultValue: 'Project .agents' });
   return source;
+}
+
+function canUninstallSkill(skill: Skill): skill is Skill & { slug: string } {
+  if (skill.isCore || skill.source?.trim().toLowerCase() !== 'openclaw-managed') return false;
+  // The local uninstaller removes skills/<slug>. A manifest may name a different directory.
+  const { slug, baseDir } = skill;
+  if (!slug?.trim() || slug === '.' || slug === '..' || /[/\\]/.test(slug)) return false;
+  return !baseDir || baseDir.split(/[/\\]/).filter(Boolean).at(-1) === slug;
 }
 
 function SkillDetailDialog({ skill, isOpen, onClose, onReturnFocus, onOpenFolder }: SkillDetailDialogProps) {
@@ -193,6 +203,8 @@ export function Skills() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailVisit, setDetailVisit] = useState(0);
   const detailTriggerRef = useRef<HTMLButtonElement>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<{ name: string; slug: string } | null>(null);
+  const uninstallTriggerRef = useRef<HTMLButtonElement>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [marketplaceAvailable, setMarketplaceAvailable] = useState(false);
 
@@ -518,11 +530,29 @@ export function Skills() {
                       {skill.isCore && <Lock className="h-3 w-3 shrink-0 text-muted-foreground" />}
                     </div>
                     <p className="min-h-10 line-clamp-2 text-sm leading-5 text-muted-foreground">{skill.description}</p>
-                    <Badge data-testid="skill-source-badge" variant="secondary" className="mt-3 max-w-full bg-black/5 px-2 font-normal dark:bg-white/10">
+                    <Badge data-testid="skill-source-badge" variant="secondary" className="mt-3 max-w-[calc(100%-2.5rem)] bg-black/5 px-2 font-normal dark:bg-white/10">
                       <span className="truncate">{resolveSkillSourceLabel(skill, t)}</span>
                     </Badge>
                   </button>
                   <Switch className="absolute right-4 top-[22px] h-5 w-9 [&>span]:h-4 [&>span]:w-4 [&>span]:shadow-sm [&>span[data-state=checked]]:translate-x-4" aria-label={t('actions.toggle', { name: skill.name })} checked={skill.enabled} onCheckedChange={(checked) => handleToggle(skill.id, checked)} disabled={skill.isCore} />
+                  {canUninstallSkill(skill) && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost" size="icon" className="absolute bottom-3 right-4 h-8 w-8 text-muted-foreground hover:text-destructive"
+                          aria-label={t('actions.uninstall', { name: skill.name })}
+                          disabled={!!installing[skill.slug]}
+                          onClick={(event) => {
+                            uninstallTriggerRef.current = event.currentTarget;
+                            setUninstallTarget({ name: skill.name, slug: skill.slug });
+                          }}
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipPortal><TooltipContent>{t('detail.uninstall')}</TooltipContent></TooltipPortal>
+                    </Tooltip>
+                  )}
                 </article>
               ))
             )}
@@ -647,6 +677,21 @@ export function Skills() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!uninstallTarget}
+        title={t('actions.uninstall', { name: uninstallTarget?.name })}
+        message={t('uninstallConfirm')}
+        variant="destructive"
+        confirmLabel={t('detail.uninstall')}
+        cancelLabel={t('common:actions.cancel')}
+        returnFocusTo={uninstallTriggerRef.current}
+        onCancel={() => setUninstallTarget(null)}
+        onConfirm={async () => {
+          if (uninstallTarget) await handleUninstall(uninstallTarget.slug);
+          setUninstallTarget(null);
+        }}
+      />
 
       {/* Skill Detail Dialog */}
       <SkillDetailDialog

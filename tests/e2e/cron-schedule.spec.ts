@@ -54,6 +54,37 @@ const BASE_HOST_API = {
 };
 
 test.describe('cron schedule builder', () => {
+  test('keeps the editor and settings reachable in one scroll area on narrow windows', async ({ electronApp, page }, testInfo) => {
+    await installIpcMocks(electronApp, {
+      gatewayStatus: { state: 'running', port: 18789, pid: 12345, gatewayReady: true },
+      hostApi: BASE_HOST_API,
+    });
+    await completeSetup(page);
+    await page.getByTestId('sidebar-nav-cron').click();
+    await page.getByTestId('cron-new-task-button').click();
+    const dialog = page.getByTestId('cron-task-dialog');
+    const message = dialog.getByTestId('cron-message-input');
+    const submit = dialog.getByRole('button', { name: 'Create Task' });
+    await dialog.getByRole('textbox', { name: 'Task Name' }).fill('Weekly report');
+    await page.setViewportSize({ width: 750, height: 469 });
+    await expect(message).toBeInViewport();
+    await message.click();
+    await page.keyboard.type('Summarize the week');
+    await expect(submit).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath('cron-stacked.png'), animations: 'disabled' });
+    const messaging = dialog.getByRole('button', { name: 'Messaging app' });
+    await messaging.click();
+    await expect(messaging).toHaveAttribute('aria-pressed', 'true');
+    await expect(submit).toBeInViewport();
+    await expect(dialog.getByTestId('cron-configuration-panel')).toHaveCSS('overflow-y', 'visible');
+    await page.setViewportSize({ width: 640, height: 760 });
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await message.click();
+    await expect(message).toHaveText('Summarize the week');
+    await expect(dialog.getByTestId('cron-skill-button')).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('cron-stacked-dark.png'), animations: 'disabled' });
+  });
+
   test('replaces preset templates with recurring/once tabs', async ({ electronApp, page }) => {
     await installIpcMocks(electronApp, {
       gatewayStatus: { state: 'running', port: 18789, pid: 12345, gatewayReady: true },

@@ -525,9 +525,9 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
           </>
         }
       >
-        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-x-4 gap-y-5 overflow-hidden px-5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-x-0 md:pr-0">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-y-5 overflow-y-auto px-5 py-3 max-md:clawx-scroll-fade md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden md:pr-0">
           {/* Left: task identity and the instruction editor */}
-          <div className="flex min-w-0 flex-col gap-4 md:pr-5">
+          <div className="flex min-w-0 flex-col gap-4 max-md:h-72 md:pr-5">
             {/* Name */}
             <div className="space-y-2.5">
               <Label htmlFor="name" className="text-sm font-medium">
@@ -601,8 +601,8 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
               padding). The surface sits on the wrapper; the scroll viewport
               inside carries the fade mask, which would otherwise fade the
               tray's own background. Stacked layouts keep it as a rounded card. */}
-          <div className="flex min-h-0 min-w-0 flex-col rounded-xl bg-surface-input md:-my-3 md:rounded-none">
-            <div data-testid="cron-configuration-panel" className="clawx-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-5">
+          <div className="flex min-w-0 flex-col rounded-xl bg-surface-input md:-my-3 md:min-h-0 md:rounded-none">
+            <div data-testid="cron-configuration-panel" className="flex flex-col gap-4 p-4 md:clawx-scroll-fade md:min-h-0 md:flex-1 md:overflow-y-auto md:p-5">
             {/* Enabled first: the one decision that is not about what or when */}
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="cron-enable-task" className="text-sm font-medium">

@@ -18,6 +18,7 @@
     "actions": {
         "installSkill": "Добавить навыки",
         "toggle": "Включить {{name}}",
+        "uninstall": "Удалить «{{name}}»",
         "clearSearch": "Очистить поиск"
     },
     "noSkills": "Навыки не найдены",
@@ -25,6 +26,7 @@
     "noSkillsAvailable": "Навыки недоступны",
     "noEnabledSkills": "Нет включённых навыков",
     "noDisabledSkills": "Нет отключённых навыков",
+    "uninstallConfirm": "Локальные файлы и настройки навыка будут удалены без возможности восстановления.",
     "detail": {
         "title": "Сведения о навыке",
         "skillSource": "Источник навыка",

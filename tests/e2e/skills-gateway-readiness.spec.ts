@@ -1,5 +1,5 @@
 import { navigateToSection } from './fixtures/navigation';
-import { completeSetup, expect, installIpcMocks, test } from './fixtures/electron';
+import { completeSetup, expect, getRecordedHostInvocations, installIpcMocks, test } from './fixtures/electron';
 import { executeInWebBrowserGuest, getWebBrowserMainSnapshot } from './fixtures/web-browser';
 import { pathToFileURL } from 'node:url';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
@@ -213,6 +213,39 @@ test.describe('Skills page gateway readiness', () => {
     await expect(page.getByRole('heading', { name: 'XLSX' })).toBeVisible();
   });
 
+  test('confirms local skill removal without the marketplace or gateway', async ({ electronApp, page }, testInfo) => {
+    await completeSetup(page);
+    await installIpcMocks(electronApp, {
+      gatewayStatus: { state: 'stopped', port: 18789 },
+      recordHostInvocations: true,
+      hostApi: {
+        '["skills","status",null]': { skills: [] },
+        '["skills","clawhubCapability",null]': { success: true, capability: { canSearch: false, canInstall: false } },
+        '["skills","local",null]': { success: true, skills: [{
+          id: 'local-notes', slug: 'notes-helper', name: 'Notes', description: 'Local notes helper',
+          source: 'openclaw-managed', enabled: false,
+        }] },
+        '["skills","clawhubUninstall",{"slug":"notes-helper"}]': { success: true },
+      },
+    });
+    await navigateToSection(page, 'skills');
+    const uninstall = page.getByRole('button', { name: 'Uninstall Notes' });
+    const removals = async () => (await getRecordedHostInvocations(electronApp))
+      .filter(call => call.module === 'skills' && call.action === 'clawhubUninstall');
+    await expect(uninstall).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add skills' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('managed-skill.png'), animations: 'disabled' });
+    await uninstall.click();
+    await expect(page.getByRole('dialog', { name: 'Uninstall Notes' })).toBeVisible();
+    await page.getByTestId('confirm-dialog-cancel-button').click();
+    await expect(uninstall).toBeFocused();
+    expect(await removals()).toEqual([]);
+    await uninstall.click();
+    await page.getByTestId('confirm-dialog-confirm-button').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await removals()).toEqual([{ module: 'skills', action: 'clawhubUninstall', payload: { slug: 'notes-helper' } }]);
+  });
+
   test('hides uninstall for plugin-provided skills', async ({ electronApp, page }) => {
     await completeSetup(page);
 
@@ -244,6 +277,7 @@ test.describe('Skills page gateway readiness', () => {
 
     await navigateToSection(page, 'skills');
     await expect(page.getByRole('heading', { name: 'Browser Automation' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Uninstall/ })).toHaveCount(0);
     await page.getByText('Browser Automation').click();
     await expect(page.getByRole('button', { name: /Uninstall|卸载|アンインストール|Удалить/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Disable|禁用|無効化|Выключить/i })).toHaveCount(0);
