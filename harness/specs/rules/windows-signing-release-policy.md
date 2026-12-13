@@ -8,7 +8,10 @@ requiredProfiles:
   - fast
 ---
 
-- Sign the application, NSIS uninstaller and installer inside electron-builder,
+- Select the Windows signing policy from the checked-out `package.json` version.
+  Require matching tags and manual Release inputs. Only alpha and beta builds
+  skip eSigner in CI. Keep signing credentials out of preview steps.
+- For signed builds, sign the app, NSIS uninstaller and installer in electron-builder,
   before blockmaps and update manifests are generated. Do not patch release
   hashes after replacing executables.
 - Require SSL.com eSigner credentials, an exact publisher CN and a validated
@@ -19,7 +22,8 @@ requiredProfiles:
 - Prepare dependencies without eSigner credentials. Release and arbitrary-ref
   manual packages require default-branch source. A non-publishing signing trial
   may use the explicitly selected workflow commit before merging.
-- Verify final update SHA-512, sizes and signing receipts before artifact upload.
+- Check update SHA-512, sizes and blockmaps before uploading any Windows package.
+  Require matching signing receipts for signed builds.
   Keep staged app/uninstaller reference checks distinct from installed-file checks.
 - Cap each builder process at seven eSigner requests, retain completed receipts
   and avoid automatic retries after a signing failure. Shared credentials also
@@ -31,8 +35,8 @@ requiredProfiles:
   an unrelated publisher on the application or installer as successful signing.
 - Do not log credentials, OTP material, signing command lines or raw tool error
   output. Pin and verify the signing tool download.
-- Keep publication channels signed, including alpha/beta and manual build
-  artifacts. Enable updater publisher checks for signed builds.
+- Enable updater publisher checks for signed builds. Keep unsigned previews
+  on their own channels and out of signed lifecycle acceptance.
 - Share implementation between community and enterprise releases, but configure
   credentials independently in their GitHub repositories. Never introduce
   enterprise credentials or private issuer documents into source control.

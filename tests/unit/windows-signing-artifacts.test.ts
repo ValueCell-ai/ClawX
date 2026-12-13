@@ -39,6 +39,39 @@ async function fixture() {
   return { root, name, manifest, readSignature, options: { readSignature } };
 }
 
+describe('unsigned Windows previews', () => {
+  it.each(['alpha', 'beta'])('verifies %s metadata without receipts or company signatures', async (channel) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'clawx-preview-'));
+    roots.push(root);
+    const version = '1.2.3-' + channel + '.1';
+    const name = `ClawX-${version}-win-x64.exe`;
+    const contents = Buffer.from('unsigned preview');
+    const sha512 = createHash('sha512').update(contents).digest('base64');
+    const manifest = { version, path: name, sha512, files: [{ url: name, sha512, size: contents.length }] };
+    const metadata = path.join(root, channel + '.yml');
+    const blockmap = path.join(root, name + '.blockmap');
+    await writeFile(path.join(root, name), contents);
+    await writeFile(blockmap, 'blockmap');
+    await writeFile(metadata, stringify(manifest));
+    const options = { previewVersion: version, readSignature: vi.fn() };
+    expect(await verifyWindowsArtifacts(root, options)).toMatchObject({ channel, manifests: [channel + '.yml'] });
+    expect(options.readSignature).not.toHaveBeenCalled();
+    await expect(verifyWindowsArtifacts(root, { previewVersion: '1.2.3' })).rejects.toThrow('Only alpha and beta');
+    await expect(verifyWindowsArtifacts(root, { previewVersion: version + '.2' })).rejects.toThrow('installer does not match');
+    await writeFile(blockmap, '');
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('blockmap is empty');
+    await writeFile(blockmap, 'blockmap');
+    await writeFile(metadata, stringify({ ...manifest, version: '1.2.3' }));
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('Wrong preview channel or version');
+    await writeFile(metadata, stringify(manifest));
+    await writeFile(path.join(root, 'latest.yml'), stringify(manifest));
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('Wrong preview channel or version');
+    await rm(path.join(root, 'latest.yml'));
+    await writeFile(path.join(root, name), 'stale');
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('hash or size');
+  });
+});
+
 describe('offline Windows release verification', () => {
   it('verifies the installer, staged app, signed uninstaller reference, receipts and final update hashes', async () => {
     const { root, options, readSignature } = await fixture();

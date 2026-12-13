@@ -118,7 +118,7 @@ dmg:
 
 # Windows Configuration
 win:
-  # Unsigned local builds. Signed distribution builds select
+  # Unsigned local builds and alpha/beta previews. Signed builds select
   # scripts/windows-builder-config.cjs, which enables publisher verification.
   verifyUpdateCodeSignature: false
   extraResources:

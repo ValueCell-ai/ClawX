@@ -3,7 +3,7 @@ id: windows-signing-lifecycle-acceptance
 title: Validate a signed Windows installer without publishing
 scenario: windows-code-signing
 taskType: release-tooling
-intent: Keep Windows Build Test limited to signing one package or validating an existing signed installer on a disposable Windows runner.
+intent: Keep Windows Build Test limited to building one package under the channel policy or validating an existing signed installer on a disposable Windows runner.
 touchedAreas:
   - .github/workflows/win-build-test.yml
   - scripts/windows-signing-acceptance.mjs

@@ -4,7 +4,7 @@
 
 | Mode | Operations |
 | --- | --- |
-| `build` (default) | Build and sign one Windows x64 installer at the version in `package.json`. Upload the signed package and verification report. |
+| `build` (default) | Build one Windows x64 installer at the version in `package.json`. Stable builds upload a signed package and verification report. [Alpha and beta](windows-production-signing.md#choose-a-workflow) skip signing and cannot serve as lifecycle candidates. |
 | `lifecycle` | Download one reviewed installer, check its SHA-256 and company signature, install it, launch it, uninstall with data retained, then reinstall and launch again. |
 
 To run `lifecycle`, select a successful first attempt of a Windows Build Test

@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -91,21 +92,73 @@ describe('Windows builder invocation', () => {
   });
 });
 
-type Step = { name?: string; uses?: string; if?: string; shell?: string; run?: string; env?: Record<string, string> };
+describe('Windows release channel', () => {
+  const scripts = path.join(temporary, 'scripts');
+  mkdirSync(scripts);
+  for (const script of ['windows-signing-policy.cjs', 'assert-tag-matches-package.mjs']) {
+    copyFileSync(path.join(root, 'scripts', script), path.join(scripts, script));
+  }
+  it.each([
+    ['1.2.3', 'signed'], ['1.2.3-rc.1', 'signed'], ['1.2.3-alphabet.2', 'signed'],
+    ['1.2.3+beta', 'signed'], ['1.2.3-alpha.0', 'unsigned'], ['1.2.3-beta.1', 'unsigned'],
+    ['1.2.3-alpha', 'unsigned'], ['1.2.3-beta', 'unsigned'], ['1.2.3-beta.1+build.2', 'unsigned'],
+  ])('selects %s → %s from the checked-out version alone', (version, mode) => {
+    writeFileSync(path.join(temporary, 'package.json'), JSON.stringify({ version }));
+    const output = path.join(temporary, 'output-' + version);
+    const result = spawnSync(process.execPath, [path.join(scripts, 'windows-signing-policy.cjs')], {
+      env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_REF: 'refs/heads/beta', RELEASE_VERSION: '1.0.0-alpha.0' },
+    });
+    expect(result.status).toBe(0);
+    expect(readFileSync(output, 'utf8').trim()).toBe('mode=' + mode);
+  });
+
+  it.each([
+    ['push', 'refs/tags/v1.2.3-beta.1', '', 0],
+    ['push', 'refs/tags/v1.2.3', '', 1],
+    ['workflow_dispatch', 'refs/heads/main', '1.2.3-beta.1', 0],
+    ['workflow_dispatch', 'refs/heads/main', '1.2.3', 1],
+    ['workflow_dispatch', 'refs/heads/main', '', 1],
+    ['workflow_dispatch', 'refs/tags/v1.2.3', '1.2.3-beta.1', 1],
+  ] as const)('checks the release version for %s on %s with input "%s"', (event, ref, input, status) => {
+    writeFileSync(path.join(temporary, 'package.json'), JSON.stringify({ version: '1.2.3-beta.1' }));
+    const result = spawnSync(process.execPath, [path.join(scripts, 'assert-tag-matches-package.mjs')], {
+      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref, RELEASE_VERSION: input },
+    });
+    expect(result.status).toBe(status);
+  });
+});
+
+type Step = { name?: string; id?: string; uses?: string; if?: string; shell?: string; run?: string; env?: Record<string, string> };
 type Workflow = { jobs: Record<string, { steps?: Step[] }> };
 
 describe('Windows distribution workflows', () => {
-  it.each(['release.yml', 'win-build-test.yml', 'package-win-manual.yml'])('%s signs before generating and verifying distributable metadata', (file) => {
+  it.each(['release.yml', 'win-build-test.yml', 'package-win-manual.yml'])('%s isolates signed builds from unsigned previews', (file) => {
     const text = readFileSync(path.join(root, '.github/workflows', file), 'utf8');
     const workflow = parse(text) as Workflow;
     const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
     const prepare = steps.find(step => step.run?.includes('pnpm run package:win:prepare'))!;
-    const build = steps.find(step => step.run?.includes('node scripts/run-electron-builder.mjs --win --publish never'))!;
-    const check = steps.find(step => step.run?.includes('node scripts/verify-windows-signing.cjs'))!;
+    const policy = steps.find(step => step.id === 'windows_policy')!;
+    const build = steps.find(step => step.env?.CLAWX_WINDOWS_SIGNING === '1')!;
+    const preview = steps.find(step => step.env?.CLAWX_WINDOWS_SIGNING === '0')!;
+    const check = steps.find(step => step.run === 'node scripts/verify-windows-signing.cjs')!;
+    const evidence = steps.find(step => step.name === 'Upload Windows signing evidence')!;
     const setup = steps.find(step => step.run?.includes('./scripts/setup-windows-signing.ps1'))!;
     const java = steps.find(step => step.uses?.startsWith('actions/setup-java@'))!;
     const source = steps.find(step => step.name === 'Check Windows signing source')!;
     const install = steps.find(step => step.run?.includes('pnpm install'))!;
+    expect(policy.run).toBe('node scripts/windows-signing-policy.cjs');
+    expect(steps.indexOf(source)).toBeLessThan(steps.indexOf(policy));
+    expect(steps.indexOf(policy)).toBeLessThan(steps.indexOf(install));
+    const prefix = file === 'release.yml' ? "matrix.platform == 'win' && " : '';
+    const signed = prefix + "steps.windows_policy.outputs.mode != 'unsigned'";
+    for (const step of [java, setup, build, check]) expect(step.if).toBe(signed);
+    expect(evidence.if).toBe('always() && ' + signed);
+    expect(preview.if).toBe(prefix + "steps.windows_policy.outputs.mode == 'unsigned'");
+    expect(steps.indexOf(prepare)).toBeLessThan(steps.indexOf(preview));
+    expect(preview.env?.CSC_IDENTITY_AUTO_DISCOVERY).toBe('false');
+    const builder = 'node scripts/run-electron-builder.mjs --win --publish never';
+    expect(preview.run?.trim()).toBe(builder + '\nnode scripts/verify-windows-signing.cjs --preview');
+    expect(build.run).toContain(builder);
     expect(prepare.env).toBeUndefined();
     expect(build.shell).toBe('bash');
     expect(build.run!.indexOf('--check')).toBeLessThan(build.run!.indexOf('run-electron-builder.mjs'));
@@ -113,18 +166,20 @@ describe('Windows distribution workflows', () => {
     expect(build.env?.CLAWX_SIGNING_EVIDENCE_DIR).toBe('release/signing-evidence');
     for (const name of ['ES_USERNAME', 'ES_PASSWORD', 'CREDENTIAL_ID', 'ES_TOTP_SECRET']) {
       expect(build.env?.[name]).toBe('${{ secrets.' + name + ' }}');
-      expect(prepare.env?.[name]).toBeUndefined();
-      expect(check.env?.[name]).toBeUndefined();
+      expect(text.split('secrets.' + name)).toHaveLength(2);
     }
-    expect(steps.indexOf(source)).toBeLessThan(steps.indexOf(install));
-    if (file === 'win-build-test.yml') expect(source.run).toContain('git rev-parse HEAD');
-    else expect(source.run).toContain('git merge-base --is-ancestor');
+    if (file === 'win-build-test.yml') {
+      expect(source.run).toContain('git rev-parse HEAD');
+      expect(text).toContain('name: ${{ steps.windows_policy.outputs.mode }}-win-exe-');
+    } else expect(source.run).toContain('git merge-base --is-ancestor');
     expect(steps.indexOf(prepare)).toBeLessThan(steps.indexOf(build));
     expect(steps.indexOf(java)).toBeLessThan(steps.indexOf(setup));
     expect(steps.indexOf(setup)).toBeLessThan(steps.indexOf(build));
     expect(steps.indexOf(build)).toBeLessThan(steps.indexOf(check));
     if (file === 'release.yml') {
-      for (const step of [source, prepare, java, setup, build, check]) expect(step.if).toBe("matrix.platform == 'win'");
+      for (const step of [source, policy, prepare]) expect(step.if).toBe("matrix.platform == 'win'");
+      const guard = workflow.jobs['validate-release'].steps?.find(step => step.run === 'node scripts/assert-tag-matches-package.mjs');
+      expect(guard?.env?.RELEASE_VERSION).toBe('${{ inputs.version }}');
     }
     expect(text).not.toMatch(/signpath|UNSIGNED_EXE_COUNT|is_stable|Update latest.yml sha512/i);
   });

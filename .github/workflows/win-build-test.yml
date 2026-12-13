@@ -56,6 +56,10 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
 
+      - name: Select Windows signing policy
+        id: windows_policy
+        run: node scripts/windows-signing-policy.cjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -64,16 +68,19 @@ jobs:
         run: pnpm run package:win:prepare
 
       - name: Setup Java for Windows signing
+        if: steps.windows_policy.outputs.mode != 'unsigned'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup pinned Windows signing tool
+        if: steps.windows_policy.outputs.mode != 'unsigned'
         shell: pwsh
         run: ./scripts/setup-windows-signing.ps1
 
       - name: Build signed Windows package
+        if: steps.windows_policy.outputs.mode != 'unsigned'
         shell: bash
         env:
           CLAWX_WINDOWS_SIGNING: '1'
@@ -87,11 +94,22 @@ jobs:
           node scripts/run-electron-builder.mjs --win --publish never
 
       - name: Verify Windows signatures and update metadata
+        if: steps.windows_policy.outputs.mode != 'unsigned'
         shell: bash
         run: node scripts/verify-windows-signing.cjs
 
+      - name: Build unsigned Windows preview and verify update metadata
+        if: steps.windows_policy.outputs.mode == 'unsigned'
+        shell: bash
+        env:
+          CLAWX_WINDOWS_SIGNING: '0'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node scripts/run-electron-builder.mjs --win --publish never
+          node scripts/verify-windows-signing.cjs --preview
+
       - name: Upload Windows signing evidence
-        if: always()
+        if: always() && steps.windows_policy.outputs.mode != 'unsigned'
         uses: actions/upload-artifact@v4
         with:
           name: windows-signing-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -99,10 +117,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload signed Windows artifacts
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: signed-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.windows_policy.outputs.mode }}-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             release/*.exe
             release/*.blockmap

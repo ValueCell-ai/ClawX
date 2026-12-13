@@ -4,6 +4,8 @@ title: Windows release code signing
 type: release-tooling
 ownedPaths:
   - scripts/windows-signing.cjs
+  - scripts/windows-signing-policy.cjs
+  - scripts/assert-tag-matches-package.mjs
   - scripts/verify-windows-signing.cjs
   - scripts/windows-signing-acceptance.mjs
   - scripts/windows-builder-config.cjs
@@ -28,9 +30,11 @@ requiredRules:
 ---
 
 ClawX and ClawX Biz share the community edition's build-time Windows signing
-implementation. Release, preview and manual distributable builds use SSL.com
-OV and eSigner. Unsigned local development builds remain possible without
-signing credentials. The enterprise release must select an upstream ref that
+implementation. Release, Windows Build Test and Package Windows (Manual)
+use SSL.com OV and eSigner except for unsigned alpha and beta packages.
+Check final update metadata for both signed and unsigned packages.
+Local development builds can run without signing credentials.
+The enterprise release must select an upstream ref that
 contains the shared signing implementation.
 
 Validate configuration selection, signing failures, credential secrecy,
@@ -39,7 +43,7 @@ Exercise the seven-request x64 layout, reject an eighth request and verify
 the staged OpenClaw helpers after extension dependencies are copied again.
 Offline checks do not establish CA issuance, paid cloud signing, SmartScreen
 reputation or successful installation and update on a clean Windows machine.
-Windows Build Test either signs one package or verifies an existing signed
+Windows Build Test either builds one package or verifies an existing signed
 installer through install, uninstall and reinstall. Keep two-hop updates outside
 the workflow. See `harness/reference/windows-production-signing.md` for the signing
 policy and `harness/reference/windows-signing-lifecycle-acceptance.md` for the
