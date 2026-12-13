@@ -111,6 +111,23 @@ describe('bundled OpenClaw session model selection', () => {
     await rm(home, { recursive: true, force: true });
   });
 
+  it('excludes the image-only relay from implicit chat routes without overriding an explicit model', async () => {
+    const { t: resolveDefaultModelForAgent } = await import(runtime('model-selection-config-D3ciO_ur.mjs'));
+    const image = { 'clawx-openai-image': { models: [{ id: 'gpt-image-2' }] } };
+    const chat = { zai: { models: [{ id: 'glm-5.3-flash' }] } };
+    const resolveModel = (providers: object, agents = {}) => resolveDefaultModelForAgent({
+      cfg: { models: { providers }, agents }, agentId: 'main',
+    });
+    const expected = { provider: 'zai', model: 'glm-5.3-flash' };
+    expect(resolveModel({ ...image, ...chat })).toEqual(expected);
+    expect(resolveModel(chat)).toEqual(expected);
+    expect(resolveModel(image)).toEqual(resolveModel({}));
+    expect(resolveModel({ ...image, ...chat }, { defaults: { model: 'other/native' } }))
+      .toEqual({ provider: 'other', model: 'native' });
+    expect(resolveModel({ ...image, ...chat }, { entries: { main: { model: 'other/pinned' } } }))
+      .toEqual({ provider: 'other', model: 'pinned' });
+  });
+
   it('offers Astra effort levels from the pinned Gateway for the configured 6.2 model ID', async () => {
     const { i: resolveProfile } = await import(runtime('session-utils-model-h78SGs03.mjs'));
     const id = 'gpt-6.2-astra';

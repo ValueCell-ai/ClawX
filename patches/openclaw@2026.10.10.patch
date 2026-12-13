@@ -5650,3 +5650,11 @@ index 0000000..a7ebf5d
 +	const actual = parseLauncher(params?.command);
 +	return Boolean(saved && actual && saved.interpreter === actual.interpreter && saved.script === actual.script && saved.args === actual.args);
 +}
+diff --git a/dist/utility-model-separation-migration-DCAiBNwU.mjs b/dist/utility-model-separation-migration-DCAiBNwU.mjs
+--- a/dist/utility-model-separation-migration-DCAiBNwU.mjs
++++ b/dist/utility-model-separation-migration-DCAiBNwU.mjs
+@@ -25,2 +25,4 @@
+ 		const normalizedProvider = normalizeProviderId(provider);
++		// ClawX registers this image-only relay in models.providers for media generation.
++		if (normalizedProvider === "clawx-openai-image") continue;
+ 		const model = models.find((entry) => entry?.id && (normalizedProvider !== params.excludedModel?.provider || entry.id !== params.excludedModel.model));
