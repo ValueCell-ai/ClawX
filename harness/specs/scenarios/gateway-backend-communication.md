@@ -6,6 +6,9 @@ ownedPaths:
   - src/hooks/use-session-status-reconciliation.ts
   - tests/unit/session-status-reconciliation.test.tsx
   - src/App.tsx
+  - src/pages/Setup/**
+  - tests/unit/uv-setup.test.ts
+  - tests/e2e/app-smoke.spec.ts
   - src/extensions/registry.ts
   - src/lib/api-client.ts
   - src/lib/host-api.ts
@@ -112,6 +115,13 @@ forbiddenPatterns:
 ---
 
 Gateway backend communication covers all ClawX paths that move data between the visual desktop UI and OpenClaw runtime/backend services.
+
+On first launch the welcome screen observes the Gateway store. Wait for explicit
+Gateway readiness before showing success. Respect disabled automatic startup.
+Main shares one active Python check and repair between Gateway startup and a
+manual request. The read-only host action `uv.status` waits for current work or
+returns the last result, with `null` for no attempt. The renderer may continue
+to chat or model setup without waiting. Existing model accounts remain intact.
 
 Scheduled runs may return a queue acknowledgment before their result exists.
 Gateway `cron` completion notifications reconcile task state and force a fresh

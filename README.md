@@ -67,7 +67,7 @@ Building AI agents shouldn't require mastering the command line. ClawX was desig
 
 | Challenge | ClawX Solution |
 |-----------|----------------|
-| Complex CLI setup | One-click installation with a guided setup wizard |
+| Complex CLI setup | One-click installation and a single welcome screen |
 | Configuration files | Visual settings with real-time validation |
 | Process management | Automatic Gateway lifecycle management |
 | App updates | Startup update checks with a prompt before downloading or installing |
@@ -165,14 +165,9 @@ pnpm dev
 
 ### First Launch
 
-When you launch ClawX for the first time, the **Setup Wizard** will guide you through:
+Choose your language on the welcome screen. ClawX shows the status of the local OpenClaw service, Python 3.12 and your AI provider. Select **Set up a model** to add your first service or review an existing account. You can also choose **Explore ClawX** and set up a provider later under **AI Models**.
 
-1. **Language & Region** - Configure your preferred locale
-2. **AI Provider** - Add providers with API keys or OAuth for providers that support browser or device login
-3. **Skill Bundles** - Select pre-configured skills for common use cases
-4. **Verification** - Test your configuration before entering the main interface
-
-The wizard preselects your system language when it is supported, and falls back to English otherwise.
+When the local service starts, ClawX uses the bundled `uv` to look for Python 3.12 and downloads it only if needed. Some skills require Python. You can enter the app during preparation or retry a failed check. A configured provider indicates saved settings and does not verify network access or account credit.
 
 ### Upgrading existing OpenClaw data
 

@@ -122,29 +122,30 @@ function savePins(keys: string[]): Promise<unknown> {
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...defaultSettings,
 
       init: async () => {
         try {
+          const initialLanguage = get().language;
           const settings = await hostApi.settings.getAll();
-          const resolvedLanguage = settings.language
+          // A selection made on the welcome screen supersedes the startup snapshot.
+          const resolvedLanguage = settings.language && get().language === initialLanguage
             ? resolveSupportedLanguage(settings.language)
-            : undefined;
+            : get().language;
           set((state) => ({
             ...state,
             ...settings,
             ...(Array.isArray(settings.pinnedSessionKeys)
               ? { pinnedSessionKeys: [...new Set(settings.pinnedSessionKeys.filter((key): key is string => typeof key === 'string' && key.length > 0))] }
               : { pinnedSessionKeys: state.pinnedSessionKeys }),
-            ...(resolvedLanguage ? { language: resolvedLanguage } : {}),
+            language: resolvedLanguage,
+            setupComplete: state.setupComplete || settings.setupComplete === true,
             ...(typeof settings.sidebarWidth === 'number'
               ? { sidebarWidth: clampSidebarWidth(settings.sidebarWidth) }
               : {}),
           }));
-          if (resolvedLanguage) {
-            i18n.changeLanguage(resolvedLanguage);
-          }
+          if (resolvedLanguage !== i18n.language) i18n.changeLanguage(resolvedLanguage);
         } catch {
           // Keep renderer-persisted settings as a fallback when the main
           // process store is not reachable.

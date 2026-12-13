@@ -54,6 +54,14 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
   const { t, i18n } = useTranslation(['dashboard', 'settings']);
   const usageLocale = i18n?.resolvedLanguage ?? i18n?.language;
   const [searchParams, setSearchParams] = useSearchParams();
+  const addProviderOnMount = searchParams.get('add') === 'provider';
+  useEffect(() => {
+    if (!addProviderOnMount) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('add');
+    setSearchParams(next, { replace: true });
+  }, [addProviderOnMount, searchParams, setSearchParams]);
+
   const gatewayStatus = useGatewayStore((state) => state.status);
   const devModeUnlocked = useSettingsStore((state) => state.devModeUnlocked);
   const providerAccounts = useProviderStore((state) => state.accounts);
@@ -317,7 +325,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
               <TabsTrigger variant="page" value="usage" data-testid="models-tab-usage"><ChartColumn aria-hidden="true" className="mr-2 h-4 w-4" />{t('dashboard:models.tabs.usage')}</TabsTrigger>
             </TabsList>
             <TabsContent value="chat" className="mt-5">
-              <ProvidersSettings />
+              <ProvidersSettings initiallyAdding={addProviderOnMount} />
             </TabsContent>
             {devModeUnlocked && (
               <>

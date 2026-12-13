@@ -1,121 +1,42 @@
 {
-    "steps": {
-        "welcome": {
-            "title": "ClawXへようこそ",
-            "description": "AIアシスタントの設定準備が整いました"
-        },
-        "runtime": {
-            "title": "環境チェック",
-            "description": "システム要件を確認中"
-        },
-        "provider": {
-            "title": "AIプロバイダー",
-            "description": "AIサービスを構成"
-        },
-        "channel": {
-            "title": "チャンネル接続",
-            "description": "メッセージングプラットフォームを接続（オプション）"
-        },
-        "installing": {
-            "title": "セットアップ中",
-            "description": "必須コンポーネントをインストール中"
-        },
-        "complete": {
-            "title": "完了！",
-            "description": "ClawXを使用する準備が整いました"
-        }
+    "title": "<brand>ClawX</brand> へようこそ",
+    "language": "言語",
+    "retry": "再試行",
+    "enter": "ClawX を開く",
+    "service": {
+        "title": "ローカル OpenClaw サービス",
+        "pending": "起動中",
+        "ready": "準備完了",
+        "idle": "停止中",
+        "failed": "起動失敗",
+        "start": "起動",
+        "missing": "必要なファイルがないため、ClawX を再インストールしてください"
     },
-    "welcome": {
-        "title": "ClawXへようこそ",
-        "description": "ClawXはOpenClawのグラフィカルインターフェースで、お気に入りのメッセージングプラットフォームでAIアシスタントを簡単に使用できます。",
-        "features": {
-            "noCommand": "コマンドライン不要",
-            "modernUI": "モダンで美しいインターフェース",
-            "bundles": "プリインストールされたスキルバンドル",
-            "crossPlatform": "クロスプラットフォーム対応"
-        }
+    "python": {
+        "title": "Python 3.12",
+        "pending": "準備中",
+        "ready": "準備完了",
+        "idle": "未確認",
+        "failed": "準備失敗",
+        "prepare": "セットアップ"
     },
-    "runtime": {
-        "title": "環境をチェック中",
-        "viewLogs": "ログを表示",
-        "recheck": "再チェック",
-        "nodejs": "Node.js ランタイム",
-        "openclaw": "OpenClaw パッケージ",
-        "gateway": "ゲートウェイサービス",
-        "startGateway": "ゲートウェイを起動",
-        "status": {
-            "checking": "確認中...",
-            "success": "Node.js は利用可能です",
-            "error": "失敗",
-            "gatewayRunning": "ポート {{port}} で実行中"
-        },
-        "issue": {
-            "title": "環境の問題が検出されました",
-            "desc": "OpenClawが正しくインストールされていることを確認してください。詳細はログを確認してください。"
-        },
-        "logs": {
-            "title": "アプリケーションログ",
-            "openFolder": "ログフォルダを開く",
-            "close": "閉じる",
-            "noLogs": "（ログはまだありません）"
-        }
+    "model": {
+        "title": "モデルサービス",
+        "pending": "確認中",
+        "ready": "設定済み",
+        "idle": "未設定",
+        "failed": "確認失敗",
+        "explore": "まずは見てみる",
+        "configure": "モデルを設定"
     },
-    "provider": {
-        "label": "モデルプロバイダー",
-        "baseUrl": "ベース URL",
-        "save": "保存",
-        "valid": "プロバイダーが正常に構成されました",
-        "invalid": "無効な API キー"
-    },
-    "installing": {
-        "title": "必須コンポーネントをインストール中",
-        "subtitle": "AIアシスタントに必要なツールをセットアップしています",
-        "progress": "進捗",
-        "status": {
-            "pending": "待機中",
-            "installing": "インストール中...",
-            "installed": "インストール済み",
-            "failed": "失敗"
-        },
-        "error": "セットアップエラー：",
-        "restart": "アプリを再起動してください",
-        "wait": "これには少し時間がかかる場合があります...",
-        "skip": "この手順をスキップ"
-    },
-    "complete": {
-        "title": "セットアップ完了！",
-        "subtitle": "ClawXの構成が完了し、使用準備が整いました。AIアシスタントとのチャットを開始できます。",
-        "components": "コンポーネント",
-        "gateway": "ゲートウェイ",
-        "running": "実行中",
-        "footer": "設定でスキルをカスタマイズしたり、チャンネルを接続したりできます"
-    },
-    "nav": {
-        "next": "次へ",
-        "back": "戻る",
-        "skipSetup": "セットアップをスキップ",
-        "getStarted": "始める"
-    },
-    "defaultSkills": {
-        "opencode": {
-            "name": "OpenCode",
-            "description": "AI コーディングアシスタントのバックエンド"
-        },
-        "python-env": {
-            "name": "Python 環境",
-            "description": "スキルのための Python ランタイム"
-        },
-        "code-assist": {
-            "name": "コードアシスト",
-            "description": "コードの分析と提案"
-        },
-        "file-tools": {
-            "name": "ファイルツール",
-            "description": "ファイルの操作と管理"
-        },
-        "terminal": {
-            "name": "ターミナル",
-            "description": "シェルコマンドの実行"
-        }
+    "logs": {
+        "title": "実行ログ",
+        "show": "ログを表示",
+        "hide": "ログを閉じる",
+        "openFolder": "ログフォルダーを開く",
+        "loading": "ログを読み込み中",
+        "empty": "ログはありません",
+        "failed": "ログを読み込めませんでした",
+        "openFailed": "ログフォルダーを開けませんでした"
     }
 }

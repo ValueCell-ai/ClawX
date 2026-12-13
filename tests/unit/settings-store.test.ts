@@ -14,6 +14,23 @@ vi.mock('@/lib/host-api', () => ({
 }));
 
 import { useSettingsStore } from '@/stores/settings';
+import { hostApi } from '@/lib/host-api';
+
+it('keeps first-run choices made before a slow settings snapshot returns', async () => {
+  const original = useSettingsStore.getState();
+  try {
+    useSettingsStore.setState({ language: 'en', setupComplete: false });
+    vi.mocked(hostApi.settings.getAll).mockResolvedValueOnce({ language: 'en', setupComplete: false });
+    vi.mocked(hostApi.settings.set).mockResolvedValueOnce({ success: true });
+    const reading = useSettingsStore.getState().init();
+    useSettingsStore.getState().setLanguage('zh');
+    useSettingsStore.getState().markSetupComplete();
+    await reading;
+    expect(useSettingsStore.getState()).toMatchObject({ language: 'zh', setupComplete: true });
+  } finally {
+    useSettingsStore.setState(original);
+  }
+});
 
 describe('settings workspace cleanup', () => {
   beforeEach(() => {

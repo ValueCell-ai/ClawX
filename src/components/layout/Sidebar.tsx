@@ -723,7 +723,7 @@ export function Sidebar() {
         {!sidebarCollapsed && (
           <div role="img" aria-label="ClawX" data-testid="sidebar-brand" className="flex min-w-0 items-center gap-[9px] overflow-hidden pl-1.5 text-foreground">
             <img src={logoSvg} alt="" className="h-[25.2px] w-auto shrink-0" />
-            <BrandWordmark className="h-[17.1px] w-[68.4px] shrink-0" />
+            <BrandWordmark testId="sidebar-wordmark" className="h-[17.1px] w-[68.4px] shrink-0" />
           </div>
         )}
         <Button

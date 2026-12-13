@@ -1,13 +1,13 @@
 import { closeElectronApp, expect, getStableWindow, test } from './fixtures/electron';
 
 test.describe('Russian language localization', () => {
-  test('shows Russian language option in setup wizard', async ({ launchElectronApp }) => {
+  test('shows Russian language option in welcome screen', async ({ launchElectronApp }) => {
     const app = await launchElectronApp();
     
     try {
       const page = await getStableWindow(app);
       
-      // Should see the setup wizard
+      // Should see the welcome screen
       await expect(page.getByTestId('setup-page')).toBeVisible();
       
       // Should have Russian language button visible
@@ -18,7 +18,7 @@ test.describe('Russian language localization', () => {
     }
   });
 
-  test('can switch to Russian language in setup wizard', async ({ launchElectronApp }) => {
+  test('can switch to Russian language in welcome screen', async ({ launchElectronApp }) => {
     const app = await launchElectronApp();
     
     try {
@@ -32,7 +32,7 @@ test.describe('Russian language localization', () => {
       
       // Verify UI renders in Russian by checking for Russian-only text
       // "Добро пожаловать" is unique to Russian and won't appear in English
-      await expect(page.locator('h2')).toContainText('Добро пожаловать');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Добро пожаловать');
     } finally {
       await closeElectronApp(app);
     }

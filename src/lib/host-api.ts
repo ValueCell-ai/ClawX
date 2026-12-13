@@ -168,6 +168,7 @@ export const hostApi = {
     cancelAutoInstall: () => invokeHost('updates', 'cancelAutoInstall'),
   },
   uv: {
+    status: () => invokeHost('uv', 'status'),
     installAll: () => invokeHost('uv', 'installAll'),
   },
   settings: {

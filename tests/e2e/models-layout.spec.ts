@@ -321,7 +321,9 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(modelInventory.locator('[data-model-icon]')).toHaveCount(2);
       await modelInventory.getByText('+1', { exact: true }).hover();
       await expect(page.getByRole('tooltip')).toContainText('gpt-5.5');
-      await page.getByTestId('models-page-title').hover();
+      // Move through the gap so the hoverable tooltip can observe the pointer leaving its safe area.
+      const headingBox = await page.getByTestId('models-page-title').boundingBox();
+      await page.mouse.move(headingBox!.x + headingBox!.width / 2, headingBox!.y + headingBox!.height / 2, { steps: 8 });
       await expect(page.getByRole('tooltip')).toBeHidden();
       expect((await card.boundingBox())!.height).toBeLessThan(110);
       await page.screenshot({ path: testInfo.outputPath(`model-services-${language}.png`), animations: 'disabled' });

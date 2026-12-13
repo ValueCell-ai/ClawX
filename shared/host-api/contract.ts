@@ -983,6 +983,7 @@ export type HostApiContract = {
     cancelAutoInstall: () => HostSuccess;
   };
   uv: {
+    status: () => HostSuccess | null;
     installAll: () => HostSuccess;
   };
   settings: {

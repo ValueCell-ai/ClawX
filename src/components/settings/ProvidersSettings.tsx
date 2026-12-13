@@ -162,7 +162,7 @@ function getProviderValidationError(
   }
 }
 
-export function ProvidersSettings() {
+export function ProvidersSettings({ initiallyAdding = false }: { initiallyAdding?: boolean } = {}) {
   const { t } = useTranslation('settings');
   const devModeUnlocked = useSettingsStore((state) => state.devModeUnlocked);
   const {
@@ -179,7 +179,7 @@ export function ProvidersSettings() {
   } = useProviderStore();
 
   const addTriggerRef = useRef<HTMLButtonElement>(null);
-  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(initiallyAdding);
   const [editingProvider, setEditingProvider] = useState<string | null>(null);
   const vendorMap = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const existingVendorIds = new Set(accounts.map((account) => account.vendorId));

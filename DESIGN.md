@@ -589,6 +589,15 @@ modes rather than adding a new color for each page:
   associated assistant as a neutral Badge with the assistant icon. Resolve names
   from the existing catalogs; retain unknown IDs rather than guessing an identity.
 
+### First launch
+
+Use one welcome heading and language selector above a divided settings surface.
+Keep service readiness, Python preparation for optional skills and model
+configuration independent. Pair each state with its own recovery action. Keep
+diagnostics available on demand and allow entry during background work. Show
+progress only for work reported by the runtime. Use the existing model service
+dialog for a first provider.
+
 ### Conversation replies
 
 **Settings → General → Reply display** offers **Concise** by default and

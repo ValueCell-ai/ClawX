@@ -96,10 +96,13 @@ describe('hostApi facade', () => {
     }));
   });
 
-  it('routes uv installer setup through hostInvoke', async () => {
+  it('distinguishes observing Python preparation from requesting it', async () => {
+    hostInvoke.mockResolvedValueOnce({ id: 'req', ok: true, data: null });
     hostInvoke.mockResolvedValueOnce({ id: 'req', ok: true, data: { success: true } });
     const { hostApi } = await import('@/lib/host-api');
 
+    await expect(hostApi.uv.status()).resolves.toBeNull();
+    expect(hostInvoke).toHaveBeenCalledWith(expect.objectContaining({ module: 'uv', action: 'status' }));
     await expect(hostApi.uv.installAll()).resolves.toEqual({ success: true });
     expect(hostInvoke).toHaveBeenCalledWith(expect.objectContaining({
       module: 'uv',
