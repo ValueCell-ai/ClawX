@@ -36,12 +36,11 @@ ownedPaths:
   - tests/e2e/chat-acp-attachments.spec.ts
   - tests/e2e/chat-file-changes.spec.ts
   - tests/e2e/chat-run-state-events.spec.ts
+  - tests/unit/acp-chat-components.test.tsx
   - tests/e2e/chat-streamdown-rendering.spec.ts
   - tests/e2e/chat-markdown-file-links.spec.ts
   - tests/e2e/chat-code-block-wrap.spec.ts
-  - tests/e2e/chat-latex-rendering.spec.ts
   - tests/e2e/chat-assistant-markdown-plain.spec.ts
-  - tests/e2e/chat-table-header-light.spec.ts
   - tests/e2e/hardware-acceleration.spec.ts
   - tests/e2e/renderer-performance.spec.ts
   - harness/specs/tasks/acp-session-plan-indicator.md

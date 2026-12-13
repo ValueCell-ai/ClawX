@@ -59,18 +59,10 @@ test('shows channel icons with unclipped names and preserves session selection',
     await expect(weixin).toHaveAttribute('aria-label', 'From openclaw-weixin');
     await expect(wechat).toHaveAttribute('aria-label', 'From WeChat');
     await expect(feishu).toHaveAttribute('aria-label', 'From Feishu / Lark');
-    await expect(weixin).toHaveCSS('height', '20px');
-    expect(await weixin.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     await expect(page.getByTestId(`sidebar-session-${cases[0].key}`)).not.toContainText('openclaw-weixin');
     await expect(page.getByTestId(`sidebar-session-${cases[0].key}`)).toHaveAccessibleName(/openclaw-weixin/);
     const agentLabel = page.getByTestId(`sidebar-session-agent-${cases[2].key}`);
     await expect(agentLabel).toHaveText('Research');
-    const channelBounds = await feishu.boundingBox();
-    const agentBounds = await agentLabel.boundingBox();
-    expect(channelBounds!.x).toBeLessThan(agentBounds!.x);
-    expect(Math.abs(channelBounds!.y - agentBounds!.y)).toBeLessThanOrEqual(1);
-    await expect(agentLabel).toHaveCSS('height', '20px');
-    expect(await agentLabel.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     const agentTooltip = page.getByTestId(`sidebar-session-agent-tooltip-${cases[2].key}`);
     await showTooltip(agentLabel, agentTooltip);
     await expect(agentTooltip).toContainText('Assigned to assistant Research');
@@ -79,12 +71,10 @@ test('shows channel icons with unclipped names and preserves session selection',
     await expect(agentTooltip).toBeHidden();
     const weixinLogo = weixin.locator('img');
     await expect(weixinLogo).toBeVisible();
-    await expect(weixinLogo).toHaveCSS('width', '14px');
     expect(await weixinLogo.getAttribute('src')).toBe(await wechat.locator('img').getAttribute('src'));
     await expect(feishu.locator('img')).toBeVisible();
     const fallbackIcon = unknown.locator('svg.lucide-message-square-share');
     await expect(fallbackIcon).toBeVisible();
-    await expect(fallbackIcon).toHaveCSS('width', '14px');
 
     const weixinTooltip = page.getByTestId(`sidebar-session-channel-tooltip-${cases[0].key}`);
     await showTooltip(weixin, weixinTooltip);
@@ -98,8 +88,6 @@ test('shows channel icons with unclipped names and preserves session selection',
 
     await page.setViewportSize({ width: 640, height: 700 });
     await page.evaluate(() => document.documentElement.classList.add('dark'));
-    await expect(weixinLogo).toHaveCSS('filter', 'none');
-    await expect(feishu.locator('img')).toHaveCSS('filter', 'none');
     const unknownTooltip = page.getByTestId(`sidebar-session-channel-tooltip-${cases[3].key}`);
     await showTooltip(unknown, unknownTooltip);
     await expect(unknownTooltip).toContainText('From sample-channel');
@@ -111,9 +99,6 @@ test('shows channel icons with unclipped names and preserves session selection',
 
     await expect(page.getByTestId(`sidebar-session-channel-${cases[4].key}`)).toHaveCount(0);
     const loadMore = page.locator('[data-testid^="workspace-session-load-more-"]');
-    await expect(loadMore).toHaveCSS('height', '32px');
-    await expect(loadMore.locator('svg')).toBeVisible();
-    expect(await loadMore.evaluate(button => button.clientWidth === button.parentElement?.clientWidth)).toBe(true);
     await page.getByTestId('sidebar').screenshot({ path: testInfo.outputPath('sidebar-brands-narrow-dark.png'), animations: 'disabled' });
     await loadMore.click();
     await expect(loadMore).toHaveCount(0);
@@ -122,7 +107,6 @@ test('shows channel icons with unclipped names and preserves session selection',
     const scheduled = page.getByTestId(`sidebar-session-${cases[6].key}`);
     await expect(scheduled).toHaveText('Morning briefing');
     const clock = scheduled.getByRole('img', { name: 'Cron Tasks' });
-    await expect(clock).toHaveCSS('width', '14px');
     await showTooltip(clock, page.getByRole('tooltip', { name: 'Cron Tasks' }));
     await weixin.click();
     await expect(page.getByTestId(`sidebar-session-${cases[0].key}`)).toHaveAttribute('aria-current', 'page');

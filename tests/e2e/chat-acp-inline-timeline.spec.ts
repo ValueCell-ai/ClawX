@@ -1,4 +1,5 @@
 import type { ElectronApplication } from '@playwright/test';
+import { showTooltip } from './fixtures/floating-ui';
 import {
   closeElectronApp,
   expect,
@@ -870,20 +871,10 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(indicator).toHaveAttribute('data-testid', 'chat-composer-context-usage');
       await expect(indicator).toHaveAttribute('aria-valuenow', '25');
       await expect(indicator).toHaveText('');
-      await expect(indicator.locator('svg')).toHaveCSS('height', '20px');
-      await expect(indicator).toHaveCSS('width', '20px');
       await expect(page.getByTestId('chat-composer-footer').getByTestId('chat-composer-context-usage')).toHaveCount(0);
       await expect(page.getByTestId('chat-composer-model-controls').getByTestId('chat-composer-context-usage')).toBeVisible();
-      await expect(page.getByTestId('chat-composer-model-controls').locator(':scope > *').first()).toHaveAttribute('data-testid', 'chat-composer-context-usage');
-      const indicatorBox = await indicator.boundingBox();
-      const sendBox = await page.getByTestId('chat-composer-send').boundingBox();
-      expect(indicatorBox).toBeTruthy();
-      expect(sendBox).toBeTruthy();
-      expect(indicatorBox!.x).toBeLessThan(sendBox!.x);
-      expect(Math.abs(indicatorBox!.y + indicatorBox!.height / 2 - sendBox!.y - sendBox!.height / 2)).toBeLessThan(2);
       await expect(page.getByRole('tooltip')).toHaveCount(0);
-      await indicator.hover();
-      await expect(page.getByRole('tooltip')).toHaveText('25% context used: 25 K / 100 K Tokens');
+      await showTooltip(indicator, page.getByRole('tooltip', { name: '25% context used: 25 K / 100 K Tokens' }));
       await page.setViewportSize({ width: 900, height: 650 });
       await expect(indicator).toBeInViewport();
       await expect(page.getByTestId('chat-composer-send')).toBeInViewport();
@@ -922,24 +913,13 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByTestId('acp-session-plan-panel')).toHaveCount(0);
       await expect(toggle.locator('..').getByRole('button')).toHaveCount(1);
-      const composerBox = await page.getByTestId('chat-composer-box').boundingBox();
-      const toggleBox = await toggle.boundingBox();
-      expect(composerBox).toBeTruthy();
-      expect(toggleBox).toBeTruthy();
-      expect(toggleBox!.x + toggleBox!.width).toBeGreaterThan(composerBox!.x + composerBox!.width - 100);
-      expect(toggleBox!.y).toBeLessThan(composerBox!.y);
-
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       const panel = page.getByTestId('acp-session-plan-panel');
       await expect(panel).toHaveAttribute('data-state', 'open');
-      await expect(panel).toHaveCSS('animation-name', 'clawx-floating-in');
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
       await expect(toggle).toBeFocused();
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await toggle.click();
-      await expect(panel).toHaveCSS('animation-name', 'none');
       await page.getByTestId('chat-composer-input').click();
       await expect(panel).toHaveCount(0);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -950,17 +930,10 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(steps.nth(1)).toHaveText('Exercise the live plan indicator');
       await expect(steps.nth(2)).toHaveText('Verify the replay path');
       await expect(steps.nth(1).locator('.lucide-circle-ellipsis')).toBeVisible();
-      await expect(steps.nth(1).locator('.lucide-circle-ellipsis')).not.toHaveClass(/animate-spin/);
       await expect(steps.nth(1)).not.toHaveText(/Running|Pending|Completed/);
       await expect(toggle.locator('..').getByRole('button')).toHaveCount(1);
       await expect(panel.locator('button, a, input, select, textarea, [contenteditable="true"]')).toHaveCount(0);
       await expect(page.getByTestId('acp-tool-input-pre')).toContainText('Exercise the live plan indicator');
-       const panelBox = await panel.boundingBox();
-       const expandedComposerBox = await page.getByTestId('chat-composer-box').boundingBox();
-       expect(panelBox).toBeTruthy();
-       expect(expandedComposerBox).toBeTruthy();
-       expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(toggleBox!.y);
-       expect(panelBox!.y + panelBox!.height).toBeLessThan(expandedComposerBox!.y);
     } finally {
       await closeElectronApp(app);
     }
@@ -1170,42 +1143,19 @@ test.describe('ClawX ACP inline timeline', () => {
       const page = await openChat(app, MAIN_SESSION_KEY);
       const turn = page.getByTestId('acp-assistant-turn');
       const duration = turn.getByTestId('acp-turn-duration');
-      const separator = turn.getByTestId('acp-turn-duration-separator');
       const process = turn.getByTestId('acp-turn-process');
       const thought = turn.getByTestId('acp-thought-block');
       const tool = turn.getByTestId('acp-tool-call-card');
       const progress = turn.getByText('I will read the activity log.', { exact: true });
       const reply = turn.getByTestId('acp-assistant-message').filter({ hasText: 'Historical turn measured' });
       const toggle = turn.getByRole('button', { name: 'Took 6 sec', exact: true });
-      await expect(reply.getByText('Historical turn measured', { exact: true })).toHaveCSS('font-size', '16px');
+      await expect(reply).toBeVisible();
       await expect(duration).toHaveText('Took 6 sec');
-      await expect(duration).toHaveCSS('font-size', '14px');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(separator).toHaveCSS('height', '1px');
-      await expect(separator).toHaveCSS('margin-inline-start', '0px');
       await expect(process).toHaveCount(0);
       await expect(progress).toHaveCount(0);
       await expect(tool).toHaveCount(0);
       await expect(thought).toHaveCount(0);
-      const restingColor = await toggle.evaluate((element) => getComputedStyle(element).color);
-      const foregroundColor = await reply.evaluate((element) => getComputedStyle(element).color);
-      expect(restingColor).not.toBe(foregroundColor);
-      const expectDurationHover = async () => {
-        // Recheck the pointer and both colors together as the theme transitions.
-        await expect.poll(async () => {
-          await toggle.hover();
-          const color = await reply.evaluate((element) => getComputedStyle(element).color);
-          return toggle.evaluate((element, expected) => (
-            element.matches(':hover') && getComputedStyle(element).color === expected
-          ), color);
-        }).toBe(true);
-        await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      };
-      await expectDurationHover();
-      await page.evaluate(() => document.documentElement.classList.toggle('dark'));
-      await expect(reply).not.toHaveCSS('color', foregroundColor);
-      await expectDurationHover();
-      await page.evaluate(() => document.documentElement.classList.toggle('dark'));
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await turn.evaluate((element) => {
         element.addEventListener('transitionrun', (event) => {
@@ -1219,58 +1169,19 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await expect(turn).toHaveAttribute('data-process-transition-ran', 'true');
       await expect(process.getByText('I will read the activity log.', { exact: true })).toBeVisible();
-      await expect(progress).toHaveCSS('font-size', '16px');
       await expect(process.getByTestId('acp-tool-call-card')).toBeVisible();
       await expect(process.getByTestId('acp-thought-block')).toContainText('Reviewing the last tool result.');
-      await expect(thought).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(thought).toHaveCSS('border-left-width', '0px');
       const thoughtToggle = thought.getByRole('button', { name: 'Thought', exact: true });
       const thoughtDetails = thought.locator('.clawx-inline-disclosure');
-      await expect(thoughtToggle).toHaveCSS('font-size', '14px');
       await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(thoughtDetails).toHaveCSS('height', '0px');
+      await expect(thoughtDetails).toBeHidden();
       await thoughtToggle.click();
       await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'true');
       await expect(thoughtDetails).toBeVisible();
-      await expect(thought.locator('p')).toHaveCSS('color', await thought.evaluate((el) => getComputedStyle(el).color));
       await thoughtToggle.press('Enter');
-      await expect(thoughtDetails).toHaveCSS('height', '0px');
-      await expect(process).toHaveCSS('border-left-width', '1px');
-      await expect(separator).toHaveCSS('border-top-left-radius', '12px');
-      await expect(separator).toHaveCSS('border-left-color', await process.evaluate(el => getComputedStyle(el).borderLeftColor));
-      await expect(process).toHaveCSS('row-gap', '6px');
-      const processMessage = process.getByTestId('acp-assistant-message');
-      for (const side of ['top', 'bottom']) {
-        await expect(processMessage).toHaveCSS(`margin-${side}`, '4px');
-        await expect(reply).toHaveCSS(`margin-${side}`, '0px');
-      }
-      await expect.poll(async () => {
-        const [toggleBounds, durationBounds, separatorBounds, processBounds, progressBounds, toolBounds, replyBounds] = await Promise.all([
-          toggle.boundingBox(),
-          duration.boundingBox(),
-          separator.boundingBox(),
-          process.boundingBox(),
-          progress.boundingBox(),
-          tool.boundingBox(),
-          reply.boundingBox(),
-        ]);
-        return !!toggleBounds && !!durationBounds && !!separatorBounds && !!processBounds && !!progressBounds && !!toolBounds && !!replyBounds
-          && durationBounds.x === toggleBounds.x && toggleBounds.x === replyBounds.x
-          && separatorBounds.x === processBounds.x
-          && separatorBounds.y + separatorBounds.height === processBounds.y
-          && processBounds.x === replyBounds.x + 8
-          && progressBounds.x > replyBounds.x && toolBounds.x > replyBounds.x
-          && separatorBounds.x + separatorBounds.width === toggleBounds.x + toggleBounds.width
-          && separatorBounds.width < replyBounds.width
-          && separatorBounds.x + separatorBounds.width > durationBounds.x + durationBounds.width
-          && toggleBounds.y + toggleBounds.height < separatorBounds.y
-          && separatorBounds.y + separatorBounds.height < progressBounds.y
-          && progressBounds.y < toolBounds.y && toolBounds.y < replyBounds.y;
-      }).toBe(true);
+      await expect(thoughtDetails).toBeHidden();
       await toggle.click();
       await expect(process).toHaveCount(0);
-      await expect(separator).toHaveCSS('height', '1px');
-      await expect(separator).toHaveCSS('margin-inline-start', '0px');
       await expect(progress).toHaveCount(0);
       await expect(thought).toHaveCount(0);
       await expect(reply).toBeVisible();
@@ -1288,9 +1199,7 @@ test.describe('ClawX ACP inline timeline', () => {
       const concise = display.getByRole('button', { name: 'Concise', exact: true });
       await expect(page.getByText(replyDisplayDescription, { exact: true })).toHaveCount(0);
       await expect(concise).toHaveAttribute('aria-pressed', 'true');
-      await concise.hover();
-      await expect(page.getByRole('tooltip')).toHaveText(replyDisplayDescription);
-      await expect(page.getByTestId('reply-display-help')).toHaveAttribute('data-side', 'top');
+      await showTooltip(concise, page.getByRole('tooltip', { name: replyDisplayDescription }));
       await expect(concise).toHaveAccessibleDescription(replyDisplayDescription);
       const detailed = display.getByRole('button', { name: 'Detailed' });
       await detailed.click();
@@ -1299,7 +1208,6 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(detailed).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
       await expect(progress).toBeVisible();
-      await expect(progress).toHaveCSS('font-size', '16px');
       await expect(tool).toBeVisible();
       await expect(thought).toBeVisible();
       await expect(reply).toBeVisible();
@@ -1310,11 +1218,8 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
       await thoughtToggle.click();
       await expect(thoughtDetails).toBeVisible();
-      await expect.poll(() => thought.evaluate((el) => {
-        const paragraph = el.querySelector('p');
-        return paragraph && el.scrollWidth <= el.clientWidth
-          && getComputedStyle(paragraph).color === getComputedStyle(el).color;
-      })).toBe(true);
+      await expect.poll(() => thought.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
     } finally {
       await closeElectronApp(app);
     }
@@ -1520,13 +1425,6 @@ test.describe('ClawX ACP inline timeline', () => {
 
       await expect(page.getByTestId('acp-chat-timeline')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText('Plan the migration')).toBeVisible();
-      const bubble = page.getByTestId('acp-user-message').getByText('Plan the migration').locator('..');
-      await expect(bubble).toHaveCSS('background-color', 'rgb(225, 235, 254)');
-      await expect(bubble).toHaveCSS('color', 'rgb(29, 34, 47)');
-      await page.evaluate(() => document.documentElement.classList.add('dark'));
-      await expect(bubble).toHaveCSS('background-color', 'rgb(40, 54, 77)');
-      await expect(bubble).toHaveCSS('color', 'rgb(243, 245, 247)');
-      await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
       await emitAcpSessionUpdates(app, [
         {
@@ -1555,9 +1453,11 @@ test.describe('ClawX ACP inline timeline', () => {
       await installAcpPromptDeferredMock(app);
       const page = await openChat(app, MAIN_SESSION_KEY);
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-
+      const working = page.getByTestId('chat-composer-working-indicator');
+      await expect(working).toHaveCount(0);
       await page.getByTestId('chat-composer-input').fill('Keep working while I navigate');
       await page.getByTestId('chat-composer-send').click();
+      await expect(working).toBeVisible();
       await emitAcpSessionUpdates(app, [{
         sessionUpdate: 'agent_message_chunk',
         messageId: 'navigation-stream',
@@ -1592,6 +1492,7 @@ test.describe('ClawX ACP inline timeline', () => {
       );
 
       await resolveDeferredAcpPrompt(app);
+      await expect(working).toHaveCount(0);
       await expect(page.getByTestId('chat-composer-send')).toBeVisible();
       await expect(duration).toContainText('Took');
       const completedDuration = await duration.textContent();
@@ -1671,7 +1572,7 @@ test.describe('ClawX ACP inline timeline', () => {
     }
   });
 
-  test('aligns assistant text with the transcript and copies it', async ({ launchElectronApp }) => {
+  test('copies an assistant reply from the transcript', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
     try {
@@ -1701,28 +1602,8 @@ test.describe('ClawX ACP inline timeline', () => {
 
       const assistantMessage = page.getByTestId('acp-assistant-message');
       await expect(assistantMessage).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('acp-assistant-avatar')).toHaveCount(0);
-      const [timelineBounds, messageBounds] = await Promise.all([
-        page.getByTestId('acp-chat-timeline').boundingBox(),
-        assistantMessage.boundingBox(),
-      ]);
-      expect(messageBounds!.x).toBeCloseTo(timelineBounds!.x, 0);
-
       const copyButton = page.getByTestId('acp-assistant-copy');
-      await expect(copyButton).toHaveCSS('opacity', '0');
       await assistantMessage.hover();
-      await expect(copyButton).toHaveCSS('opacity', '1');
-      await expect(copyButton).toHaveCSS('width', '24px');
-      await expect(copyButton).toHaveCSS('height', '24px');
-      await expect.poll(async () => {
-        const [assistantBox, copyBox] = await Promise.all([
-          assistantMessage.boundingBox(),
-          copyButton.boundingBox(),
-        ]);
-        if (!assistantBox || !copyBox) return false;
-        const gap = copyBox.y - assistantBox.y - assistantBox.height;
-        return copyBox.x <= assistantBox.x + 8 && gap >= 0 && gap <= 8;
-      }).toBe(true);
       await copyButton.click();
 
       await expect(copyButton).toHaveAttribute('aria-label', 'Copied');
@@ -1755,7 +1636,6 @@ test.describe('ClawX ACP inline timeline', () => {
       const pre = page.getByTestId('acp-tool-output-pre');
       await expect(pre).toBeVisible({ timeout: 30_000 });
       await expect.poll(() => pre.evaluate((element) => element.textContent)).toBe(output);
-      await expect(pre).toHaveCSS('white-space', 'pre-wrap');
       expect(await pre.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       expect(await pre.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
       await expect(page.getByTestId('acp-tool-call-card').locator('dt')).toHaveText(['Output']);
@@ -2112,9 +1992,7 @@ test.describe('ClawX ACP inline timeline', () => {
       });
       await expect(duration).toBeInViewport();
       expect(await duration.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(initialY, 0);
-      await expect(processCards.first().getByText('Completed', { exact: true })).toHaveClass(/sr-only/);
       await expect(processCards.nth(0).getByRole('button', { name: 'Update plan', exact: true })).toBeVisible();
-      await expect(processCards.nth(0).getByText('Update plan', { exact: true })).toHaveCSS('font-size', '14px');
       const fetchToggle = processCards.nth(1).getByRole('button', { name: 'Read web page', exact: true });
       await expect(fetchToggle).toHaveAttribute('aria-expanded', 'false');
       const fetchY = await fetchToggle.evaluate(el => el.getBoundingClientRect().top);
@@ -2145,7 +2023,6 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(group).toHaveAttribute('data-collapsed', 'true');
       const groupSummary = 'Update plan, Read web page and more';
       await expect(group).toHaveText(groupSummary);
-      await expect(group.locator('svg').first()).not.toHaveClass(/group-hover:translate-x-0\.5/);
       await expect(page.getByTestId('acp-tool-call-card')).toHaveCount(0);
 
       await expandAcpToolCallsGroup(page);
@@ -2412,33 +2289,6 @@ test.describe('ClawX ACP inline timeline', () => {
       }, { timeout: 30_000 }).toBe(true);
       const loadSessionKeys = await getRecordedAcpLoadSessionKeys(app);
       expect(loadSessionKeys).not.toContain(MAIN_SESSION_KEY);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('shows the composer dot pulse and thinking label only while sending', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installAcpChatMocks(app);
-      await installAcpPromptDeferredMock(app);
-      const page = await openChat(app, MAIN_SESSION_KEY);
-      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('chat-composer-working-indicator')).toHaveCount(0);
-      await expect(page.getByTestId('chat-composer-dot-pulse')).toHaveCount(0);
-
-      await page.getByTestId('chat-composer-input').fill('Hold the send state');
-      await page.getByTestId('chat-composer-send').click();
-
-      await expect(page.getByTestId('chat-composer-working-indicator')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('chat-composer-working-indicator')).toContainText('Thinking…');
-      await expect(page.getByTestId('chat-composer-dot-pulse')).toBeVisible();
-      await expect(page.getByTestId('chat-composer-zoomies')).toHaveCount(0);
-
-      await resolveDeferredAcpPrompt(app);
-      await expect(page.getByTestId('chat-composer-working-indicator')).toHaveCount(0, { timeout: 30_000 });
-      await expect(page.getByTestId('chat-composer-dot-pulse')).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
     }

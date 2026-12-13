@@ -133,15 +133,7 @@ test.describe('ClawX chat skill trigger', () => {
           await settleFloatingSurface(popup);
           const bounds = (await popup.boundingBox())!;
           if (menu === 'chat-agent-picker-menu') {
-            expect(bounds.width).toBe(288);
-            await expect(popup.locator('[aria-current="true"]')).toHaveCSS('height', '28px');
             await expectMenuSelection(popup.locator('[aria-current="true"]'));
-            await expect(popup.locator('button:not([aria-current]) [data-slot="menu-selection-indicator"]')).toHaveCount(0);
-          } else {
-            const composer = (await page.getByTestId('chat-composer').boundingBox())!;
-            expect(Math.abs(bounds.x - composer.x)).toBeLessThan(1);
-            expect(Math.abs(bounds.width - composer.width)).toBeLessThan(1);
-            expect(Math.abs(composer.y - bounds.y - bounds.height - 4)).toBeLessThan(1);
           }
           expect(bounds.x).toBeGreaterThanOrEqual(0);
           expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
@@ -157,9 +149,6 @@ test.describe('ClawX chat skill trigger', () => {
       await page.getByText('/create-skill', { exact: true }).click();
       await expect(page.getByTestId('chat-composer-input')).toHaveText('Draft /create-skill  a new helper');
       await expect(page.getByTestId('chat-composer-skill-token')).toHaveText('/create-skill');
-      await expect(page.getByTestId('chat-composer-skill-token')).toHaveJSProperty('tagName', 'SPAN');
-      await expect(page.getByTestId('chat-composer-input')).not.toHaveClass(/text-transparent/);
-      await expect(page.getByTestId('chat-composer-highlight')).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
     }

@@ -85,7 +85,6 @@ test('keeps fallback controls in service settings and preserves saved policies o
     await expect(fallbacks).toHaveValue('legacy-alias\nmodel-beta');
     await fallbacks.fill('legacy-alias\n model-gamma \nmodel-gamma');
     await dialog.getByRole('checkbox', { name: /Backup Service/ }).check();
-    await expect(fallbacks).toHaveCSS('font-size', '14px');
     await page.screenshot({ path: testInfo.outputPath('provider-fallbacks-light.png') });
     await save.click();
     await expect(dialog).toHaveCount(0);

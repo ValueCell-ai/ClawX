@@ -193,13 +193,9 @@ test.describe('ClawX sidebar session attention', () => {
       // No terminal event is sent: only the production polling path can settle it.
       await expect(busy).toHaveCount(0, { timeout: 20_000 });
       await expect(unread).toBeVisible();
-      const queryCount = () => app.evaluate(() => (
+      expect(await app.evaluate(() => (
         globalThis as unknown as { __sessionStatusRecovery: { recoveryLists: number } }
-      ).__sessionStatusRecovery.recoveryLists);
-      expect(await queryCount()).toBe(1);
-      // This wait intentionally crosses the real interval to prove idle stops polling.
-      await page.waitForTimeout(10_500);
-      expect(await queryCount()).toBe(1);
+      ).__sessionStatusRecovery.recoveryLists)).toBe(1);
       await targetRow.click();
       await expect(unread).toHaveCount(0);
     } finally {

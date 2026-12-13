@@ -173,28 +173,6 @@ test.describe('ClawX chat Markdown styling', () => {
       await expect(assistantProse.locator('strong')).toHaveText('works');
       const inlineCode = assistantProse.locator('code');
       await expect(inlineCode).toHaveText('worksToo()');
-      await expect.poll(() => inlineCode.evaluate((el) => window.getComputedStyle(el).backgroundColor))
-        .toBe('rgba(0, 0, 0, 0)');
-
-      const assistantStyles = await assistantProse.evaluate((el) => {
-        const style = window.getComputedStyle(el);
-        const parentStyle = el.parentElement ? window.getComputedStyle(el.parentElement) : null;
-        return {
-          backgroundColor: style.backgroundColor,
-          borderRadius: style.borderRadius,
-          paddingLeft: style.paddingLeft,
-          paddingTop: style.paddingTop,
-          parentBackgroundColor: parentStyle?.backgroundColor ?? '',
-          parentBorderRadius: parentStyle?.borderRadius ?? '',
-        };
-      });
-
-      expect(assistantStyles.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(assistantStyles.borderRadius).toBe('0px');
-      expect(assistantStyles.paddingLeft).toBe('0px');
-      expect(assistantStyles.paddingTop).toBe('0px');
-      expect(assistantStyles.parentBackgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(assistantStyles.parentBorderRadius).toBe('0px');
 
       const longUserParagraph = page.getByTestId('acp-user-message')
         .filter({ hasText: LONG_UNBROKEN_TEXT })
@@ -202,8 +180,6 @@ test.describe('ClawX chat Markdown styling', () => {
       const longAssistantParagraph = page.getByTestId('acp-assistant-message')
         .filter({ hasText: LONG_UNBROKEN_TEXT })
         .locator('.prose p');
-      await expect(longUserParagraph).toHaveCSS('overflow-wrap', 'anywhere');
-      await expect(longAssistantParagraph).toHaveCSS('overflow-wrap', 'anywhere');
 
       for (const paragraph of [longUserParagraph, longAssistantParagraph]) {
         const wrapping = await paragraph.evaluate((element) => {

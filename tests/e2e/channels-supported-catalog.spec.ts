@@ -101,7 +101,6 @@ test.describe('ClawX supported channel catalog', () => {
     await expect(channelsPage.getByText('Feishu / Lark')).toBeVisible();
     await expect(channelsPage.getByText('Telegram', { exact: true })).toHaveCount(0);
     const alpha = page.getByTestId('channel-account-wechat-alpha-im-bot');
-    await expect(alpha.getByText('alpha-im-bot')).toHaveCSS('font-size', '14px');
     await expect(alpha.getByText('Connected', { exact: true })).toBeVisible();
     const beta = page.getByTestId('channel-account-wechat-beta-im-bot');
     await expect(beta.getByText('Marketing')).toBeVisible();
@@ -152,8 +151,6 @@ test.describe('ClawX supported channel catalog', () => {
     await expect(validate).toBeVisible();
     const guide = dialog.getByRole('link', { name: 'Telegram setup guide' });
     await expect(guide).toHaveAttribute('href', guides.telegram.docsUrl);
-    await expect(guide).toHaveCSS('border-top-style', 'solid');
-    await expect(guide).toHaveCSS('border-top-width', '1px');
     await expect(dialog.getByText(/TELEGRAM_BOT_TOKEN/)).toHaveCount(0);
     await expect(dialog.getByText(/@BotFather/)).toBeVisible();
     await expect(dialog.getByText(/@userinfobot/)).toBeVisible();

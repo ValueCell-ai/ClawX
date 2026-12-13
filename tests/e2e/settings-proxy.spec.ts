@@ -42,8 +42,6 @@ test.describe('ClawX developer proxy settings', () => {
     for (const id of ['proxy-server', 'proxy-http-server', 'proxy-https-server', 'proxy-all-server', 'proxy-bypass']) {
       await expect(page.locator(`#${id}`)).toBeVisible();
     }
-    await expect(page.locator('#proxy-server')).toHaveCSS('height', '36px');
-    await expect(page.locator('label[for="proxy-server"]')).toHaveCSS('font-size', '14px');
     // Every field explanation lives in a "?" tooltip; focusing the trigger opens it too.
     await page.getByTestId('proxy-hint-proxy-server').focus();
     const formatTip = page.getByTestId('proxy-hint-proxy-server-tip');

@@ -298,31 +298,6 @@ test.describe('ClawX chat model picker', () => {
       await expect(picker).toHaveText(/model-alpha/);
       await expect(picker).not.toContainText('Alpha');
       await expect(page.getByTestId('chat-model-picker-current-icon')).toHaveAttribute('data-model-icon', 'fallback');
-      await test.step('uses a background highlight and stable text colors on composer controls', async () => {
-        const composer = page.getByTestId('chat-composer-box');
-        const controls = [
-          composer.getByRole('button', { name: 'Attach files', exact: true }),
-          composer.getByTestId('chat-composer-agent'),
-          composer.getByTestId('chat-composer-skill'),
-          picker,
-        ];
-        const dark = await page.locator('html').evaluate((element) => element.classList.contains('dark'));
-        const hoverBackground = dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)';
-        for (const control of controls) {
-          await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-          const restingColor = await control.evaluate((element) => getComputedStyle(element).color);
-          await expect.poll(async () => {
-            await control.hover();
-            return control.evaluate((element) => {
-              const { backgroundColor, color } = getComputedStyle(element);
-              return { backgroundColor, color };
-            });
-          }).toEqual({ backgroundColor: hoverBackground, color: restingColor });
-        }
-        await page.locator('html').evaluate((element) => element.classList.toggle('dark'));
-        await expect(picker).toHaveCSS('background-color', dark ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.1)');
-        await page.locator('html').evaluate((element, originalDark) => element.classList.toggle('dark', originalDark), dark);
-      });
       await picker.click();
       await expect(page.getByTestId('chat-model-picker-menu')).toBeVisible();
       await expect(page.getByTestId('chat-model-picker-follow-agent')).toHaveCount(0);
@@ -375,9 +350,6 @@ test.describe('ClawX chat model picker', () => {
       const betaGroup = modelMenu.getByRole('group', { name: 'Beta', exact: true });
       const alphaOption = alphaGroup.getByRole('option', { name: 'model-alpha', exact: true });
       const betaOption = betaGroup.getByRole('option', { name: 'provider/model-beta', exact: true });
-      const secondaryColor = await strengthLabel.evaluate(element => getComputedStyle(element).color);
-      await expect(strength.getByText('Thinking strength', { exact: true })).toHaveCSS('color', secondaryColor);
-      expect(await alphaOption.evaluate(element => getComputedStyle(element).color)).not.toBe(secondaryColor);
       await expect(alphaOption).toHaveAttribute('aria-selected', 'true');
       await expect(modelScroll.getByRole('group')).toHaveCount(4);
       await expect(modelMenu.getByText('Beta', { exact: true })).toHaveCount(1);
@@ -385,15 +357,6 @@ test.describe('ClawX chat model picker', () => {
       await expect(alphaGroup.getByRole('option', { name: 'model-alpha', exact: true })).toBeVisible();
       await expect(betaGroup.getByRole('option', { name: 'model-alpha', exact: true })).toBeVisible();
       await expect(betaGroup.getByRole('option')).not.toContainText(['Beta', 'Beta', 'Beta']);
-      const betaOptions = betaGroup.getByRole('option');
-      const firstBeta = await betaOptions.nth(0).boundingBox();
-      const secondBeta = await betaOptions.nth(1).boundingBox();
-      expect(firstBeta!.height).toBe(28);
-      expect(secondBeta!.height).toBe(28);
-      expect(secondBeta!.y - firstBeta!.y - firstBeta!.height).toBeCloseTo(4, 0);
-      const alphaBounds = await alphaGroup.boundingBox();
-      const betaBounds = await betaGroup.boundingBox();
-      expect(betaBounds!.y - alphaBounds!.y - alphaBounds!.height).toBeCloseTo(8, 0);
       await expect(page.getByTestId('chat-model-picker-menu')).not.toContainText('provider/model-beta (Beta)');
       await expect(page.getByTestId('chat-model-picker-menu')).toContainText('gpt-5.6');
       await expect(page.getByTestId('chat-model-picker-menu')).not.toContainText('gpt-5.5');

@@ -124,7 +124,6 @@ test.describe('Cron job card layout', () => {
     await expect(card).toBeVisible();
     const runNow = card.getByRole('button', { name: 'Run Now' });
     await expect(runNow).toBeVisible();
-    await expect(runNow).toHaveCSS('opacity', '1');
     await runNow.hover();
     await expect(page.getByRole('tooltip', { name: 'Run Now' })).toBeVisible();
     const edit = card.getByRole('button', { name: `Edit ${cronJobs[0].name}` });

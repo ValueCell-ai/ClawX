@@ -63,7 +63,6 @@ test('slash suggestions keep focus, support pointer and keyboard, dismiss and an
   await input.pressSequentially('/');
   await expect(menu).toBeVisible();
   const results = menu.getByRole('listbox');
-  await expect(results).toHaveCSS('scroll-behavior', 'auto');
   const description = page.getByTestId('chat-composer-input-slash-docx-description');
   await expect(description).toHaveText(docxDescription);
   await expect(page.getByTestId('chat-composer-input-slash-docx-source')).toHaveCount(0);
@@ -85,8 +84,6 @@ test('slash suggestions keep focus, support pointer and keyboard, dismiss and an
     expect(new Set(leftEdges).size).toBe(1);
     expect(await results.evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true);
   }
-  await expect(description).toHaveCSS('height', '16px');
-  await expect(description).toHaveCSS('text-overflow', 'ellipsis');
   await expect(menu.locator('kbd')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('slash-commands-and-skills-880.png') });
   await expect(page.getByTestId('chat-composer-input-slash-command-status')).toHaveAttribute('aria-selected', 'true');
@@ -128,7 +125,6 @@ test('slash suggestions keep focus, support pointer and keyboard, dismiss and an
   await page.screenshot({ path: testInfo.outputPath('slash-skills.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(menu).toHaveCSS('animation-name', 'none');
-  await expect(results).toHaveCSS('scroll-behavior', 'auto');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });

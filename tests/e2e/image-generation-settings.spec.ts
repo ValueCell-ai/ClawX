@@ -67,7 +67,6 @@ test.describe('Image generation settings page', () => {
     await unlockDeveloperMode(page);
     const dialog = page.getByTestId('image-generation-config-dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.getByTestId('image-generation-settings-surface')).not.toHaveClass(/bg-surface-input/);
     await page.setViewportSize({ width: 540, height: 568 });
     const save = dialog.getByTestId('image-generation-save');
     const model = dialog.getByTestId('image-generation-relay-model');

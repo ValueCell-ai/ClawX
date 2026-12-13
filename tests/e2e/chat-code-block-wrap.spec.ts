@@ -139,7 +139,6 @@ test.describe('ClawX chat code block wrapping', () => {
       const codeBlock = assistantProse.locator('pre').first();
       await expect(codeBlock).toBeVisible();
       const code = codeBlock.locator('code');
-      await expect(code).not.toHaveClass(/bg-black\/5/);
 
       const metrics = await codeBlock.evaluate((el) => {
         const style = window.getComputedStyle(el);

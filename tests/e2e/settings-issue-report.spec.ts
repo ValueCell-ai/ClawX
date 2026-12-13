@@ -109,15 +109,12 @@ test.describe('settings issue report export', () => {
       await shortcut.click();
 
       const dialog = page.getByTestId('issue-report-dialog');
-      await expect(dialog).toHaveCSS('max-width', '576px');
       await expect(page.getByTestId('issue-report-select-all')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
       await expect(shortcut).toBeFocused();
       await shortcut.click();
       await expect(dialog.locator('footer').getByTestId('issue-report-export')).toBeVisible();
-      await expect(dialog.getByRole('heading', { level: 2 })).toHaveCSS('font-weight', '500');
-      await expect(dialog.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px');
       await expect(dialog).toBeVisible();
       await expect(page.getByTestId('issue-report-contents')).toContainText('Conversation transcripts');
       await expect(page.getByTestId('issue-report-contents')).toContainText('OpenClaw configuration');

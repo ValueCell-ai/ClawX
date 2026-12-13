@@ -6,7 +6,7 @@ import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 test.describe('Skills page gateway readiness', () => {
-  test('shows local skills and centered details even when gateway is stopped', async ({ electronApp, page }, testInfo) => {
+  test('opens local skill files and restores focus even when the gateway is stopped', async ({ electronApp, page }, testInfo) => {
     await completeSetup(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const candidate = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'skill-reader-fixture');
@@ -58,28 +58,13 @@ test.describe('Skills page gateway readiness', () => {
     await expect(page.getByRole('switch', { name: 'Enable PDF' })).toBeVisible();
     await expect(page.getByTestId('skill-card').first()).not.toContainText('/tmp/');
     await expect(page.getByTestId('skill-card').first().getByTestId('skill-source-badge')).toHaveText('Managed');
-    const sourceBadge = page.getByTestId('skill-card').first().getByTestId('skill-source-badge');
-    const badgeBackground = await sourceBadge.evaluate(element => getComputedStyle(element).backgroundColor);
-    await sourceBadge.hover();
-    await expect(sourceBadge).toHaveCSS('background-color', badgeBackground);
-    await expect(page.getByTestId('skills-filter-all')).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('tab', { name: /My skills/ })).toHaveCount(0);
-    const toggle = page.getByRole('switch', { name: 'Enable PDF' });
-    const trackBox = await toggle.boundingBox();
-    const thumbBox = await toggle.locator('span').boundingBox();
-    expect(thumbBox!.x).toBeGreaterThanOrEqual(trackBox!.x);
-    expect(thumbBox!.x + thumbBox!.width).toBeLessThanOrEqual(trackBox!.x + trackBox!.width);
     await page.getByRole('button', { name: 'View PDF details' }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByTestId('skill-detail-dialog');
     const description = dialog.getByText(/^Local PDF tools\./);
     await expect(description).toBeVisible();
-    const dialogBox = await dialog.boundingBox();
-    const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-    expect(Math.abs(dialogBox!.x + dialogBox!.width / 2 - viewport.width / 2)).toBeLessThan(2);
-    expect(Math.abs(dialogBox!.y + dialogBox!.height / 2 - viewport.height / 2)).toBeLessThan(2);
-    expect(dialogBox!.width).toBeLessThanOrEqual(viewport.width - 32 + 1);
-    expect(dialogBox!.height).toBeLessThanOrEqual(viewport.height * 0.85 + 1);
+    await expect(dialog).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByRole('button', { name: /^(Uninstall|Disable|Enable)$/ })).toHaveCount(0);
     const sourceRow = dialog.getByTestId('skill-detail-source');
     await expect(sourceRow).toContainText('Skill source');
@@ -87,9 +72,6 @@ test.describe('Skills page gateway readiness', () => {
     const directory = dialog.getByText(skillRoot, { exact: true });
     await expect(source).toBeInViewport();
     await expect(directory).toBeInViewport();
-    await expect(source).toHaveCSS('font-size', await directory.evaluate(element => getComputedStyle(element).fontSize));
-    await expect(source).toHaveCSS('color', await directory.evaluate(element => getComputedStyle(element).color));
-    await expect(directory).toHaveCSS('text-overflow', 'ellipsis');
     await expect(dialog.getByRole('button', { name: 'Open Actual Folder' })).toBeVisible();
     const fileButton = dialog.getByRole('button', { name: /SKILL\.md/ });
     await expect(fileButton).toBeVisible();
@@ -121,10 +103,7 @@ test.describe('Skills page gateway readiness', () => {
     await expect(metadataContent).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveAccessibleName('SKILL.md');
     await expect(dialog).toHaveAttribute('aria-hidden', 'true');
-    await expect.poll(async () => {
-      const bounds = await reader.boundingBox();
-      return Math.abs(bounds!.x + bounds!.width - viewport.width + 8);
-    }).toBeLessThan(2);
+    await expect(reader).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
     await reader.getByTestId('file-preview-actions').click();
     await expect(page.getByRole('menuitem', { name: 'Copy path' })).toBeVisible();
@@ -181,18 +160,11 @@ test.describe('Skills page gateway readiness', () => {
     await page.evaluate(() => document.documentElement.classList.add('dark'));
     await detailTrigger.click();
     await expect(dialog).toBeVisible();
-    const narrowBox = await dialog.boundingBox();
-    expect(Math.abs(narrowBox!.x + narrowBox!.width / 2 - 450)).toBeLessThan(2);
-    expect(narrowBox!.height).toBeLessThanOrEqual(650 * 0.85 + 1);
+    await expect(dialog).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath('skill-details-narrow-dark.png'), animations: 'disabled' });
     await dialog.getByRole('button', { name: /SKILL\.md/ }).click();
     await expect(reader).toBeVisible();
-    await expect.poll(async () => {
-      const bounds = await reader.boundingBox();
-      return Math.abs(bounds!.x + bounds!.width - 900 + 8);
-    }).toBeLessThan(2);
-    const narrowReader = await reader.boundingBox();
-    expect(narrowReader!.height).toBeLessThanOrEqual(634);
+    await expect(reader).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: testInfo.outputPath('skill-reader-drawer-narrow-dark.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(reader).toHaveCount(0);
@@ -376,25 +348,14 @@ test('discovers skills with an available marketplace and adapts to narrow dark w
   await expect(page.getByRole('button', { name: 'Add skills', exact: true }).locator('svg')).toBeVisible();
   await page.getByTestId('skills-filter-disabled').click();
   await expect(page.getByTestId('skills-empty-state')).toBeVisible();
-  const contentBox = await page.getByTestId('skills-list-scroll').boundingBox();
-  const emptyBox = await page.getByTestId('skills-empty-state').boundingBox();
-  expect(Math.abs((emptyBox!.x + emptyBox!.width / 2) - (contentBox!.x + contentBox!.width / 2))).toBeLessThan(6);
-  expect(Math.abs((emptyBox!.y + emptyBox!.height / 2) - (contentBox!.y + contentBox!.height / 2))).toBeLessThan(2);
-  const selectedStyles = await page.getByTestId('skills-filter-disabled').getAttribute('class');
   await page.getByTestId('skills-filter-all').click();
-  await expect(page.getByTestId('skills-filter-all')).toHaveAttribute('class', selectedStyles!);
+  await expect(page.getByTestId('skills-empty-state')).toHaveCount(0);
   await page.setViewportSize({ width: 900, height: 650 });
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   await expect(page.getByTestId('sidebar-nav-skills')).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Add skills', exact: true }).click();
-  const dialogBox = await page.getByRole('dialog').boundingBox();
-  expect(dialogBox!.width).toBeLessThanOrEqual(868);
-  expect(dialogBox!.height).toBeLessThanOrEqual(602);
+  await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const bottomGap = await page.getByTestId('skills-list-scroll').evaluate((element) =>
-    window.innerHeight - element.getBoundingClientRect().bottom);
-  expect(bottomGap).toBeGreaterThanOrEqual(32);
-  expect(bottomGap).toBeLessThanOrEqual(34);
   await page.screenshot({ path: testInfo.outputPath('skills-narrow-dark.png'), animations: 'disabled' });
 });

@@ -30,9 +30,7 @@ touchedAreas:
   - tests/e2e/markdown-file-preview.spec.ts
   - tests/e2e/chat-streamdown-rendering.spec.ts
   - tests/e2e/chat-code-block-wrap.spec.ts
-  - tests/e2e/chat-latex-rendering.spec.ts
   - tests/e2e/chat-assistant-markdown-plain.spec.ts
-  - tests/e2e/chat-table-header-light.spec.ts
   - tests/e2e/renderer-performance.spec.ts
   - README.md
   - README.zh-CN.md
@@ -58,7 +56,7 @@ requiredTests:
   - pnpm run typecheck
   - pnpm run lint:check
   - pnpm run build:vite
-  - pnpm exec playwright test tests/e2e/markdown-file-preview.spec.ts tests/e2e/chat-streamdown-rendering.spec.ts tests/e2e/chat-code-block-wrap.spec.ts tests/e2e/chat-latex-rendering.spec.ts tests/e2e/chat-assistant-markdown-plain.spec.ts tests/e2e/chat-table-header-light.spec.ts --workers=1
+  - pnpm exec playwright test tests/e2e/markdown-file-preview.spec.ts tests/e2e/chat-streamdown-rendering.spec.ts tests/e2e/chat-code-block-wrap.spec.ts tests/e2e/chat-assistant-markdown-plain.spec.ts --workers=1
   - pnpm run perf:chat
   - pnpm exec vite build --sourcemap
   - pnpm harness validate --spec harness/specs/tasks/replace-markdown-renderer-with-streamdown.md

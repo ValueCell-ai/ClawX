@@ -3,20 +3,22 @@ import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from
 import { settleFloatingSurface } from './fixtures/floating-ui';
 import { navigateToSection } from './fixtures/navigation';
 
+async function expectOpening(content: Locator, reduced: boolean) {
+  await expect(content).toBeVisible();
+  expect(await content.evaluate(el => getComputedStyle(el).animationName !== 'none')).toBe(!reduced);
+}
+
 async function watchExit(content: Locator) {
   await content.evaluate(element => {
-    const state = globalThis as unknown as { floatingExit?: { mounted: boolean; animation: string; duration: string; pointerEvents: string }; floatingExitOpacity?: string };
+    const state = globalThis as unknown as { floatingExit?: { mounted: boolean; interactive: boolean; finished: boolean } };
     delete state.floatingExit;
-    delete state.floatingExitOpacity;
     element.addEventListener('animationend', event => {
-      if (event.target === element && event.animationName === 'clawx-floating-out') {
-        state.floatingExitOpacity = getComputedStyle(element).opacity;
-      }
+      if (event.target === element && state.floatingExit) state.floatingExit.finished = true;
     }, { once: true });
     const observer = new MutationObserver(() => {
       if (element.getAttribute('data-state') !== 'closed') return;
       const style = getComputedStyle(element);
-      state.floatingExit = { mounted: element.isConnected, animation: style.animationName, duration: style.animationDuration, pointerEvents: style.pointerEvents };
+      state.floatingExit = { mounted: element.isConnected, interactive: style.pointerEvents !== 'none', finished: false };
       observer.disconnect();
     });
     observer.observe(element, { attributes: true, attributeFilter: ['data-state'] });
@@ -26,13 +28,10 @@ async function watchExit(content: Locator) {
 async function expectExit(page: Page, content: Locator, reduced: boolean) {
   if (!reduced) {
     await expect.poll(() => page.evaluate(() => (globalThis as unknown as { floatingExit?: unknown }).floatingExit)).toEqual({
-      mounted: true, animation: 'clawx-floating-out', duration: '0.09s', pointerEvents: 'none',
+      mounted: true, interactive: false, finished: true,
     });
   }
   await expect(content).toHaveCount(0);
-  if (!reduced) {
-    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { floatingExitOpacity?: string }).floatingExitOpacity)).toBe('0');
-  }
 }
 
 for (const reduced of [false, true]) {
@@ -82,9 +81,7 @@ for (const reduced of [false, true]) {
         await page.getByTestId(triggerId).click();
         const content = page.getByTestId(contentId);
         await expect(content).toHaveAttribute('data-state', 'open');
-        await expect(content.locator('.clawx-scroll-fade')).toHaveCount(1);
-        await expect(content).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
-        if (!reduced) await expect(content).toHaveCSS('animation-duration', '0.14s');
+        await expectOpening(content, reduced);
         await settleFloatingSurface(content);
         if (contentId === 'chat-skill-picker-menu') {
           await expect(content.locator('input')).toBeFocused();
@@ -112,8 +109,7 @@ for (const reduced of [false, true]) {
       await select.click();
       const listbox = page.locator('[data-slot="select-content"]');
       await expect(listbox).toHaveAttribute('role', 'listbox');
-      await expect(listbox.locator('.clawx-scroll-fade')).toHaveCount(1);
-      await expect(listbox).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
+      await expectOpening(listbox, reduced);
       await settleFloatingSurface(listbox);
       const selectViewport = listbox.locator('.clawx-scroll-fade');
       await selectViewport.evaluate(element => { element.style.maxHeight = '56px'; element.scrollTop = 0; });
@@ -129,7 +125,7 @@ for (const reduced of [false, true]) {
       await expect(page.getByTestId('cron-weekday-select')).toBeVisible();
       await page.locator('#cron-weekly-time').click();
       const timePicker = page.getByTestId('cron-weekly-time-menu');
-      await expect(timePicker).toHaveCSS('animation-name', reduced ? 'none' : 'clawx-floating-in');
+      await expectOpening(timePicker, reduced);
       expect(await timePicker.evaluate(element => !!element.closest('[data-testid="cron-task-dialog"]'))).toBe(true);
       const hours = timePicker.locator('.clawx-scroll-fade').first();
       const minutes = timePicker.locator('.clawx-scroll-fade').nth(1);
@@ -139,11 +135,6 @@ for (const reduced of [false, true]) {
         await page.mouse.wheel(0, 160);
         await expect.poll(() => column.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
       }
-      const depth = () => hours.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth')));
-      await hours.evaluate(element => { element.scrollTop = 0; });
-      await expect.poll(depth).toBeGreaterThan(0);
-      await hours.evaluate(element => { element.scrollTop = element.scrollHeight; });
-      await expect.poll(depth).toBe(0);
       await page.keyboard.press('Escape');
       await expect(timePicker).toHaveCount(0);
       await expect(page.getByTestId('cron-task-dialog')).toBeVisible();

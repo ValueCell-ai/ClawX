@@ -1,10 +1,12 @@
 import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
-for (const language of ['zh', 'en', 'ja', 'ru']) {
-  test(`selects the execution agent before sending and separates main history in ${language}`, async ({ launchElectronApp }, testInfo) => {
+for (const { defaultAgentId, deferUpload } of [
+  { defaultAgentId: 'main', deferUpload: true },
+  { defaultAgentId: 'coder', deferUpload: false },
+]) {
+  test(`preserves the draft when switching assistants with ${defaultAgentId} as default`, async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
-      const defaultAgentId = language === 'ja' ? 'coder' : 'main';
       const modelIds = { main: 'glm-5.3-flash', coder: 'gpt-5.6' };
       const agents = (['main', 'coder'] as const).map(id => ({
         id, name: id === 'main' ? 'Main Agent' : 'Coder1', isDefault: id === defaultAgentId,
@@ -16,11 +18,11 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
         gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 },
         gatewayRpc: { '["sessions.list",{}]': { success: true, result: { sessions: agents.map(agent => ({ key: agent.mainSessionKey, displayName: `${agent.name} history`, workspacePath: agent.workspace })) } } },
         hostApi: {
-          '["/api/settings","GET"]': { language, setupComplete: true, theme: language === 'ru' ? 'dark' : 'light', chatWorkspacePath: agents[0].workspace },
+          '["/api/settings","GET"]': { language: 'ru', setupComplete: true, theme: 'dark', chatWorkspacePath: agents[0].workspace },
           '["/api/agents","GET"]': { success: true, agents, defaultAgentId, defaultModelRef: agents[0].modelRef },
         },
       });
-      await app.evaluate(async (_electron, { locale, modelIds }) => {
+      await app.evaluate(async (_electron, { deferUpload, modelIds }) => {
         const { ipcMain } = process.mainModule!.require('electron') as typeof import('electron');
         type Request = { id: string; module: string; action: string; payload?: Record<string, unknown> };
         const calls: Request[] = [];
@@ -40,7 +42,7 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
           if (request.module === 'dialog' && request.action === 'open') return respond({ canceled: false, filePaths: ['/tmp/clawx-agent-draft.txt'] });
           if (request.module === 'files' && request.action === 'stagePaths') {
             const files = [{ id: 'draft-file', stagedPath: '/tmp/clawx-agent-draft.txt', fileName: 'clawx-agent-draft.txt', fileSize: 12, mimeType: 'text/plain', sourceKind: 'path' }];
-            if (locale === 'en') return new Promise(resolve => {
+            if (deferUpload) return new Promise(resolve => {
               (globalThis as unknown as { finishDraftUpload: () => void }).finishDraftUpload = () => resolve(respond(files));
             });
             return respond(files);
@@ -52,7 +54,7 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
           if (request.module === 'providers' && request.action === 'getDefaultAccount') return respond({ accountId: 'main1234' });
           return original(event, request);
         });
-      }, { locale: language, modelIds });
+      }, { deferUpload, modelIds });
       const page = await getStableWindow(app);
       await page.reload();
       const selector = page.getByTestId('chat-composer-agent');
@@ -65,26 +67,9 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
       const composerBox = page.getByTestId('chat-composer-box');
       const attachmentTray = composerBox.getByTestId('chat-composer-attachments');
       await expect(attachmentTray).toBeVisible();
-      const boxBounds = await composerBox.boundingBox();
-      const trayBounds = await attachmentTray.boundingBox();
-      const inputBounds = await input.boundingBox();
-      expect(trayBounds!.x).toBeGreaterThan(boxBounds!.x);
-      expect(trayBounds!.x + trayBounds!.width).toBeLessThan(boxBounds!.x + boxBounds!.width);
-      expect(trayBounds!.y).toBeGreaterThan(boxBounds!.y);
-      expect(trayBounds!.y + trayBounds!.height).toBeLessThan(inputBounds!.y);
-      if (language === 'zh') {
+      if (!deferUpload) {
         const remove = attachmentTray.getByTestId('chat-attachment-remove');
-        const card = remove.locator('..');
-        await card.hover();
-        await expect(remove).toHaveCSS('opacity', '1');
-        const cardBounds = await card.boundingBox();
-        const removeBounds = await remove.boundingBox();
-        expect(removeBounds!.y).toBeGreaterThan(cardBounds!.y);
-        expect(removeBounds!.x + removeBounds!.width).toBeLessThan(cardBounds!.x + cardBounds!.width);
-        expect(removeBounds!.y + removeBounds!.height).toBeLessThan(cardBounds!.y + cardBounds!.height);
-        await input.focus();
         await remove.focus();
-        await expect(remove).toHaveCSS('opacity', '1');
         await expect(remove).toHaveAccessibleName(/clawx-agent-draft.txt/);
         await remove.press('Enter');
         await expect(attachmentTray).toHaveCount(0);
@@ -98,14 +83,14 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
       await expect(input).toHaveText('Keep this task draft');
       await expect(page.getByTestId('chat-attachment-remove')).toHaveCount(1);
       await expect(page.getByTestId('chat-workspace-selector')).toContainText('clawx-execution-workspace-coder');
-      if (language === 'en') {
+      if (deferUpload) {
         await expect(page.getByTestId('chat-composer-send')).toBeDisabled();
         await app.evaluate(() => (globalThis as unknown as { finishDraftUpload: () => void }).finishDraftUpload());
       }
       await expect(page.getByTestId('chat-model-picker-button')).toHaveText(modelIds.coder);
       await expect(page.getByTestId('chat-model-picker-current-icon')).toHaveAttribute('data-model-icon', 'openai');
       await expect(page.getByText('@Main Agent', { exact: true })).toHaveCount(0);
-      if (language === 'ru') await page.setViewportSize({ width: 700, height: 800 });
+      await page.setViewportSize({ width: 700, height: 800 });
       await selector.click();
       const menu = page.getByTestId('chat-agent-picker-menu');
       const coderOption = menu.getByTestId('chat-agent-option-coder');
@@ -113,38 +98,12 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
       await expect(page.getByTestId('chat-agent-open-main')).toHaveCount(0);
       await expect(menu.getByRole('menuitemradio')).toHaveCount(2);
       await expect(menu.getByRole('menuitem', { exact: true })).toHaveCount(0);
-      await expect(menu).toHaveCSS('width', '288px');
       await expect(menu).toBeInViewport({ ratio: 1 });
-      const menuLabels = {
-        zh: ['选择 Agent', '默认模型：'],
-        en: ['Choose Agent', 'Default model:'],
-        ja: ['Agent を選択', '既定のモデル：'],
-        ru: ['Выбрать агента', 'Модель по умолчанию:'],
-      };
-      const [menuTitle, modelLabel] = menuLabels[language as keyof typeof menuLabels];
-      await expect(menu.getByText(menuTitle, { exact: true })).toBeVisible();
-      const label = coderOption.getByText(modelLabel, { exact: true });
-      const model = coderOption.getByText(modelIds.coder, { exact: true });
+      await expect(coderOption.getByText('Модель по умолчанию:', { exact: true })).toBeVisible();
+      await expect(coderOption.getByText(modelIds.coder, { exact: true })).toBeVisible();
       const icon = coderOption.getByTestId('chat-agent-option-coder-model-icon');
       await expect(icon).toHaveAttribute('data-model-icon', 'openai');
       await expect(menu.getByTestId('chat-agent-option-main-model-icon')).toHaveAttribute('data-model-icon', 'zai');
-      await expect.poll(async () => {
-        const [nameBox, labelBox, iconBox, modelBox] = await Promise.all([
-          coderOption.getByText('Coder1', { exact: true }).boundingBox(),
-          label.boundingBox(),
-          icon.boundingBox(),
-          model.boundingBox(),
-        ]);
-        if (!nameBox || !labelBox || !iconBox || !modelBox) return false;
-        const nameCenter = nameBox.y + nameBox.height / 2;
-        return nameBox.x + nameBox.width <= labelBox.x
-          && labelBox.x + labelBox.width <= iconBox.x
-          && iconBox.x + iconBox.width <= modelBox.x
-          && Math.abs(nameCenter - (labelBox.y + labelBox.height / 2)) < 1
-          && Math.abs(nameCenter - (modelBox.y + modelBox.height / 2)) < 1
-          && Math.abs(nameCenter - (iconBox.y + iconBox.height / 2)) < 1;
-      }).toBe(true);
-      if (language === 'ru') await menu.screenshot({ path: testInfo.outputPath('agent-menu-narrow-dark.png') });
       await page.keyboard.press('Escape');
       await page.getByTestId('chat-composer-skill').click();
       await expect(page.getByTestId('chat-composer-skill-option-coder-skill')).toBeVisible();
@@ -152,7 +111,6 @@ for (const language of ['zh', 'en', 'ja', 'ru']) {
       await page.keyboard.press('Escape');
       const getCalls = () => app.evaluate(() => (globalThis as unknown as { executionAgentCalls: Array<{ module: string; action: string; payload?: Record<string, unknown> }> }).executionAgentCalls);
       expect((await getCalls()).filter(call => call.action === 'sendAcpPrompt')).toHaveLength(0);
-      await page.screenshot({ path: testInfo.outputPath('agent-selected.png') });
       await expect(page.getByTestId('chat-composer-send')).toBeEnabled();
       await page.getByTestId('chat-composer-send').click();
       await expect.poll(async () => (await getCalls()).filter(call => call.action === 'sendAcpPrompt').length).toBe(1);

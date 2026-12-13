@@ -737,9 +737,9 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
 3. Review a real Electron screenshot and computed styles, including a narrow
    window, light/dark themes and longer localized text where relevant. Check
    density, truncation, focus and usable scrolling.
-4. Update Electron E2E coverage for visible UI changes as required by AGENTS.md.
-   Check representative computed sizes and interactions rather than relying on
-   class-name snapshots. Documentation-only changes need no new UI test.
+4. Choose automated coverage using the [validation guidance in AGENTS.md](AGENTS.md).
+   Keep visual judgments in design review. Use Electron tests for interactions
+   that depend on desktop or browser behavior.
 5. Keep the [UI Harness rule](harness/specs/rules/ui-i18n-design-tokens.md) linked
    to this contract. Harness validates specs and selects checks; design review
    and UI tests are still needed to establish visual compliance.

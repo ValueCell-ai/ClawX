@@ -191,7 +191,6 @@ requiredTests:
   - tests/e2e/native-theme-select-popup.spec.ts
   - tests/e2e/office-document-preview.spec.ts
   - tests/e2e/provider-lifecycle.spec.ts
-  - tests/e2e/scrollbar-visibility.spec.ts
   - tests/e2e/settings-issue-report.spec.ts
   - tests/e2e/settings-navigation.spec.ts
   - tests/e2e/settings-proxy.spec.ts

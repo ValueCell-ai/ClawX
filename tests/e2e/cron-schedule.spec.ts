@@ -76,7 +76,6 @@ test.describe('cron schedule builder', () => {
     await messaging.click();
     await expect(messaging).toHaveAttribute('aria-pressed', 'true');
     await expect(submit).toBeInViewport();
-    await expect(dialog.getByTestId('cron-configuration-panel')).toHaveCSS('overflow-y', 'visible');
     await page.setViewportSize({ width: 640, height: 760 });
     await page.evaluate(() => document.documentElement.classList.add('dark'));
     await message.click();
@@ -141,10 +140,8 @@ test.describe('cron schedule builder', () => {
     const timePicker = page.getByTestId('cron-once-time-menu');
     const selectedTimeCells = timePicker.locator('[aria-current="true"]');
     await expect(selectedTimeCells).toHaveCount(2);
-    await expect(selectedTimeCells.nth(0)).toHaveCSS('height', '28px');
-    await expect(selectedTimeCells.nth(1)).toHaveCSS('height', '28px');
-    const selectedBackground = await expectMenuSelection(selectedTimeCells.nth(0));
-    expect(await expectMenuSelection(selectedTimeCells.nth(1))).toBe(selectedBackground);
+    await expectMenuSelection(selectedTimeCells.nth(0));
+    await expectMenuSelection(selectedTimeCells.nth(1));
     await page.getByRole('button', { name: '23', exact: true }).first().click();
     await expect(page.locator('#cron-once-time')).toHaveText(/^23:/);
     await expectMenuSelection(timePicker.getByRole('button', { name: '23', exact: true }).first());

@@ -13,17 +13,10 @@ test.describe('ClawX Electron smoke flows', () => {
   test('shows one welcome screen with live checks on a fresh profile', async ({ page }) => {
     await expect(page.getByTestId('setup-page')).toBeVisible();
     await expect(page.getByTestId('setup-welcome-step')).toBeVisible();
-    await expect(page.getByTestId('setup-step-surface')).toHaveCSS('box-shadow', 'none');
-    await expect(page.getByTestId('setup-welcome-step').getByRole('button', { name: 'English' })).toHaveCSS('font-size', '14px');
-    for (const heading of await page.getByTestId('setup-page').getByRole('heading').all()) {
-      await expect(heading).toHaveCSS('font-weight', '500');
-      expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/Georgia|Times New Roman/);
-    }
     await expect(page.getByTestId('setup-skip-button')).toBeVisible();
     const heading = page.getByRole('heading', { name: 'Welcome to ClawX', exact: true });
     const wordmark = heading.getByTestId('setup-wordmark');
     await expect(wordmark).toBeVisible();
-    await expect(wordmark).not.toHaveCSS('mask-image', 'none');
     await expect(page.getByTestId('main-layout')).toHaveCount(0);
     await expect(page.getByTestId('setup-service').getByRole('status')).toHaveText('Stopped');
     await expect(page.getByTestId('setup-python').getByRole('status')).toHaveText('Not checked');
@@ -32,8 +25,7 @@ test.describe('ClawX Electron smoke flows', () => {
     await page.getByRole('button', { name: 'View Logs' }).click();
     const logs = page.getByTestId('setup-runtime-logs');
     await expect(logs).toBeVisible();
-    await expect(logs).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0.4)');
-    await expect(logs.getByRole('button', { name: 'Open Log Folder' })).toHaveCSS('font-size', '14px');
+    await expect(logs.getByRole('button', { name: 'Open Log Folder' })).toBeEnabled();
   });
 
   test('keeps optional setup independent of Gateway readiness and opens the existing provider dialog', async ({ electronApp, page }) => {

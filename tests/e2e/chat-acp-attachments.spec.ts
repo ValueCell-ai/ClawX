@@ -291,8 +291,6 @@ test.describe('ACP media attachments', () => {
       const trigger = page.getByRole('button', { name: 'Open Open with budget.xlsx with', exact: true });
       await expect(preview).toBeEnabled({ timeout: 30_000 });
       await expect(trigger).toBeEnabled();
-      await expect(trigger).toHaveCSS('align-self', 'auto');
-      await expect(trigger).toHaveCSS('border-left-width', '0px');
       await expect.poll(async () => {
         const resolveCall = (await fixture.getHostInvocations()).find((call) => (
           call.module === 'files'
@@ -310,7 +308,6 @@ test.describe('ACP media attachments', () => {
           ? 'Show in File Explorer'
           : 'Show in file manager';
       await expect(page.getByRole('menuitem', { name: revealLabel, exact: true })).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: revealLabel, exact: true })).toHaveCSS('height', '28px');
 
       if (process.platform === 'darwin' || process.platform === 'win32') {
         await expect.poll(async () => filesActionCalls(
@@ -329,16 +326,10 @@ test.describe('ACP media attachments', () => {
         expect(resolvedAttachmentRefs(await fixture.getHostInvocations())).toContainEqual(openWithRef);
         const appRows = page.getByTestId('acp-attachment-open-with-app');
         await expect(appRows).toHaveCount(2);
-        await expect(appRows.nth(0)).toHaveCSS('height', '28px');
-        await expect(appRows.nth(1)).toHaveCSS('height', '28px');
         await expect(appRows.nth(0)).toHaveText('Zulu Sheets');
         await expect(appRows.nth(1)).toHaveText('Alpha Sheets');
         await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveAttribute('src', nativeIcon);
-        await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveCSS('width', '20px');
-        await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveCSS('height', '20px');
         await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toBeVisible();
-        await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toHaveCSS('width', '20px');
-        await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toHaveCSS('height', '20px');
 
         await page.getByRole('menuitem', { name: 'Alpha Sheets', exact: true }).click();
         await expect.poll(async () => filesActionCalls(
@@ -421,9 +412,6 @@ test.describe('ACP media attachments', () => {
       if (!guestId) throw new Error('HTML preview guest was not created');
       const linkPolicy = await executeInWebBrowserGuest<{
         pointerEvents: string;
-        textDecorationLine: string;
-        color: string;
-        parentColor: string;
         popupBlocked: boolean;
       }>(
         app,
@@ -436,18 +424,12 @@ test.describe('ACP media attachments', () => {
           const style = getComputedStyle(link);
           return {
             pointerEvents: style.pointerEvents,
-            textDecorationLine: style.textDecorationLine,
-            color: style.color,
-            parentColor: getComputedStyle(link.parentElement).color,
             popupBlocked: window.open('https://example.com/popup') === null,
           };
         })()`,
       );
       expect(linkPolicy).toEqual({
         pointerEvents: 'none',
-        textDecorationLine: 'none',
-        color: linkPolicy.parentColor,
-        parentColor: linkPolicy.parentColor,
         popupBlocked: true,
       });
       await expect(getWebBrowserMainSnapshot(app)).resolves.toMatchObject({
@@ -612,13 +594,6 @@ test.describe('ACP media attachments', () => {
       const thumbnail = page.getByTestId('acp-user-image-attachment');
       await expect(thumbnail).toBeVisible();
       await expect(thumbnail).toHaveAttribute('alt', 'photo.png');
-      const [bubbleBox, thumbnailBox] = await Promise.all([
-        userMessage.locator('.bg-message-user').first().boundingBox(),
-        thumbnail.locator('..').boundingBox(),
-      ]);
-      expect(bubbleBox).not.toBeNull();
-      expect(thumbnailBox).not.toBeNull();
-      expect(Math.abs((bubbleBox!.x + bubbleBox!.width) - (thumbnailBox!.x + thumbnailBox!.width))).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('acp-user-image-overlay')).toContainText('photo.png');
 
       const notes = page.getByRole('button', { name: 'Preview notes.txt' });
@@ -1199,15 +1174,14 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
     bytes: Uint8Array,
     mimeType: string,
   ): Promise<void> {
-    await page.evaluate(({ fileName, fileBytes, fileType }) => {
-      const target = document.querySelector('[data-testid="chat-composer-input"]');
-      if (!(target instanceof HTMLElement)) throw new Error('Missing chat composer input');
+    const composer = page.getByTestId('chat-composer-input');
+    await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
+    await composer.click();
+    await composer.evaluate((target, { fileName, fileBytes, fileType }) => {
       const file = new File([new Uint8Array(fileBytes)], fileName, { type: fileType });
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(file);
-      const event = new Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: dataTransfer });
-      target.dispatchEvent(event);
+      target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dataTransfer, bubbles: true, cancelable: true }));
     }, { fileName: name, fileBytes: Array.from(bytes), fileType: mimeType });
   }
 

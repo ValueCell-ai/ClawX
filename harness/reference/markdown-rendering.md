@@ -78,4 +78,4 @@ Static preview behavior is anchored by `src/components/file-preview/MarkdownPrev
 
 Streaming state and rendering are anchored by `src/pages/Chat/AcpTimeline.tsx`, `src/pages/Chat/AcpAssistantTurn.tsx`, `src/pages/Chat/AcpMessageSegment.tsx`, `tests/unit/acp-chat-components.test.tsx`, and `tests/e2e/chat-streamdown-rendering.spec.ts`.
 
-Existing soft-wrap, KaTeX, plain-assistant, and table-theme behavior remains anchored by `tests/e2e/chat-code-block-wrap.spec.ts`, `tests/e2e/chat-latex-rendering.spec.ts`, `tests/e2e/chat-assistant-markdown-plain.spec.ts`, and `tests/e2e/chat-table-header-light.spec.ts`. Performance evidence is produced by `tests/e2e/renderer-performance.spec.ts` through `pnpm run perf:chat`.
+The component suite in `tests/unit/acp-chat-components.test.tsx` covers math delimiters and GFM tables. Electron checks soft wrapping in `tests/e2e/chat-code-block-wrap.spec.ts`, math in file previews in `tests/e2e/markdown-file-preview.spec.ts` and assistant Markdown in `tests/e2e/chat-assistant-markdown-plain.spec.ts`. Performance evidence is produced by `tests/e2e/renderer-performance.spec.ts` through `pnpm run perf:chat`.

@@ -192,7 +192,6 @@ test('polls lifecycle changes and offers retry only for startup failure or unexp
     await expect(runtimeReason).toContainText(message);
     await expect(retry).toHaveCount(retryCount);
   }
-  await expect(runtimeReason).toHaveCSS('font-size', '13px');
   await retry.click();
   await expect(page.getByTestId('computer-use-runtime')).toHaveText('Driver running');
   await expect(runtimeReason).toHaveCount(0);
