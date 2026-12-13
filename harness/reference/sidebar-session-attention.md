@@ -6,7 +6,7 @@ Related scenarios: `gateway-backend-communication`, `chat-workspace-and-navigati
 
 Related rule: `sidebar-session-attention-authority`
 
-Related tasks: `sidebar-session-attention`, `sidebar-session-reconciliation`
+Related tasks: [Sidebar session attention](../specs/tasks/sidebar-session-attention.md), [desktop sidebar checks](../specs/tasks/desktop-ui-refinement.md#sidebar-sessions)
 
 ## Authority And Rationale
 

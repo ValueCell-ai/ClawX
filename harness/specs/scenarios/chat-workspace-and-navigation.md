@@ -17,9 +17,9 @@ ownedPaths:
   - src/components/settings/ModelConfigDialog.tsx
   - src/components/settings/ModelConfigurationSummary.tsx
   - src/components/common/ModelPicker.tsx
-  - src/stores/task-models.ts
+  - src/pages/Chat/session-model.ts
   - electron/services/model-selection-service.ts
-  - tests/unit/chat-session-model.test.ts
+  - tests/unit/session-model-selection.test.ts
   - tests/unit/model-selection-service.test.ts
   - src/components/settings/ProviderConnectionFields.tsx
   - src/components/settings/ProvidersSettings.tsx
@@ -197,4 +197,4 @@ Model scope priority is task selection, then the Agent-specific model, then the 
 
 The chat model picker groups configured models by provider and shows the effective thinking level on the trigger when available. The panel stays open when choosing a model. The thinking controls stay below the scrolling list and use the selected model's current OpenClaw profile.
 
-The task and scheduled-task composers share a Lexical plain-text editing core with atomic skill tokens. Leading slash suggestions use the shared Radix floating layer and retain editor focus. The chat Skills button opens the same full-width panel with a full-width search field. Both entries support arrow-key navigation, Enter to insert, and Escape to dismiss. Both match the composer width and stay aligned when the window resizes, as defined in [DESIGN.md](../../../DESIGN.md#interaction-and-reuse). Preserve the plain-text prompt boundary, per-session drafts and selections, undo isolation, IME safety, attachments, dictation and existing SKILL.md preview. See [lexical-composer](../tasks/lexical-composer.md) for migration acceptance.
+The task and scheduled-task composers share a Lexical plain-text editing core with atomic skill tokens. Leading slash suggestions use the shared Radix floating layer and retain editor focus. The chat Skills button opens the same full-width panel with a full-width search field. Both entries support arrow-key navigation, Enter to insert, and Escape to dismiss. Both match the composer width and stay aligned when the window resizes, as defined in [DESIGN.md](../../../DESIGN.md#interaction-and-reuse). Preserve the plain-text prompt boundary, per-session drafts and selections, undo isolation, IME safety, attachments, dictation and existing SKILL.md preview. See the [task composition checks](../tasks/desktop-ui-refinement.md#task-composition).
