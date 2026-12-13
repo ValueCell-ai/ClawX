@@ -1273,18 +1273,71 @@ describe('agent config lifecycle', () => {
     await expect(readFile(join(mainWorkspace, 'SOUL.md'), 'utf8')).resolves.toBe('Original personality');
   });
 
-  it('does not overwrite existing instructions and rolls back a failed creation', async () => {
+  it('rejects conflicting instructions before changing the roster', async () => {
     await writeOpenClawJson({ agents: { list: [{ id: 'main', name: 'Main', default: true }] } });
+    const before = await readOpenClawJson();
     const workspace = join(testHome, '.openclaw', 'workspace-research');
     await mkdir(workspace, { recursive: true });
     await writeFile(join(workspace, 'SOUL.md'), 'Preserve existing file');
     const { createAgent } = await import('@electron/utils/agent-config');
-    await expect(createAgent('Research', { instructions: 'Replacement' })).rejects.toThrow();
+    await expect(createAgent('Research', { instructions: 'Replacement' })).rejects.toThrow('SOUL.md already exists');
     await expect(readFile(join(workspace, 'SOUL.md'), 'utf8')).resolves.toBe('Preserve existing file');
-    const config = await readOpenClawJson();
-    expect(Object.keys((config.agents as { entries: Record<string, unknown> }).entries)).toEqual(['main']);
+    expect(await readOpenClawJson()).toEqual(before);
     await expect(access(join(testHome, '.openclaw', 'agents', 'research'))).rejects.toThrow();
   });
+
+  it.each(['confirmed', 'rejected', 'changed', 'bound'] as const)(
+    'uses native deletion for a live provisioning rollback and only cleans up after confirmation (%s)',
+    async (outcome) => {
+      const workspace = join(testHome, '.openclaw', 'workspace-research');
+      const runtime = join(testHome, '.openclaw', 'agents', 'research');
+      await writeOpenClawJson({ localOnly: true });
+      let config: {
+        agents: { entries: Record<string, { name?: string; workspace?: string; agentDir?: string }> };
+        bindings?: { agentId: string }[];
+      } = { agents: { entries: { main: {} } } };
+      const rpc = vi.fn(async (method: string, params: unknown) => {
+        if (method === 'config.get') return { config: structuredClone(config), hash: 'live' };
+        if (method === 'config.set') {
+          config = JSON.parse((params as { raw: string }).raw);
+          config.agents.entries.research.workspace = workspace;
+          config.agents.entries.research.agentDir = join(runtime, 'agent');
+          // Another writer creates the file after the preflight check.
+          await mkdir(workspace, { recursive: true });
+          await writeFile(join(workspace, 'SOUL.md'), 'Keep me');
+          if (outcome === 'changed') config.agents.entries.research.name = 'Owned elsewhere';
+          if (outcome === 'bound') config.bindings = [{ agentId: 'research' }];
+          return { ok: true };
+        }
+        if (method === 'agents.delete') {
+          expect(params).toEqual({ agentId: 'research', deleteFiles: false });
+          await expect(access(runtime)).resolves.toBeUndefined();
+          if (outcome === 'rejected') throw new Error('Deletion rejected');
+          delete config.agents.entries.research;
+          return { ok: true, agentId: 'research' };
+        }
+        throw new Error(`Unexpected RPC method: ${method}`);
+      });
+      const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+      registerOpenClawConfigCoordinator({ getStatus: () => ({ state: 'running' }), rpc });
+      const { createAgent } = await import('@electron/utils/agent-config');
+      await expect(createAgent('Research', { instructions: 'Test' })).rejects.toThrow(
+        outcome === 'confirmed' ? /EEXIST/ : /roll back/,
+      );
+      expect(rpc.mock.calls.map(([method]) => method)).toEqual([
+        'config.get', 'config.set', 'config.get', ...(['changed', 'bound'].includes(outcome) ? [] : ['agents.delete']),
+      ]);
+      if (outcome === 'confirmed') {
+        expect(Object.keys(config.agents.entries)).toEqual(['main']);
+        await expect(access(runtime)).rejects.toThrow();
+      } else {
+        expect(config.agents.entries.research).toBeDefined();
+        await expect(access(runtime)).resolves.toBeUndefined();
+      }
+      expect(await readFile(join(workspace, 'SOUL.md'), 'utf8')).toBe('Keep me');
+      expect(await readOpenClawJson()).toEqual({ localOnly: true });
+    },
+  );
 
   it('rolls back a committed agent entry when filesystem provisioning fails', async () => {
     await writeOpenClawJson({

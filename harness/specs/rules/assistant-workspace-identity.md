@@ -19,7 +19,11 @@ Work style lives in SOUL.md and operating rules in AGENTS.md. Read and write thr
 the existing Host API file authority, honor read-only/error states, and preserve full
 native file content when editing. Do not invent a separate role/profile database.
 Creation instructions seed only the newly provisioned workspace and participate in
-the existing provisioning rollback. A copy of initial settings is not live inheritance
+the existing provisioning rollback. Reject known instruction conflicts before
+publishing the roster. On provisioning failure, use the same serialized deletion
+path as explicit removal. Recheck the entry and its ownership first. Keep the
+files if the entry changed or deletion was not confirmed.
+A copy of initial settings is not live inheritance
 of the workspace, conversation history or durable memory.
 
 Embed the shared Workspace reader beside the file tree in assistant details.

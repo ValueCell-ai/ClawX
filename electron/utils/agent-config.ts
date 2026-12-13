@@ -631,7 +631,6 @@ async function provisionAgentFilesystem(
 
   const instructions = options?.instructions?.trim();
   if (instructions) {
-    if (instructions.length > 4000) throw new Error('Agent instructions exceed 4000 characters');
     // Seed only a new regular file. Existing files/symlinks are never overwritten.
     if ((await lstat(targetWorkspace)).isSymbolicLink()) throw new Error('Agent workspace is a symlink');
     await writeFile(join(targetWorkspace, 'SOUL.md'), `${instructions}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
@@ -812,11 +811,23 @@ export async function resolveAgentIdFromChannel(channel: string, accountId?: str
   return agentId ?? null;
 }
 
+// config.get expands ~ in workspace and agentDir, while the offline roster
+// retains the original spelling. Compare all other fields without coercion.
+function provisioningIdentity(entry: AgentListEntry) {
+  return {
+    ...entry,
+    workspace: entry.workspace && normalize(expandPath(entry.workspace)),
+    agentDir: entry.agentDir && normalize(expandPath(entry.agentDir)),
+  };
+}
+
 export async function createAgent(
   name: string,
   options?: { inheritWorkspace?: boolean; instructions?: string; modelRef?: string },
 ): Promise<AgentsSnapshot> {
   const modelRef = options?.modelRef?.trim();
+  const instructions = options?.instructions?.trim();
+  if (instructions && instructions.length > 4000) throw new Error('Agent instructions exceed 4000 characters');
   if (options?.modelRef !== undefined && (!modelRef || !isValidModelRef(modelRef))) {
     throw new Error('modelRef must be in "provider/model" format');
   }
@@ -846,6 +857,12 @@ export async function createAgent(
       agentDir: getDefaultAgentDirPath(nextId),
       ...(modelRef ? { model: agentModelWithPrimary(modelRef, undefined, agentsConfig.defaults?.model) } : {}),
     };
+    // Check before publishing. The exclusive write still protects against a
+    // concurrent file appearing between config.set and provisioning.
+    const workspace = expandPath(newAgent.workspace!);
+    if (instructions && await fileExists(join(workspace, 'SOUL.md'))) {
+      throw new Error(`Cannot initialize agent "${nextId}": SOUL.md already exists`);
+    }
 
     if (!nextEntries.some((entry) => entry.id === MAIN_AGENT_ID) && syntheticMain) {
       nextEntries.unshift(createImplicitMainEntry(config));
@@ -866,39 +883,32 @@ export async function createAgent(
   try {
     await provisionAgentFilesystem(provisioningConfig!, createdAgent, options);
   } catch (provisioningError) {
-    let rollbackError: unknown;
     try {
-      await mutateOpenClawConfig((configSnapshot) => {
-        const config = configSnapshot as AgentConfigDocument;
-        const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
-        const createdIndex = entries.findIndex((entry) => (
-          entry.id === createdAgent.id && isDeepStrictEqual(entry, createdAgent)
-        ));
-        if (createdIndex === -1) return;
-        writeAgentRoster(
-          config,
-          agentsConfig,
-          entries.filter((_, index) => index !== createdIndex),
-          defaultAgentId,
-        );
+      // A live Gateway rejects roster removal via config.set. Recheck ownership
+      // inside the serialized deletion, including on the offline path.
+      const prepareRollback = (config: AgentConfigDocument) => {
+        const { entries, defaultAgentId } = normalizeAgentsConfig(config);
+        const current = entries.find(entry => entry.id === createdAgent.id);
+        const hasBinding = config.bindings?.some(binding => binding.agentId === createdAgent.id);
+        if (!current || !isDeepStrictEqual(provisioningIdentity(current), provisioningIdentity(createdAgent))
+          || defaultAgentId === createdAgent.id || hasBinding) {
+          throw new Error(`Agent "${createdAgent.id}" changed during provisioning`);
+        }
+        return prepareAgentDeletion(config, createdAgent.id);
+      };
+      await deleteOpenClawAgent(createdAgent.id, prepareRollback, (config) => {
+        const { agentsConfig, nextEntries, defaultAgentId } = prepareRollback(config);
+        writeAgentRoster(config, agentsConfig, nextEntries, defaultAgentId);
       });
-    } catch (error) {
-      rollbackError = error;
-    }
-
-    if (!workspaceExisted) {
-      await removeAgentWorkspaceDirectory(createdAgent);
-    }
-    if (!runtimeDirectoryExisted) {
-      await removeAgentRuntimeDirectory(createdAgent.id);
-    }
-    if (rollbackError) {
+    } catch (rollbackError) {
       throw new AggregateError(
         [provisioningError, rollbackError],
         `Failed to provision agent "${createdAgent.id}" and roll back its config entry`,
         { cause: provisioningError },
       );
     }
+    if (!workspaceExisted) await removeAgentWorkspaceDirectory(createdAgent);
+    if (!runtimeDirectoryExisted) await removeAgentRuntimeDirectory(createdAgent.id);
     throw provisioningError;
   }
   logger.info('Created agent config entry', { agentId: createdAgentId, inheritWorkspace: !!options?.inheritWorkspace });
