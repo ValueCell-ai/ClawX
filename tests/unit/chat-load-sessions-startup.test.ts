@@ -15,6 +15,13 @@ vi.mock('@/stores/gateway', () => ({
 
 vi.mock('@/lib/host-api', () => ({
   hostApi: {
+    settings: { setMany: vi.fn().mockResolvedValue({}) },
+    agents: {
+      list: vi.fn().mockResolvedValue({
+        defaultAgentId: 'research',
+        agents: [{ id: 'writer' }, { id: 'research', workspace: '/repo/research' }],
+      }),
+    },
     sessions: {
       summaries: sessionSummariesMock,
       delete: sessionDeleteMock,
@@ -66,6 +73,28 @@ describe('chat session catalog startup', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it.each([false, true])('retains an unsent draft for a roster without main (catalog first: %s)', async catalogFirst => {
+    const { useChatStore } = await import('@/stores/chat');
+    const { useComposerDraftStore } = await import('@/stores/composer-drafts');
+    const { useAgentsStore } = await import('@/stores/agents');
+    const { useSettingsStore } = await import('@/stores/settings');
+    const draft = useChatStore.getState().currentSessionKey;
+    useComposerDraftStore.getState().setDraft(draft, 'Unsent work');
+    const old = 'agent:research:main';
+    gatewayRpcMock.mockResolvedValue({ sessions: [{ key: old, updatedAt: 10_000 }] });
+    if (catalogFirst) await useChatStore.getState().loadSessions();
+    await useAgentsStore.getState().fetchAgents();
+    expect(useAgentsStore.getState().error).toBeNull();
+    if (!catalogFirst) await useChatStore.getState().loadSessions();
+    const state = useChatStore.getState();
+    expect(state.currentAgentId).toBe('research');
+    expect(state.currentSessionKey).toMatch(/^agent:research:session-\d+$/);
+    expect(state.sessions.map(session => session.key)).toEqual(expect.arrayContaining([old, state.currentSessionKey]));
+    expect(state.sessions.map(session => session.key)).not.toContain(draft);
+    expect(useComposerDraftStore.getState().drafts[state.currentSessionKey]).toBe('Unsent work');
+    expect(useSettingsStore.getState().chatWorkspacePath).toBe('/repo/research');
   });
 
   it('keeps the startup draft selected through a failed catalog fetch and a retry with existing history', async () => {

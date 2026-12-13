@@ -904,7 +904,7 @@ export async function createAgent(
       throw new AggregateError(
         [provisioningError, rollbackError],
         `Failed to provision agent "${createdAgent.id}" and roll back its config entry`,
-        { cause: provisioningError },
+        { cause: rollbackError },
       );
     }
     if (!workspaceExisted) await removeAgentWorkspaceDirectory(createdAgent);

@@ -305,7 +305,7 @@ function invalidateTranscriptSupplement(): void {
 function stopLiveTranscriptSupplementRetry(sessionKey: string, generation: number, taskId?: string): void {
   const operation = activeTranscriptSupplement;
   if (
-    !operation?.liveUserMessageId
+    !operation
     || operation.sessionKey !== sessionKey
     || operation.generation !== generation
     || !taskId
@@ -482,7 +482,7 @@ function recordLiveImageGenerationStart(
   const alreadyPending = state.pendingImageGenerationTaskIds.includes(start.taskId);
   // A later acknowledgment must not reopen a completed task.
   if (session.taskIds.has(start.taskId) && !alreadyPending) return;
-  session.taskStartedAt = Date.now();
+  if (!alreadyPending) session.taskStartedAt = Date.now();
   session.taskIds.add(start.taskId);
   recordImageGenerationStartAnchor(session, start, false);
   if (!alreadyPending) {
@@ -899,9 +899,28 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
 function startHistoricalTranscriptSupplement(sessionKey: string, generation: number): void {
   const operation = beginTranscriptSupplement(sessionKey, generation);
   void runTranscriptSupplement(operation);
+
+  // Reactivating a session invalidates its live turn and timer. A replay may
+  // assign different message IDs, so resume only tasks already pending in the
+  // snapshot, never arbitrary image starts found in older history.
+  const pending = useAcpChatSessionStore.getState().pendingImageGenerationTaskIds;
+  if (!pending.length) return;
+  operation.imageTaskIds = new Set(pending);
+  const startedAt = imageGenerationCompatSessions.get(sessionKey)?.taskStartedAt ?? 0;
+  let elapsed = Math.max(0, Date.now() - startedAt);
+  for (const delay of IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS) {
+    if (elapsed < delay) {
+      scheduleLiveTranscriptSupplement(operation, delay - elapsed);
+      return;
+    }
+    elapsed -= delay;
+    operation.retryIndex++;
+  }
+  // Time spent in another conversation counts towards the original timeout.
+  useAcpChatSessionStore.setState({ pendingImageGenerationTaskIds: [] });
 }
 
-function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperation): void {
+function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperation, remainingDelay?: number): void {
   if (
     operation.retryTimer
     || operation.terminal
@@ -909,7 +928,7 @@ function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperati
   ) return;
   const hasImageTask = operation.imageTaskIds.size > 0;
   if (!hasImageTask && operation.retryIndex > 0) return;
-  const delay = IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS[operation.retryIndex];
+  const delay = remainingDelay ?? IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS[operation.retryIndex];
   if (delay === undefined) {
     operation.terminal = true;
     return;

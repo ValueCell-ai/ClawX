@@ -17,6 +17,40 @@ function stableStringify(value: unknown): string {
 }
 
 test.describe('ClawX cold-start session list', () => {
+  test('uses the configured default agent for a fresh task when the roster omits main', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      const oldSession = 'agent:research:main';
+      await installIpcMocks(app, {
+        gatewayStatus: { state: 'running', port: 18789, gatewayReady: true },
+        gatewayRpc: {
+          [stableStringify(['sessions.list', SESSIONS_LIST_PAYLOAD])]: {
+            success: true, result: { sessions: [{ key: oldSession, label: 'Prior work', updatedAt: Date.now() }] },
+          },
+        },
+        hostApi: {
+          [stableStringify(['/api/agents', 'GET'])]: {
+            success: true, defaultAgentId: 'research',
+            agents: [
+              { id: 'writer', name: 'Writer', workspace: '/tmp/writer', mainSessionKey: 'agent:writer:main' },
+              { id: 'research', name: 'Research', workspace: '/tmp/research', mainSessionKey: oldSession },
+            ],
+          },
+        },
+      });
+      const page = await getStableWindow(app);
+      await page.reload();
+      await expect(page.getByTestId(`sidebar-session-${oldSession}`)).toBeVisible();
+      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
+      const agent = page.getByTestId('chat-composer-agent');
+      await expect(agent).toHaveText('Research');
+      await agent.click();
+      await expect(page.getByTestId('chat-agent-picker-menu')).toContainText('Writer');
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
   test('shows readable titles without flashing internal session metadata on cold start', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     const nowMs = Date.now();

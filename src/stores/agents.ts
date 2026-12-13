@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { hostApi } from '@/lib/host-api';
 import { useChatStore } from '@/stores/chat';
+import { useComposerDraftStore } from '@/stores/composer-drafts';
+import { isDefaultWorkspacePath } from '@/lib/workspace-context';
 import { useSettingsStore } from '@/stores/settings';
 import type { ChannelType } from '@/types/channel';
 import type { AgentSummary, AgentsSnapshot } from '@/types/agent';
@@ -37,9 +39,23 @@ function applySnapshot(snapshot: AgentsSnapshot | undefined) {
 
 function reconcileChatAgentSnapshot(snapshot: AgentsSnapshot | undefined): void {
   if (!snapshot) return;
-  useChatStore.getState().reconcileAgentSessionTombstones(
-    (snapshot.agents ?? []).map((agent) => agent.id),
-  );
+  const agents = snapshot.agents ?? [];
+  const chat = useChatStore.getState();
+  chat.reconcileAgentSessionTombstones(agents.map(agent => agent.id));
+
+  // The initial local draft precedes discovery. An explicit OpenClaw roster
+  // need not include "main". Never retarget history or a submitted prompt.
+  if (chat.currentAgentId !== 'main' || !agents.length || agents.some(agent => agent.id === 'main')) return;
+  const key = chat.currentSessionKey;
+  const drafts = useComposerDraftStore.getState();
+  if (!chat.sessions.some(session => session.key === key && session.createdLocally)
+    || drafts.submissions[key]?.length || drafts.failedPrompts[key]?.length) return;
+  const agent = agents.find(candidate => candidate.id === snapshot.defaultAgentId) ?? agents[0]!;
+  const settings = useSettingsStore.getState();
+  if (agent.workspace && isDefaultWorkspacePath(settings.chatWorkspacePath)) {
+    settings.setChatWorkspacePath(agent.workspace);
+  }
+  chat.newSession({ agentId: agent.id, preserveDraft: true });
 }
 
 // A list response is publishable only if no newer list started and no Agent mutation
