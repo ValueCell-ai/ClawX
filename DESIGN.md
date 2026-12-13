@@ -711,7 +711,10 @@ question-mark tooltip on **Concise**, rather than a persistent row description.
   In chat, the Skills button and slash suggestions share one panel design
   aligned to the outer edges of the composer with a small gap above it. The
   button opens the panel with a compact full-width search field and a divider. Slash
-  suggestions use the query in the editor. Lead each option with a compact
+  suggestions use the query in the editor. In chat only, group common OpenClaw
+  commands above skills. Use one row per command with a terminal icon, aligned
+  command names and a short localized description. Selecting a command fills
+  the draft and leaves sending to the user. Lead each skill with a compact
   skill icon shared with the welcome shortcuts, and stack the command name
   above one line of its description in the caption role. Keep full descriptions
   available through the skill preview. Highlight the active option with the

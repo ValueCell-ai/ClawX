@@ -1,17 +1,22 @@
 import { useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type RefObject } from 'react';
-import { Search } from 'lucide-react';
+import { Search, SquareTerminal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { QuickSkillOption } from '@/components/skills/QuickSkillOption';
 import { Input } from '@/components/ui/input';
+import { menuOptionStateClass } from '@/components/ui/menu-selection-styles';
+import { MenuSelectionIndicator } from '@/components/ui/menu-selection';
 import { PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { filterQuickAccessSkills } from '@/lib/skill-source-label';
 import { cn } from '@/lib/utils';
 import type { QuickAccessSkill } from '@/types/skill';
+import type { ChatCommand } from './chat-commands';
 
 type VirtualAnchor = NonNullable<ComponentPropsWithoutRef<typeof PopoverAnchor>['virtualRef']>;
 const emptyAnchor = { getBoundingClientRect: () => new DOMRect() };
 
 type SkillOptions = {
+  commands?: ChatCommand[];
+  onSelectCommand?(command: ChatCommand): void;
   skills: QuickAccessSkill[];
   skillsLoading?: boolean;
   skillsError?: string | null;
@@ -32,7 +37,7 @@ type Props = Omit<ComponentPropsWithoutRef<typeof PopoverContent>, 'children' | 
 };
 
 function SkillResults({
-  skills, skillsLoading, skillsError, optionTestIdPrefix, onSelectSkill, navigation, composer,
+  skills, skillsLoading, skillsError, optionTestIdPrefix, onSelectSkill, navigation, composer, commands = [], onSelectCommand,
 }: SkillOptions & { navigation: SkillListNavigation; composer: boolean }) {
   const { t } = useTranslation('chat');
   const listRef = useRef<HTMLDivElement>(null);
@@ -40,7 +45,20 @@ function SkillResults({
   const { listId, activeIndex, onActiveIndexChange } = navigation;
   const status = skillsLoading
     ? t('composer.skillLoading')
-    : skillsError || (skills.length === 0 ? t('composer.skillEmpty') : null);
+    : skillsError || (skills.length === 0 && commands.length === 0 ? t('composer.skillEmpty') : null);
+  const optionProps = (index: number) => ({
+    id: `${listId}-${index}`,
+    role: 'option',
+    'aria-selected': activeIndex === index,
+    tabIndex: -1,
+    'data-active': activeIndex === index,
+    onMouseMove: () => {
+      if (activeIndex !== index) {
+        pointerSelection.current = true;
+        onActiveIndexChange(index);
+      }
+    },
+  });
 
   useEffect(() => {
     if (pointerSelection.current) {
@@ -56,28 +74,42 @@ function SkillResults({
         id={listId}
         ref={listRef}
         role="listbox"
-        aria-label={t('composer.pickSkill')}
+        aria-label={t(commands.length ? 'composer.pickCommandOrSkill' : 'composer.pickSkill')}
         aria-busy={skillsLoading || undefined}
         className={cn('clawx-menu-list clawx-scroll-fade min-h-0 overflow-y-auto overscroll-contain')}
         onMouseDown={event => event.preventDefault()}
       >
+        {commands.length > 0 && (
+          <div role="group" aria-label={t('composer.commands.title')} className="clawx-menu-list">
+            <div className="px-3 py-1 text-sm text-muted-foreground">{t('composer.commands.title')}</div>
+            {commands.map((command, index) => (
+              <button
+                key={command}
+                type="button"
+                {...optionProps(index)}
+                data-testid={`${optionTestIdPrefix}-command-${command}`}
+                onClick={() => onSelectCommand?.(command)}
+                className={cn('clawx-menu-item flex w-full items-center gap-3 text-left', menuOptionStateClass(activeIndex === index))}
+              >
+                <SquareTerminal aria-hidden="true" className="mx-1.5 size-4 shrink-0 text-muted-foreground" />
+                <span className="w-20 shrink-0 text-sm font-medium text-foreground">/{command}</span>
+                <span data-testid={`${optionTestIdPrefix}-command-${command}-description`}
+                  className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{t(`composer.commands.${command}`)}</span>
+                <MenuSelectionIndicator selected={activeIndex === index} />
+              </button>
+            ))}
+          </div>
+        )}
+        {commands.length > 0 && skills.length > 0 && (
+          <div className="px-3 py-1 text-sm text-muted-foreground">{t('composer.skillButton')}</div>
+        )}
         {!status && skills.map((skill, index) => (
           <QuickSkillOption
             key={`${skill.source}:${skill.name}:${skill.manifestPath}`}
-            id={`${listId}-${index}`}
-            role="option"
-            aria-selected={activeIndex === index}
-            tabIndex={-1}
-            data-active={activeIndex === index}
-            onMouseMove={() => {
-              if (activeIndex !== index) {
-                pointerSelection.current = true;
-                onActiveIndexChange(index);
-              }
-            }}
+            {...optionProps(commands.length + index)}
             testId={`${optionTestIdPrefix}-${skill.name}`}
             skill={skill}
-            selected={activeIndex === index}
+            selected={activeIndex === commands.length + index}
             variant={composer ? 'composer' : 'menu'}
             onSelect={() => onSelectSkill(skill)}
           />
@@ -145,7 +177,8 @@ function SearchableSkillResults({ composer, ...options }: SkillOptions & { compo
 }
 
 export function ComposerSkillPopoverContent({
-  composerRef, caretAnchor, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill, ...props
+  composerRef, caretAnchor, skills, skillsLoading, skillsError, optionTestIdPrefix, navigation, onSelectSkill,
+  commands, onSelectCommand, ...props
 }: Props) {
   const anchor = useMemo(() => ({
     get current() {
@@ -170,7 +203,7 @@ export function ComposerSkillPopoverContent({
         )}
       >
         {navigation
-          ? <SkillResults {...options} navigation={navigation} composer={!!composerRef} />
+          ? <SkillResults {...options} commands={commands} onSelectCommand={onSelectCommand} navigation={navigation} composer={!!composerRef} />
           : <SearchableSkillResults {...options} composer={!!composerRef} />}
       </PopoverContent>
     </>

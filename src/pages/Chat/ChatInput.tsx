@@ -18,6 +18,7 @@ import { Popover, PopoverTrigger } from '@/components/ui/popover';
 import { MenuSelectionIndicator } from '@/components/ui/menu-selection';
 import { menuOptionStateClass } from '@/components/ui/menu-selection-styles';
 import { ComposerEditor, type ComposerEditorHandle } from '@/components/composer/ComposerEditor';
+import { availableChatCommands } from '@/components/composer/chat-commands';
 import { ComposerSkillPopoverContent } from '@/components/composer/ComposerSkillPopover';
 import { SkillIcon } from '@/components/skills/SkillIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -67,6 +68,7 @@ export interface ChatWorkspaceOption {
 type ComposerExpandedPanel = 'subagents' | 'plan' | null;
 
 interface ChatInputProps {
+  availableCommands?: readonly unknown[];
   welcome?: boolean;
   onSend: (text: string, attachments?: FileAttachment[], targetAgentId?: string | null) => void | Promise<boolean | { error: string }>;
   onSelectAgent?: (agentId: string) => void;
@@ -229,6 +231,7 @@ function readFileAsBase64(file: globalThis.File): Promise<string> {
 // ── Component ────────────────────────────────────────────────────
 
 export function ChatInput({
+  availableCommands,
   welcome = false,
   onSend,
   onSelectAgent,
@@ -283,6 +286,7 @@ export function ChatInput({
   const admissionInFlight = useRef(false);
   const composerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
+  const chatCommands = useMemo(() => availableChatCommands(availableCommands), [availableCommands]);
   const clipboardRecoveryPending = useRef(new Map<string, number>());
   const contextUsageSourceRef = useRef<{ value: unknown; modelRef: string | null } | undefined>(undefined);
   const gatewayStatus = useGatewayStore((s) => s.status);
@@ -330,7 +334,7 @@ export function ChatInput({
     const matchedOption = modelOptions.find((option) => option.modelRef === effectiveModelRef);
     return matchedOption?.modelId || (effectiveModelRef ? formatModelRefLabel(effectiveModelRef) : t('composer.pickModel'));
   }, [effectiveModelRef, modelOptions, t]);
-  const showAgentPicker = !!currentAgent;
+  const showAgentPicker = agents.length > 0;
   const showModelPicker = hasModelPickerContent || !!sessionModel.value?.modelRef;
   const chatComposerStatusComponents = rendererExtensionRegistry.getChatComposerStatusComponents();
   const isGatewayUsable = gatewayStatus.state === 'running' && gatewayStatus.gatewayReady !== false;
@@ -1082,6 +1086,7 @@ export function ChatInput({
 
             <ComposerEditor
               ref={editorRef} value={input} onChange={setInput} draftKey={draftKey}
+              chatCommands={chatCommands}
               skills={quickSkills} skillsLoading={skillsLoading} skillsError={skillsError}
               onRequestSkills={requestEditorSkills} onPreviewSkill={handleSkillTokenPreview}
               onSend={handleSend} onPasteFiles={handlePasteFiles}

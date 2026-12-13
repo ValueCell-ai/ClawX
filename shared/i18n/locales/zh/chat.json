@@ -279,6 +279,16 @@
     "composer": {
         "attachFiles": "添加文件",
         "pickSkill": "选择技能",
+        "pickCommandOrSkill": "选择命令或技能",
+        "commands": {
+            "title": "OpenClaw 命令",
+            "status": "查看会话状态",
+            "compact": "压缩会话历史",
+            "context": "查看上下文用量",
+            "help": "查看使用帮助",
+            "commands": "列出可用命令",
+            "subagents": "查看和管理子智能体"
+        },
         "skillButton": "技能",
         "skillSearchPlaceholder": "搜索技能",
         "skillLoading": "正在加载技能...",

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getNearestEditorFromDOMNode, UNDO_COMMAND, REDO_COMMAND, $getRoot } from 'lexical';
 import { ComposerEditor, type ComposerEditorHandle } from '@/components/composer/ComposerEditor';
+import { availableChatCommands } from '@/components/composer/chat-commands';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useComposerDraftStore } from '@/stores/composer-drafts';
 import { fillComposer, composerText, selectComposer } from './composer-test-utils';
@@ -21,6 +22,23 @@ function Harness({ editorRef, draftKey, disabled = false, onSend = vi.fn(), onPa
 }
 beforeEach(() => useComposerDraftStore.setState({ drafts: {}, editorDrafts: {}, attachments: {} }));
 describe('Lexical composer', () => {
+  it('only suggests common commands advertised by the current ACP session', () => {
+    const commands = availableChatCommands([{ name: 'compact' }, { name: 'restart' }, null, { unrelated: true }]);
+    expect(commands.suggestions).toEqual(['compact']);
+    expect(commands.names.has('restart')).toBe(true);
+    expect(availableChatCommands([]).suggestions).toEqual([]);
+  });
+  it.each(['/status', '/compact'])('allows Enter to send a complete %s command', text => {
+    const onSend = vi.fn();
+    render(<TooltipProvider><ComposerEditor value="" onChange={vi.fn()} skills={skills}
+      chatCommands={availableChatCommands()} placeholder="Task" onSend={onSend} /></TooltipProvider>);
+    const input = screen.getByRole('textbox');
+    act(() => input.focus());
+    fillComposer(input, text);
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
   it('inserts multiple atomic skills at the selection, keeps text and serializes plain prompts', () => {
     const ref = createRef<ComposerEditorHandle>();
     render(<Harness editorRef={ref} />);

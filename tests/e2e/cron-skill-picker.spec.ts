@@ -110,6 +110,7 @@ test.describe('cron skill picker', () => {
     await message.pressSequentially('/');
     const slashMenu = page.getByTestId('cron-message-input-slash-menu');
     await expect(slashMenu).toBeVisible();
+    await expect(slashMenu.getByTestId('cron-message-input-slash-command-status')).toHaveCount(0);
     const slashWidth = await slashMenu.evaluate((el) => el.getBoundingClientRect().width);
     expect(slashWidth).toBeGreaterThanOrEqual(400);
     await page.keyboard.press('Escape');

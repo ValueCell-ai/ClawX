@@ -841,6 +841,7 @@ export function Chat() {
 
           {(!isCurrentSessionSubagent || currentSubagentBusy) && <ChatInput
             welcome={isWelcome}
+            availableCommands={visibleAcpTimeline.metadata.availableCommands}
             onSelectAgent={(agentId) => {
               const agent = agents.find((candidate) => candidate.id === agentId);
               if (!agent || agent.id === currentAgentId) return;

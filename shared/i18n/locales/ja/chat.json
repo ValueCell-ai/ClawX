@@ -279,6 +279,16 @@
     "composer": {
         "attachFiles": "ファイルを添付",
         "pickSkill": "Skill を選択",
+        "pickCommandOrSkill": "コマンドまたはスキルを選択",
+        "commands": {
+            "title": "OpenClaw コマンド",
+            "status": "セッションの状態を表示",
+            "compact": "セッション履歴を圧縮",
+            "context": "コンテキストの使用量を表示",
+            "help": "ヘルプを表示",
+            "commands": "利用可能なコマンドを一覧表示",
+            "subagents": "サブエージェントを表示・管理"
+        },
         "skillButton": "Skills",
         "skillSearchPlaceholder": "Skill を検索",
         "skillLoading": "Skill を読み込み中...",

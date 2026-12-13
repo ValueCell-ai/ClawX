@@ -279,6 +279,16 @@
     "composer": {
         "attachFiles": "Attach files",
         "pickSkill": "Choose skill",
+        "pickCommandOrSkill": "Choose a command or skill",
+        "commands": {
+            "title": "OpenClaw commands",
+            "status": "Show session status",
+            "compact": "Compact session history",
+            "context": "Show context usage",
+            "help": "Show help",
+            "commands": "List available commands",
+            "subagents": "View and manage subagents"
+        },
         "skillButton": "Skills",
         "skillSearchPlaceholder": "Search skills",
         "skillLoading": "Loading skills...",

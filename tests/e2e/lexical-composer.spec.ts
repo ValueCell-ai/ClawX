@@ -79,11 +79,30 @@ test('slash suggestions keep focus, support pointer and keyboard, dismiss and an
         && Math.abs(panel.width - box.width) < 1
         && Math.abs(box.y - (panel.y + panel.height) - 4) < 1;
     }).toBe(true);
+    const commands = menu.getByRole('group', { name: 'OpenClaw commands' });
+    const leftEdges = await commands.getByTestId(/-description$/).evaluateAll(rows =>
+      rows.map(row => row.getBoundingClientRect().left));
+    expect(new Set(leftEdges).size).toBe(1);
+    expect(await results.evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true);
   }
   await expect(description).toHaveCSS('height', '16px');
   await expect(description).toHaveCSS('text-overflow', 'ellipsis');
   await expect(menu.locator('kbd')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('slash-commands-and-skills-880.png') });
+  await expect(page.getByTestId('chat-composer-input-slash-command-status')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('chat-composer-input-slash-command-compact')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveText('/compact');
+  await expect(page.getByTestId('chat-composer-skill-token')).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+  await input.fill('/sta');
+  await page.getByTestId('chat-composer-input-slash-command-status').click();
+  await expect(input).toHaveText('/status');
+  await expect(menu).toHaveCount(0);
+  await input.fill('/');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
   await expect(page.getByTestId('chat-composer-input-slash-pdf')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('chat-composer-skill-token')).toHaveText('/pdf');

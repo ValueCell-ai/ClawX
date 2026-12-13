@@ -279,6 +279,16 @@
     "composer": {
         "attachFiles": "Прикрепить файлы",
         "pickSkill": "Выбрать Skill",
+        "pickCommandOrSkill": "Выбрать команду или навык",
+        "commands": {
+            "title": "Команды OpenClaw",
+            "status": "Показать состояние сеанса",
+            "compact": "Сжать историю сеанса",
+            "context": "Показать расход контекста",
+            "help": "Открыть справку",
+            "commands": "Показать доступные команды",
+            "subagents": "Просмотр и управление субагентами"
+        },
         "skillButton": "Навыки",
         "skillSearchPlaceholder": "Поиск Skill",
         "skillLoading": "Загрузка Skill...",

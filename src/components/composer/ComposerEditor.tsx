@@ -26,6 +26,7 @@ import { useComposerDraftStore } from '@/stores/composer-drafts';
 import type { QuickAccessSkill } from '@/types/skill';
 import { cn } from '@/lib/utils';
 import { ComposerSkillPopoverContent } from './ComposerSkillPopover';
+import type { availableChatCommands, ChatCommand } from './chat-commands';
 import { SkillNode, $createSkillNode, $isSkillNode } from './SkillNode';
 
 // Lexical history is explicitly mutable and scoped to one live editor/session.
@@ -51,6 +52,7 @@ export interface ComposerEditorHandle {
   insertSkill(skill: Pick<QuickAccessSkill, 'name'>, prepend?: boolean): void;
 }
 interface Props {
+  chatCommands?: ReturnType<typeof availableChatCommands>;
   value: string;
   onChange(value: string): void;
   draftKey?: string;
@@ -115,10 +117,18 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
   const programmaticMenu = useRef(false);
   const caretAnchor = useRef({ getBoundingClientRect: () => editor.getRootElement()?.getBoundingClientRect() ?? new DOMRect() });
   const listId = useId();
-  const matches = useMemo(() => filterQuickAccessSkills(props.skills, query ?? '', t), [props.skills, query, t]);
-  const menuOpen = query !== null && !props.disabled && !props.readOnly && !props.suspendSuggestions;
-  const menuState = useRef({ open: menuOpen, matches, activeIndex });
-  useLayoutEffect(() => { menuState.current = { open: menuOpen, matches, activeIndex }; });
+  const matches = useMemo(() => props.skillsLoading || props.skillsError ? []
+    : filterQuickAccessSkills(props.skills, query ?? '', t), [props.skills, props.skillsLoading, props.skillsError, query, t]);
+  const needle = query?.toLowerCase() ?? '';
+  const commands = useMemo(() => props.chatCommands?.suggestions.filter(name => name.startsWith(needle)) ?? [],
+    [props.chatCommands, needle]);
+  // A fully typed native command is ready to send, even if no skill matches.
+  const menuOpen = query !== null && !props.chatCommands?.names.has(needle)
+    && !props.disabled && !props.readOnly && !props.suspendSuggestions;
+  const optionCount = commands.length + matches.length;
+  const selectedIndex = activeIndex < optionCount ? activeIndex : 0;
+  const menuState = useRef({ open: menuOpen, commands, matches, selectedIndex });
+  useLayoutEffect(() => { menuState.current = { open: menuOpen, commands, matches, selectedIndex }; });
 
   useLayoutEffect(() => {
     const switching = activeKey.current !== currentKey;
@@ -192,6 +202,20 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       if (prepend) root.selectEnd();
     }, { discrete: true, tag: HISTORY_PUSH_TAG });
     programmaticMenu.current = false;
+    setQuery(null);
+    editor.focus();
+  }, [editor, restoreSelection]);
+  const insertCommand = useCallback((command: ChatCommand) => {
+    if (!editor.isEditable()) return;
+    editor.update(() => {
+      restoreSelection();
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      const node = selection.anchor.getNode();
+      if (!$isTextNode(node) || !SLASH_QUERY.test(node.getTextContent().slice(0, selection.anchor.offset))) return;
+      selection.setTextNodeRange(node, 0, node, selection.anchor.offset);
+      selection.insertText(`/${command} `);
+    }, { discrete: true, tag: HISTORY_PUSH_TAG });
     setQuery(null);
     editor.focus();
   }, [editor, restoreSelection]);
@@ -273,8 +297,11 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       if (event.shiftKey) return false;
       if (menuState.current.open) {
         event.preventDefault();
-        const skill = menuState.current.matches[menuState.current.activeIndex];
-        if (skill && !latest.current.skillsLoading && !latest.current.skillsError) insertSkill(skill, false, true);
+        const { commands, matches, selectedIndex } = menuState.current;
+        const command = commands[selectedIndex];
+        const skill = matches[selectedIndex - commands.length];
+        if (command) insertCommand(command);
+        else if (skill) insertSkill(skill, false, true);
         return true;
       }
       if (latest.current.onSend) { event.preventDefault(); latest.current.onSend(); return true; }
@@ -283,8 +310,9 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     ...[KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND].map((command, direction) => editor.registerCommand(command, event => {
       if (!menuState.current.open || editor.isComposing()) return false;
       event?.preventDefault();
-      const count = menuState.current.matches.length;
-      if (count) setActiveIndex(index => (index + (direction === 0 ? 1 : -1) + count) % count);
+      const { commands, matches, selectedIndex } = menuState.current;
+      const count = commands.length + matches.length;
+      if (count) setActiveIndex((selectedIndex + (direction === 0 ? 1 : -1) + count) % count);
       return true;
     }, COMMAND_PRIORITY_HIGH)),
     editor.registerCommand(KEY_BACKSPACE_COMMAND, event => {
@@ -337,7 +365,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
         return true;
       } catch { return false; }
     }, COMMAND_PRIORITY_HIGH),
-  ), [editor, insertSkill]);
+  ), [editor, insertCommand, insertSkill]);
 
   const close = () => { programmaticMenu.current = false; dismissedQuery.current = query; setQuery(null); };
   return <>
@@ -347,7 +375,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
         <ContentEditable id={props.id} data-testid={props.testId} role="textbox" aria-multiline="true"
           aria-label={props.ariaLabel ?? props.placeholder} aria-disabled={props.disabled || undefined} aria-readonly={props.readOnly || undefined}
           aria-autocomplete="list" aria-expanded={menuOpen} aria-controls={menuOpen ? listId : undefined}
-          aria-activedescendant={menuOpen && matches[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={menuOpen && optionCount > 0 ? `${listId}-${selectedIndex}` : undefined}
           className={cn('clawx-composer-editor w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-base leading-relaxed outline-none selection:bg-primary/20', props.className)}
           onClick={event => {
             const token = (event.target as HTMLElement).closest<HTMLElement>('[data-clawx-skill]');
@@ -364,7 +392,9 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
         skillsLoading={props.skillsLoading}
         skillsError={props.skillsError}
         optionTestIdPrefix={`${props.testId ?? 'composer'}-slash`}
-        navigation={{ listId, activeIndex, onActiveIndexChange: setActiveIndex }}
+        navigation={{ listId, activeIndex: selectedIndex, onActiveIndexChange: setActiveIndex }}
+        commands={commands}
+        onSelectCommand={insertCommand}
         onSelectSkill={skill => insertSkill(skill, false, true)}
         data-testid={`${props.testId ?? 'composer'}-slash-menu`}
         onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}

@@ -37,7 +37,9 @@ async function installSlashCommandReplyMock(app: ElectronApplication) {
           ? 'OpenClaw status: connected'
           : command === '/compact'
             ? 'Compaction complete'
-            : `Unexpected command: ${command ?? ''}`;
+            : command === '/context'
+              ? 'Session context usage'
+              : `Unexpected command: ${command ?? ''}`;
         replySequence += 1;
         for (const window of BrowserWindow.getAllWindows()) {
           window.webContents.send('chat:acp-session-update', {
@@ -127,14 +129,19 @@ test.describe('ClawX ACP slash-command replies', () => {
       const input = page.getByTestId('chat-composer-input');
 
       await input.fill('/status');
+      await expect(page.getByTestId('chat-composer-input-slash-menu')).toHaveCount(0);
       await page.getByTestId('chat-composer-send').click();
       await expect(page.getByTestId('acp-assistant-message').filter({ hasText: 'OpenClaw status: connected' }))
         .toBeVisible({ timeout: 30_000 });
 
       await input.fill('/compact');
+      await expect(page.getByTestId('chat-composer-input-slash-menu')).toHaveCount(0);
       await page.getByTestId('chat-composer-send').click();
       await expect(page.getByTestId('acp-assistant-message').filter({ hasText: 'Compaction complete' }))
         .toBeVisible({ timeout: 30_000 });
+      await input.pressSequentially('/context');
+      await input.press('Enter');
+      await expect(page.getByTestId('acp-assistant-message').filter({ hasText: 'Session context usage' })).toBeVisible();
     } finally {
       await closeElectronApp(app);
     }
