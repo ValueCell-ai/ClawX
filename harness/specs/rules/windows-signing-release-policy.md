@@ -21,11 +21,14 @@ requiredProfiles:
   may use the explicitly selected workflow commit before merging.
 - Verify final update SHA-512, sizes and signing receipts before artifact upload.
   Keep staged app/uninstaller reference checks distinct from installed-file checks.
-- Bound chargeable requests, retain completed receipts and avoid automatic retries
-  after a signing failure. Shared credentials also share quota with other products.
+- Cap each builder process at seven eSigner requests, retain completed receipts
+  and avoid automatic retries after a signing failure. Shared credentials also
+  share quota with other products.
 - Preserve existing valid upstream signatures only for explicitly allowed
-  bundled helper paths. Do not treat an unrelated publisher on the application
-  or installer as successful signing.
+  bundled helper paths. For the five OpenClaw security helper paths, require a
+  valid timestamped OpenClaw Foundation signature in the hook and recheck
+  staged copies after packaging. Never sign over a failed check. Do not treat
+  an unrelated publisher on the application or installer as successful signing.
 - Do not log credentials, OTP material, signing command lines or raw tool error
   output. Pin and verify the signing tool download.
 - Keep publication channels signed, including alpha/beta and manual build

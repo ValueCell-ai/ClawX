@@ -52,13 +52,24 @@ not override the application version. **Package Windows (Manual)** is another
 non-publishing entry point. Tag-triggered **Release** retains its existing public
 release behavior and should be used after candidate acceptance.
 
-The hook preserves valid timestamped vendor signatures for the explicitly
-allowed `node.exe`, `uv.exe` and `agent-browser.exe` helper paths. Other requested
-executables, including the subsystem-patched CUA driver and NSIS helpers, are
-signed and checked against the company certificate. The earlier sandbox package
-required seven new signatures; the current dependency set can change that count.
-The hook permits at most twelve requests per builder process and stops after a
-failed request. A successful request may be billed even if later packaging fails.
+The current x64 layout calls for seven eSigner requests. The company signs
+`agent-browser.exe`, the subsystem-patched `cua-driver.exe`, `uv.exe`, `ClawX.exe`,
+`elevate.exe`, the NSIS uninstaller and the installer. The hook preserves valid
+timestamped vendor signatures on `node.exe`, `uv.exe` and `agent-browser.exe` in
+`resources/bin`. Currently only Node ships with such a signature.
+
+The hook also preserves the timestamped **OpenClaw Foundation** signature on
+`resources/openclaw/dist/windows-security-helper.exe` and the four copies under
+`dist/extensions/<extension>/node_modules/@openclaw/fs-safe/dist` in OpenClaw.
+The allowed extensions are `cua-computer`, `file-transfer`, `memory-core` and
+`migrate-claude`. An invalid signature, missing timestamp or different publisher
+stops the build. The upload gate rechecks these paths in the staged package
+because `afterPack` copies extension dependencies again. The report lists these
+OpenClaw signatures separately from cloud signing receipts.
+
+The hook blocks an eighth request per builder process and stops after a failed
+request. Review changes to bundled dependencies if a build hits this limit.
+A successful request may be billed even if later packaging fails.
 Check eSigner Signing Logs before rerunning a failed build. Workflows using the
 same credential share its quota; neither this limit nor receipts report remaining balance.
 

@@ -36,6 +36,8 @@ contains the shared signing implementation.
 
 Validate configuration selection, signing failures, credential secrecy,
 publisher identity, timestamp verification and upstream helper preservation.
+Exercise the seven-request x64 layout, reject an eighth request and verify
+the staged OpenClaw helpers after extension dependencies are copied again.
 Offline checks do not establish CA issuance, paid cloud signing, SmartScreen
 reputation or successful installation and update on a clean Windows machine.
 Production configuration, receipts, staged verification limits and two-hop update

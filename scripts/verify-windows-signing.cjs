@@ -5,16 +5,20 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { parse } = require('yaml');
-const { readSignature, assertExpectedSignature, hashFile, getWindowsSigningIdentity, isNsisUninstaller } = require('./windows-signing.cjs');
+const {
+  readSignature, assertExpectedSignature, hashFile, getWindowsSigningIdentity, isNsisUninstaller,
+  OPENCLAW_HELPER_PATHS, assertOpenClawHelperSignature,
+} = require('./windows-signing.cjs');
 
 async function verifyWindowsArtifacts(directory = 'release', options = {}) {
   const root = path.resolve(directory);
   const inspect = options.readSignature || readSignature;
   const identity = options.identity || getWindowsSigningIdentity();
   const results = [];
-  const verify = async (file, kind) => {
+  const checkCompanySignature = signature => assertExpectedSignature(signature, identity.publisherName, identity.thumbprint);
+  const verify = async (file, kind, check = checkCompanySignature) => {
     const signature = await inspect(file);
-    assertExpectedSignature(signature, identity.publisherName, identity.thumbprint);
+    check(signature);
     const result = { file: path.relative(root, file), kind, sha256: await hashFile(file), ...signature };
     results.push(result);
     return result;
@@ -42,6 +46,17 @@ async function verifyWindowsArtifacts(directory = 'release', options = {}) {
     const unpacked = name.endsWith('-arm64.exe') ? 'win-arm64-unpacked' : 'win-unpacked';
     const app = await verify(path.join(root, unpacked, 'ClawX.exe'), 'packaged-application');
     checkReceipt(app, item => item.file === 'ClawX.exe');
+    // afterPack recopies extension dependencies after the builder's signing hook.
+    for (const relative of OPENCLAW_HELPER_PATHS) {
+      const file = path.join(root, unpacked, relative);
+      try {
+        await fs.access(file);
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      await verify(file, 'upstream-security-helper', assertOpenClawHelperSignature);
+    }
     const update = parse(await fs.readFile(path.join(root, unpacked, 'resources/app-update.yml'), 'utf8'));
     if (!Array.isArray(update.publisherName) || !update.publisherName.includes(identity.publisherName)) {
       throw new Error('Packaged updater publisher does not match the signing policy.');

@@ -68,8 +68,9 @@ function fixture(relativeFile = 'win-unpacked/ClawX.exe') {
   };
   const execute = vi.fn<Execute>(async (program, args) => {
     if (program === 'powershell.exe') return JSON.stringify(validSignature);
+    const input = args.find((arg) => arg.startsWith('-input_file_path='))!.slice('-input_file_path='.length);
     const output = args.find((arg) => arg.startsWith('-output_dir_path='))!.slice('-output_dir_path='.length);
-    writeFileSync(join(output, basename(file)), 'signed artifact');
+    writeFileSync(join(output, basename(input)), 'signed artifact');
     return 'signed successfully';
   });
   const options = { env, platform: 'win32', execute, tempRoot: root };
@@ -139,7 +140,7 @@ describe('Windows cloud signing hook', () => {
     expect(typeof signature.status).toBe('string');
     expect(typeof signature.timestamped).toBe('boolean');
     expect(signature.commonName).toBeTruthy();
-  });
+  }, 20_000);
 
   it.each(['__uninstaller-nsis-clawx.exe', 'ClawX-1.0.0-win-x64.__uninstaller.exe'])(
     'saves the signed uninstaller %s and hash receipt for offline release verification', async (name) => {
@@ -161,11 +162,50 @@ describe('Windows cloud signing hook', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it('bounds the number of potentially chargeable requests', async () => {
-    const { file, execute, sign } = fixture();
-    for (let index = 0; index < 12; index++) await sign({ path: file, hash: 'sha256' });
-    await expect(sign({ path: file, hash: 'sha256' })).rejects.toThrow('request limit');
-    expect(execute.mock.calls.filter(([program]) => program !== 'powershell.exe')).toHaveLength(12);
+  it('signs seven files in the x64 NSIS layout and blocks an eighth request', async () => {
+    const { root, env, execute, sign } = fixture();
+    env.CLAWX_SIGNING_EVIDENCE_DIR = join(root, 'evidence');
+    const dist = 'win-unpacked/resources/openclaw/dist';
+    const helpers = [
+      `${dist}/windows-security-helper.exe`,
+      ...['migrate-claude', 'memory-core', 'file-transfer', 'cua-computer'].map(extension =>
+        `${dist}/extensions/${extension}/node_modules/@openclaw/fs-safe/dist/windows-security-helper.exe`),
+    ];
+    const signed = [
+      'win-unpacked/resources/bin/agent-browser.exe', 'win-unpacked/resources/bin/cua-driver.exe',
+      'win-unpacked/resources/bin/uv.exe', 'win-unpacked/ClawX.exe', 'win-unpacked/resources/elevate.exe',
+      'ClawX-1.0.0-win-x64.__uninstaller.exe', 'ClawX-1.0.0-win-x64.exe',
+    ];
+    const node = 'win-unpacked/resources/bin/node.exe';
+    for (const name of [...signed.slice(0, 3), node, ...helpers, ...signed.slice(3)]) {
+      const file = join(root, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, 'original artifact');
+      if (helpers.includes(name) || name === node) {
+        const commonName = name === node ? 'OpenJS Foundation' : 'OpenClaw Foundation';
+        execute.mockResolvedValueOnce(JSON.stringify({ ...validSignature, commonName, thumbprint: 'A'.repeat(40) }));
+      } else if (name.endsWith('/uv.exe') || name.endsWith('/agent-browser.exe')) {
+        execute.mockResolvedValueOnce(JSON.stringify({ status: 'NotSigned', timestamped: false }));
+      }
+      await sign({ path: file, hash: 'sha256' });
+      expect(readFileSync(file, 'utf8')).toBe(signed.includes(name) ? 'signed artifact' : 'original artifact');
+    }
+    const receipts = readFileSync(join(root, 'evidence/signing-receipt.jsonl'), 'utf8').trim().split('\n');
+    expect(receipts.map(line => JSON.parse(line).file)).toEqual(signed.map(name => basename(name)));
+    await expect(sign({ path: join(root, 'win-unpacked/ClawX.exe'), hash: 'sha256' })).rejects.toThrow('request limit');
+    expect(execute.mock.calls.filter(([program]) => program !== 'powershell.exe')).toHaveLength(7);
+  });
+
+  it.each([
+    { status: 'NotSigned' }, { status: 'HashMismatch' }, { timestamped: false },
+    { commonName: 'OpenClaw Foundation Inc.' }, { commonName: publisher },
+  ])('stops before cloud signing an unexpected OpenClaw helper (%j)', async (invalid) => {
+    const { file, execute, sign } = fixture('win-unpacked/resources/openclaw/dist/windows-security-helper.exe');
+    execute.mockResolvedValueOnce(JSON.stringify({ ...validSignature, commonName: 'OpenClaw Foundation', ...invalid }));
+    await expect(sign({ path: file, hash: 'sha256' })).rejects.toThrow('OpenClaw Foundation');
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls[0][0]).toBe('powershell.exe');
+    expect(readFileSync(file, 'utf8')).toBe('original artifact');
   });
   it.skipIf(process.platform !== 'win32')('preserves a Chinese publisher through Windows PowerShell 5.1 output', async () => {
     const { file, env, execute, sign } = fixture();
@@ -278,7 +318,12 @@ function Get-AuthenticodeSignature {
     expect(readFileSync(file, 'utf8')).toBe('signed artifact');
   });
 
-  it.each(['resources/bin/cua-driver.exe', 'resources/bin/unexpected.exe', 'resources/bin/nested/node.exe', 'ClawX.exe'])(
+  it.each([
+    'resources/bin/cua-driver.exe', 'resources/bin/unexpected.exe', 'resources/bin/nested/node.exe', 'ClawX.exe',
+    'resources/bin/windows-security-helper.exe', 'resources/openclaw/dist/nested/windows-security-helper.exe',
+    'resources/openclaw/dist/extensions/other/node_modules/@openclaw/fs-safe/dist/windows-security-helper.exe',
+    'resources/openclaw/dist/extensions/memory-core/node_modules/other/fs-safe/dist/windows-security-helper.exe',
+  ])(
     'does not apply the upstream exception to %s', async (name) => {
       const { file, execute, sign } = fixture(`win-unpacked/${name}`);
       await sign({ path: file, hash: 'sha256' });

@@ -48,6 +48,24 @@ describe('offline Windows release verification', () => {
     expect(JSON.parse(await readFile(path.join(root, 'signing-evidence/verification.json'), 'utf8')).installed).toBe(false);
   });
 
+  it('rechecks the upstream signature after extension dependencies are recopied without adding a cloud receipt', async () => {
+    const { root, options } = await fixture();
+    const file = path.join(root, 'win-unpacked/resources/openclaw/dist/extensions/memory-core',
+      'node_modules/@openclaw/fs-safe/dist/windows-security-helper.exe');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, 'upstream helper');
+    const report = await verifyWindowsArtifacts(root, {
+      readSignature: (input: string) => input === file
+        ? { status: 'Valid', commonName: 'OpenClaw Foundation', timestamped: true, thumbprint: 'A'.repeat(40) }
+        : options.readSignature(),
+    });
+    expect(report.files).toContainEqual(expect.objectContaining({
+      kind: 'upstream-security-helper', file: path.relative(root, file), commonName: 'OpenClaw Foundation',
+    }));
+    expect(report.cloudSignaturesRecorded).toBe(3);
+    await expect(verifyWindowsArtifacts(root, options)).rejects.toThrow('OpenClaw Foundation');
+  });
+
   it.each(['hash', 'size', 'top-level'])('rejects stale update %s after signing', async (field) => {
     const { root, manifest, options } = await fixture();
     if (field === 'hash') manifest.files[0].sha512 = 'unsigned hash';

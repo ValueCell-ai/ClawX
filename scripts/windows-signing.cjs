@@ -16,7 +16,13 @@ const SIGNING_IDENTITY = Object.freeze({
   publisherName: 'VALUECELL LIMITED',
   thumbprint: '7263061433E18E057460BDA1E99AC3C1D2C5C204',
 });
-const MAX_SIGNING_REQUESTS = 12;
+const MAX_SIGNING_REQUESTS = 7;
+const OPENCLAW_HELPER_PATHS = Object.freeze([
+  'resources/openclaw/dist/windows-security-helper.exe',
+  ...['cua-computer', 'file-transfer', 'memory-core', 'migrate-claude'].map(extension =>
+    `resources/openclaw/dist/extensions/${extension}/node_modules/@openclaw/fs-safe/dist/windows-security-helper.exe`),
+]);
+
 async function hashFile(file, algorithm = 'sha256', encoding = 'hex') {
   const hash = createHash(algorithm);
   for await (const chunk of createReadStream(file)) hash.update(chunk);
@@ -151,7 +157,19 @@ function assertExpectedSignature(signature, publisherName = SIGNING_IDENTITY.pub
   if (!signature.timestamped) throw new Error('Windows Authenticode signature has no trusted timestamp.');
 }
 
-function isUpstreamHelper(file) {
+function isOpenClawHelper(file) {
+  const normalized = file.replaceAll('\\', '/').toLowerCase();
+  return OPENCLAW_HELPER_PATHS.some(relative =>
+    normalized.endsWith('/win-unpacked/' + relative) || normalized.endsWith('/win-arm64-unpacked/' + relative));
+}
+
+function assertOpenClawHelperSignature(signature) {
+  if (signature.status !== 'Valid' || signature.commonName !== 'OpenClaw Foundation' || !signature.timestamped) {
+    throw new Error('windows-security-helper.exe requires a valid timestamped OpenClaw Foundation signature.');
+  }
+}
+
+function isBundledBinHelper(file) {
   // Only unchanged, known bundled helpers may retain their vendor identity.
   // In particular, never skip the app, an installer or an arbitrary signed EXE.
   // cua-driver.exe is intentionally excluded: its PE subsystem is patched.
@@ -185,13 +203,18 @@ function createWindowsSigner(options = {}) {
       throw new Error('Windows signing input file is missing or unreadable.');
     }
 
-    if (isUpstreamHelper(inputFile)) {
-      const existing = await readSignature(inputFile, env, execute);
-      if (existing.status === 'Valid' && existing.timestamped && typeof existing.commonName === 'string' && existing.commonName) return;
-    }
-
     let outputDirectory;
     try {
+      // Never replace an unexpected OpenClaw signature with the company identity.
+      if (isOpenClawHelper(inputFile)) {
+        assertOpenClawHelperSignature(await readSignature(inputFile, env, execute));
+        return;
+      }
+      if (isBundledBinHelper(inputFile)) {
+        const existing = await readSignature(inputFile, env, execute);
+        if (existing.status === 'Valid' && existing.timestamped && typeof existing.commonName === 'string' && existing.commonName) return;
+      }
+
       const originalSha256 = await hashFile(inputFile);
       outputDirectory = await fs.mkdtemp(path.join(options.tempRoot || tmpdir(), 'clawx-sign-'));
       const args = [
@@ -263,6 +286,8 @@ module.exports.isWindowsSigningEnabled = isWindowsSigningEnabled;
 module.exports.checkCli = checkCli;
 module.exports.readSignature = readSignature;
 module.exports.assertExpectedSignature = assertExpectedSignature;
+module.exports.OPENCLAW_HELPER_PATHS = OPENCLAW_HELPER_PATHS;
+module.exports.assertOpenClawHelperSignature = assertOpenClawHelperSignature;
 module.exports.SIGNING_IDENTITY = SIGNING_IDENTITY;
 module.exports.getWindowsSigningIdentity = getWindowsSigningIdentity;
 module.exports.MAX_SIGNING_REQUESTS = MAX_SIGNING_REQUESTS;

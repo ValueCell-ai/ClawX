@@ -46,6 +46,7 @@ acceptance:
   - PowerShell 7 module paths do not break Windows PowerShell Authenticode inspection.
   - Signed builds enable updater signature verification and publish metadata produced after signing.
   - Existing valid signatures on explicitly allowed helper executables are preserved, while application and installer publishers are verified.
+  - The current x64 layout requires seven eSigner requests. Only the five expected security helper paths retain a valid timestamped OpenClaw Foundation signature. Recheck staged copies and block an eighth request.
   - Public documentation describes release signing behavior and validation limits, without account secrets or enrollment documents.
   - Offline tests and schema checks report their limits; production issuance and paid signing require the user's service account.
 docs:
