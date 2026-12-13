@@ -116,7 +116,8 @@ test('shows transcript usage while excluding internal gateway entries', async ({
     for (const [sessionId, total] of [[ZERO_TOKEN_SESSION_ID, '0'], [NONZERO_TOKEN_SESSION_ID, '27']]) {
       const row = rows.filter({ has: page.getByText(sessionId, { exact: true }) });
       await expect(row.getByText('kimi-k2.6', { exact: true })).toBeVisible();
-      await expect(row.getByText(`kimi · ${TEST_AGENT_ID}`, { exact: true })).toBeVisible();
+      await expect(row.getByTestId('usage-provider-name')).toHaveText('kimi');
+      await expect(row.getByTestId('usage-agent')).toHaveText(TEST_AGENT_ID);
       await expect(row.locator('[data-total-value]')).toHaveText(total);
     }
     await expect(rows.filter({ hasText: GATEWAY_INJECTED_SESSION_ID })).toHaveCount(0);

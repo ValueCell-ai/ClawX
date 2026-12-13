@@ -204,8 +204,10 @@ test.describe('Markdown file preview', { tag: E2E_EXCLUSIVE_TAG }, () => {
       const codeLines = codeBody.locator('code > span');
       await expect(codeLines).toHaveCount(3);
       await expect(codeLines.first()).toHaveCSS('display', 'block');
-      const lineTops = await codeLines.evaluateAll((lines) => lines.map((line) => line.getBoundingClientRect().top));
-      expect(new Set(lineTops).size).toBe(3);
+      // Highlighting can replace the spans between style and geometry reads.
+      await expect.poll(() => codeLines.evaluateAll(lines =>
+        new Set(lines.map(line => line.getBoundingClientRect().top)).size,
+      )).toBe(3);
 
       const mermaidBlock = preview.locator('[data-streamdown="code-block"][data-language="mermaid"]');
       await expect(mermaidBlock).toContainText('graph TD');

@@ -96,7 +96,8 @@ test.describe('Workspace panel refinement', { tag: E2E_EXCLUSIVE_TAG }, () => {
         });
         expect(Math.abs(alignment.top)).toBeLessThanOrEqual(1);
         expect(alignment.height).toBeLessThanOrEqual(44);
-        await expect(fileHeader.getByTestId('file-preview-directory')).toHaveText(`${fixture.workspaceDir}/nested/`);
+        // The workspace reader displays and copies a slash-normalized path on every OS.
+        await expect(fileHeader.getByTestId('file-preview-directory')).toHaveText(`${fixture.workspaceDir.replaceAll('\\', '/')}/nested/`);
         await expect(fileName).toHaveText('summary.md');
         const pathLayout = await fileHeader.evaluate(header => {
           const directory = header.querySelector('[data-testid="file-preview-directory"]')!;
@@ -186,7 +187,7 @@ test.describe('Workspace panel refinement', { tag: E2E_EXCLUSIVE_TAG }, () => {
         if (locale.language === 'en') {
           await panel.getByTestId('file-preview-actions').click();
           await page.getByRole('menuitem', { name: 'Copy path', exact: true }).click();
-          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readmePath);
+          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(readmePath.replaceAll('\\', '/'));
           await panel.getByTestId('file-preview-actions').click();
           await page.getByRole('menuitem', { name: 'Reveal in file manager', exact: true }).click();
           await expect.poll(async () => (await fixture.getHostInvocations()).filter(call => call.module === 'files' && call.action === 'revealWorkspaceFile').length).toBe(1);

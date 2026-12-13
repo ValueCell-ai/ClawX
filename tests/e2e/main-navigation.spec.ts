@@ -114,6 +114,7 @@ test.describe('ClawX main navigation without setup flow', () => {
         }
 
         await expect(brand).toHaveAccessibleName('ClawX');
+        const expandedWidth = await sidebar.evaluate(element => element.style.width);
         await expect(wordmark).toBeVisible();
         // A visible mask container can still be blank if its shipped asset fails
         // to load. Check the actual asset in the Electron renderer too.
@@ -149,6 +150,7 @@ test.describe('ClawX main navigation without setup flow', () => {
         await toggle.focus();
         await page.keyboard.press('Enter');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(sidebar).toHaveCSS('width', expandedWidth);
         await expect(wordmark).toBeVisible();
         await expect(page).toHaveURL(/#\/$/);
       }

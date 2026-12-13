@@ -142,13 +142,14 @@ test.describe('ClawX voice dictation', () => {
         await expect.poll(() => dialog.evaluate((element) => {
           const bounds = element.getBoundingClientRect();
           const style = getComputedStyle(element);
+          const content = getComputedStyle(element.querySelector('.clawx-scroll-fade')!);
           return {
             bounded: bounds.width <= 560 && bounds.width <= innerWidth - 32,
             centered: Math.abs(bounds.x + bounds.width / 2 - innerWidth / 2) < 2
               && Math.abs(bounds.y + bounds.height / 2 - innerHeight / 2) < 2,
             withinViewport: bounds.top >= 16 && bounds.bottom <= innerHeight - 16,
-            padded: parseFloat(style.paddingLeft) >= 24 && parseFloat(style.paddingRight) >= 24
-              && parseFloat(style.paddingTop) >= 24 && parseFloat(style.paddingBottom) >= 24,
+            padded: parseFloat(content.paddingLeft) >= 24 && parseFloat(content.paddingRight) >= 24
+              && parseFloat(content.paddingTop) >= 24 && parseFloat(content.paddingBottom) >= 24,
             rounded: parseFloat(style.borderTopLeftRadius) >= 8,
           };
         })).toEqual({ bounded: true, centered: true, withinViewport: true, padded: true, rounded: true });
