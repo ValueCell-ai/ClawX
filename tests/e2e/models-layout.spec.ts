@@ -2,6 +2,7 @@ import { I18N_RESOURCES } from '../../shared/i18n/resources';
 import type { Locator } from '@playwright/test';
 import { navigateToSection } from './fixtures/navigation';
 import { expectQuietFieldFocus } from './fixtures/field-focus';
+import { showTooltip } from './fixtures/floating-ui';
 import { closeElectronApp, expect, getRecordedHostInvocations, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
 function stableKey(value: unknown): string {
@@ -319,8 +320,7 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       const modelInventory = card.getByTestId(`provider-model-${accountId}`);
       await expect(modelInventory.getByRole('listitem')).toHaveText(['model-alpha', 'model-beta', '+1']);
       await expect(modelInventory.locator('[data-model-icon]')).toHaveCount(2);
-      await modelInventory.getByText('+1', { exact: true }).hover();
-      await expect(page.getByRole('tooltip')).toContainText('gpt-5.5');
+      await showTooltip(modelInventory.getByText('+1', { exact: true }), page.getByRole('tooltip').filter({ hasText: 'gpt-5.5' }));
       // Move through the gap so the hoverable tooltip can observe the pointer leaving its safe area.
       const headingBox = await page.getByTestId('models-page-title').boundingBox();
       await page.mouse.move(headingBox!.x + headingBox!.width / 2, headingBox!.y + headingBox!.height / 2, { steps: 8 });
@@ -340,14 +340,11 @@ for (const language of ['en', 'zh', 'ja', 'ru'] as const) {
       await expect(editTrigger).toHaveAccessibleName(text.settings.aiProviders.card.editKey);
       await expect(deleteTrigger).toHaveAccessibleName(text.settings.aiProviders.card.delete);
       const title = page.getByTestId('models-page-title');
-      await title.hover();
-      await editTrigger.hover();
       const editTooltip = page.getByRole('tooltip', { name: text.settings.aiProviders.card.editKey, exact: true });
-      await expect(editTooltip).toBeVisible();
+      await showTooltip(editTrigger, editTooltip);
       await title.hover();
       await expect(editTooltip).toBeHidden();
-      await deleteTrigger.hover();
-      await expect(page.getByRole('tooltip', { name: text.settings.aiProviders.card.delete, exact: true })).toBeVisible();
+      await showTooltip(deleteTrigger, page.getByRole('tooltip', { name: text.settings.aiProviders.card.delete, exact: true }));
       await editTrigger.focus();
       await editTrigger.press('Enter');
       await expect(edit).toHaveAccessibleName(text.settings.modelManagement.editService);

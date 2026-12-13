@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import { showTooltip } from './fixtures/floating-ui';
 import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
 const workspace = '/workspace';
@@ -46,16 +46,6 @@ test('shows channel icons with unclipped names and preserves session selection',
     });
 
     const page = await getStableWindow(app);
-    // Another Electron window can take focus during the tooltip delay.
-    // Re-enter the target when this happens instead of waiting on a lost hover.
-    const showTooltip = async (trigger: Locator, tooltip: Locator) => {
-      await trigger.scrollIntoViewIfNeeded();
-      await expect(async () => {
-        await page.mouse.move(600, 100);
-        await trigger.hover();
-        await expect(tooltip).toBeVisible({ timeout: 2_000 });
-      }).toPass({ timeout: 8_000 });
-    };
     await page.reload();
     const weixin = page.getByTestId(`sidebar-session-channel-${cases[0].key}`);
     const wechat = page.getByTestId(`sidebar-session-channel-${cases[1].key}`);

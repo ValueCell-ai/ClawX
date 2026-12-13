@@ -232,6 +232,8 @@ test.describe('Workspace panel refinement', { tag: E2E_EXCLUSIVE_TAG }, () => {
         await maximize.press('Enter');
         await expect(maximize).toHaveAccessibleName(locale.maximize);
         await expect.poll(async () => (await aside.boundingBox())!.width).toBeCloseTo(drawerWidth, 0);
+        // The keyboard-triggered tooltip owns Escape until its exit animation unmounts it.
+        await expect(panel.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('artifact-panel-aside')).toHaveCount(0);
         await expect(page.getByTestId('chat-toolbar-workspace')).toBeFocused();
