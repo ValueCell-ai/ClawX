@@ -56,6 +56,7 @@
       "advancedConfig": "Расширенная конфигурация",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "Оставьте пустым для значения по умолчанию",
+      "fallbackScope": "Резервные модели можно настроить только для сервиса, предоставляющего модель чата OpenClaw по умолчанию.",
       "fallbackProviders": "Резервные провайдеры",
       "fallbackModelIds": "ID резервных моделей",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",

@@ -259,19 +259,25 @@ test.describe('ClawX provider lifecycle', () => {
         _invokeHandlers: Map<string, (event: unknown, request: unknown) => Promise<unknown>>;
       })._invokeHandlers;
       const original = handlers.get('host:invoke')!;
-      const state = { modelId: '', codes: 0, cancellations: 0 };
+      const state = { modelId: '', codes: 0, cancellations: 0, defaultWrites: 0 };
       (globalThis as typeof globalThis & { providerOAuthE2E?: typeof state }).providerOAuthE2E = state;
       ipcMain.removeHandler('host:invoke');
       ipcMain.handle('host:invoke', async (event, request: {
-        id: string; module: string; action: string; payload?: { provider?: string; modelId?: string };
+        id: string; module: string; action: string; payload?: { provider?: string; modelId?: string; accountId?: string };
       }) => {
         if (request.module !== 'providers') return original(event, request);
         if (request.action === 'requestOAuth') {
           state.modelId = request.payload?.modelId ?? '';
           const provider = request.payload?.provider;
+          if (state.cancellations === 2) {
+            BrowserWindow.getAllWindows()[0].webContents.send('oauth:success', { provider, accountId: request.payload?.accountId });
+            return { id: request.id, ok: true, data: { success: true } };
+          }
           BrowserWindow.getAllWindows()[0].webContents.send('oauth:code', provider === 'openai'
             ? { provider, mode: 'manual', authorizationUrl: 'https://example.invalid/oauth' }
             : { provider, verificationUri: 'https://example.invalid/oauth', userCode: 'TEST-CODE', expiresIn: 300 });
+        } else if (['setDefaultAccount', 'setDefaultModel', 'setDefault'].includes(request.action)) {
+          state.defaultWrites += 1;
         } else if (request.action === 'submitOAuth') {
           state.codes += 1;
         } else if (request.action === 'cancelOAuth') {
@@ -294,7 +300,7 @@ test.describe('ClawX provider lifecycle', () => {
     const cancel = footer.getByRole('button', { name: 'Cancel', exact: true });
     const snapshot = () => electronApp.evaluate(() => (
       (globalThis as typeof globalThis & {
-        providerOAuthE2E?: { modelId: string; codes: number; cancellations: number };
+        providerOAuthE2E?: { modelId: string; codes: number; cancellations: number; defaultWrites: number };
       }).providerOAuthE2E
     ));
 
@@ -310,7 +316,7 @@ test.describe('ClawX provider lifecycle', () => {
     await expect(submitCode).toBeDisabled();
     await dialog.getByRole('textbox', { name: 'Paste callback URL or code' }).fill('fixture-code');
     await submitCode.click();
-    await expect.poll(snapshot).toEqual({ modelId: 'my-oauth-model', codes: 1, cancellations: 0 });
+    await expect.poll(snapshot).toEqual({ modelId: 'my-oauth-model', codes: 1, cancellations: 0, defaultWrites: 0 });
     await cancel.click();
     await keyMode.click();
     await expect(keyInput).toHaveValue('sk-fixture');
@@ -326,7 +332,12 @@ test.describe('ClawX provider lifecycle', () => {
     await expect(footer.getByTestId('add-provider-oauth-open-login')).toBeVisible();
     await cancel.click();
     await expect(keyMode).toBeEnabled();
-    await expect.poll(snapshot).toEqual({ modelId: 'MiniMax-M3', codes: 1, cancellations: 2 });
+    await expect.poll(snapshot).toEqual({ modelId: 'MiniMax-M3', codes: 1, cancellations: 2, defaultWrites: 0 });
+
+    await footer.getByTestId('add-provider-oauth-login-button').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('providers-empty-state')).toBeVisible();
+    expect((await snapshot())?.defaultWrites).toBe(0);
   });
 
   test('only exposes TokenDance setup in Chinese and cancels it when the dialog closes', async ({ electronApp, page }) => {

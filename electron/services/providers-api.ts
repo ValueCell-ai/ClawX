@@ -250,12 +250,23 @@ async function updateProviderWithKey(payload: ProviderPayload<'updateWithKey'>, 
   const previousKey = await providerService._getProviderApiKeyInternal(providerId);
   const previousOck = getOpenClawProviderKey(existing.type, providerId);
 
+  const nextConfig: ProviderConfig = {
+    ...existing,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+  const fallbacksChanged = updates.fallbackModels !== undefined || updates.fallbackProviderIds !== undefined;
+  if (fallbacksChanged) {
+    // A rejected policy edit must not enter legacy key rollback. OAuth accounts
+    // have no previous API key and rollback would remove their provider.
+    try {
+      await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager, { previousFallbackConfig: existing });
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  }
+
   try {
-    const nextConfig: ProviderConfig = {
-      ...existing,
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
     const ock = getOpenClawProviderKey(nextConfig.type, providerId);
     await providerService._saveProviderInternal(nextConfig);
 
@@ -270,9 +281,9 @@ async function updateProviderWithKey(payload: ProviderPayload<'updateWithKey'>, 
       }
     }
 
-    await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager, {
-      fallbacksChanged: updates.fallbackModels !== undefined || updates.fallbackProviderIds !== undefined,
-    });
+    if (!fallbacksChanged) {
+      await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager);
+    }
     return { success: true };
   } catch (error) {
     try {
@@ -350,10 +361,19 @@ async function updateAccount(payload: ProviderPayload<'updateAccount'>, gatewayM
     if (!hasPatchChanges && apiKey === undefined) {
       return { success: true, noChange: true, account: existing };
     }
+    const fallbacksChanged = updates.fallbackModels !== undefined || updates.fallbackAccountIds !== undefined;
+    // Confirm the runtime still owns this service's fallback chain before caching
+    // the new policy. A rejected edit must remain retryable with the same values.
+    if (fallbacksChanged) {
+      await syncUpdatedProviderToRuntime(
+        providerAccountToConfig({ ...existing, ...updates, id: accountId }), apiKey, gatewayManager,
+        { previousFallbackConfig: providerAccountToConfig(existing) },
+      );
+    }
     const account = await providerService.updateAccount(accountId, updates, apiKey);
-    await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager, {
-      fallbacksChanged: updates.fallbackModels !== undefined || updates.fallbackAccountIds !== undefined,
-    });
+    if (!fallbacksChanged) {
+      await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager);
+    }
     return { success: true, account };
   } catch (error) {
     return { success: false, error: String(error) };

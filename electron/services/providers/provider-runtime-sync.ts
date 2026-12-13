@@ -1,8 +1,8 @@
 import type { GatewayManager } from '../../gateway/manager';
-import { getProviderAccount, listProviderAccounts } from './provider-store';
+import { getProviderAccount, listProviderAccounts, providerAccountToConfig } from './provider-store';
 import { getProviderSecret } from '../secrets/secret-store';
 import type { ProviderConfig } from '../../utils/secure-storage';
-import { getAllProviders, getApiKey, getDefaultProvider, getProvider } from '../../utils/secure-storage';
+import { getAllProviders, getApiKey, getProvider } from '../../utils/secure-storage';
 import { getProviderConfig, getProviderDefaultModel } from '../../utils/provider-registry';
 import {
   ensureAnthropicMessagesModelMaxTokens,
@@ -17,6 +17,7 @@ import {
   setOpenClawDefaultModel,
   setOpenClawDefaultModelWithOverride,
   syncProviderConfigToOpenClaw,
+  type ServiceFallbackEdit,
   updateAgentModelProvider,
   updateSingleAgentModelProvider,
   getProviderApiKeyFromOpenClaw,
@@ -45,6 +46,8 @@ type RuntimeProviderSyncContext = {
   runtimeProviderKey: string;
   meta: ReturnType<typeof getProviderConfig>;
   api: string;
+  openAiOAuth: boolean;
+  miniMaxOAuth: boolean;
 };
 
 function normalizeProviderBaseUrl(
@@ -164,9 +167,7 @@ export function getProviderModelRef(config: ProviderConfig): string | undefined 
     : `${providerKey}/${defaultModel}`;
 }
 
-export async function getProviderFallbackModelRefs(config: ProviderConfig): Promise<string[]> {
-  const allProviders = await getAllProviders();
-  const providerMap = new Map(allProviders.map((provider) => [provider.id, provider]));
+function getProviderFallbackModelRefs(config: ProviderConfig, providerMap: Map<string, ProviderConfig>): string[] {
   const seen = new Set<string>();
   const results: string[] = [];
   const providerKey = getOpenClawProviderKey(config.type, config.id);
@@ -295,30 +296,34 @@ async function syncProviderSecretToRuntime(
 }
 
 async function resolveRuntimeSyncContext(config: ProviderConfig): Promise<RuntimeProviderSyncContext | null> {
-  const runtimeProviderKey = await resolveRuntimeProviderKey(config);
+  const account = await getProviderAccount(config.id);
+  const runtimeProviderKey = getOpenClawProviderKey(config.type, config.id);
+  const openAiOAuth = runtimeProviderKey === OPENAI_OAUTH_RUNTIME_PROVIDER && account?.authMode === 'oauth_browser';
+  const miniMaxOAuth = runtimeProviderKey === 'minimax-portal' && account?.authMode === 'oauth_device';
   const meta = getProviderConfig(config.type);
-  const api = config.apiProtocol || (isUnregisteredProviderType(config.type) ? 'openai-completions' : meta?.api);
-  if (!api) {
-    return null;
-  }
+  const api = openAiOAuth
+    ? OPENAI_CODEX_OAUTH_PROVIDER_CONFIG.api
+    : config.apiProtocol || (isUnregisteredProviderType(config.type) ? 'openai-completions' : meta?.api);
+  if (!api) return null;
 
-  return {
-    runtimeProviderKey,
-    meta,
-    api,
-  };
+  return { runtimeProviderKey, meta, api, openAiOAuth, miniMaxOAuth };
 }
 
 async function syncRuntimeProviderConfig(
   config: ProviderConfig,
   context: RuntimeProviderSyncContext,
+  fallbackEdit?: ServiceFallbackEdit,
 ): Promise<void> {
   const modelId = normalizeRuntimeModelId(context.runtimeProviderKey, config.model);
   await syncProviderConfigToOpenClaw(context.runtimeProviderKey, modelId, {
-    baseUrl: normalizeProviderBaseUrl(config, config.baseUrl || context.meta?.baseUrl, context.api),
+    baseUrl: context.openAiOAuth
+      ? OPENAI_CODEX_OAUTH_PROVIDER_CONFIG.baseUrl
+      : normalizeProviderBaseUrl(config, config.baseUrl || context.meta?.baseUrl, context.api),
     api: context.api,
-    apiKeyEnv: context.meta?.apiKeyEnv,
+    apiKeyEnv: context.openAiOAuth ? undefined : context.miniMaxOAuth ? 'minimax-oauth' : context.meta?.apiKeyEnv,
+    authHeader: context.miniMaxOAuth || undefined,
     headers: resolveProviderHeaders(config, context.meta),
+    ...(fallbackEdit ? { fallbackEdit } : {}),
   });
 }
 
@@ -348,14 +353,18 @@ async function syncCustomProviderAgentModel(
 async function syncProviderToRuntime(
   config: ProviderConfig,
   apiKey: string | undefined,
+  fallbackEdit?: ServiceFallbackEdit,
 ): Promise<RuntimeProviderSyncContext | null> {
   const context = await resolveRuntimeSyncContext(config);
   if (!context) {
+    if (fallbackEdit) throw new Error('FALLBACK_SCOPE_CHANGED');
     return null;
   }
 
+  // A stale fallback editor must be rejected before replacing credentials.
+  if (fallbackEdit) await syncRuntimeProviderConfig(config, context, fallbackEdit);
   await syncProviderSecretToRuntime(config, context.runtimeProviderKey, apiKey);
-  await syncRuntimeProviderConfig(config, context);
+  if (!fallbackEdit) await syncRuntimeProviderConfig(config, context);
   await syncCustomProviderAgentModel(config, context.runtimeProviderKey, apiKey);
   return context;
 }
@@ -552,47 +561,29 @@ export async function syncUpdatedProviderToRuntime(
   config: ProviderConfig,
   apiKey: string | undefined,
   _gatewayManager?: GatewayManager,
-  options?: { fallbacksChanged?: boolean },
+  options?: { previousFallbackConfig?: ProviderConfig },
 ): Promise<void> {
-  const context = await syncProviderToRuntime(config, apiKey);
-  if (!context) {
-    return;
-  }
-
-  const ock = context.runtimeProviderKey;
-
-  const defaultProviderId = await getDefaultProvider();
-  const isDefaultProvider = defaultProviderId === config.id;
-  if (isDefaultProvider) {
-    // Only an explicit fallback edit may replace the native chain. Renames,
-    // credential changes and other service edits preserve existing policies.
-    const fallbackModels = options?.fallbacksChanged
-      ? await getProviderFallbackModelRefs(config)
-      : undefined;
-    const selectedModelId = normalizeRuntimeModelId(ock, config.model);
-    const modelOverride = selectedModelId ? `${ock}/${selectedModelId}` : undefined;
-    if (!isUnregisteredProviderType(config.type)) {
-      if (shouldUseExplicitDefaultOverride(config, ock)) {
-        await setOpenClawDefaultModelWithOverride(ock, modelOverride, {
-          baseUrl: normalizeProviderBaseUrl(config, config.baseUrl || context.meta?.baseUrl, context.api),
-          api: context.api,
-          apiKeyEnv: context.meta?.apiKeyEnv,
-          headers: resolveProviderHeaders(config, context.meta),
-        }, fallbackModels);
-      } else {
-        await setOpenClawDefaultModel(ock, modelOverride, fallbackModels);
+  let fallbackEdit: ServiceFallbackEdit | undefined;
+  if (options?.previousFallbackConfig) {
+    // A legacy provider map can coexist with newer accounts. Include both,
+    // preferring the current account model over the old cached provider.
+    const providers = new Map((await getAllProviders()).map(provider => [provider.id, provider]));
+    for (const account of await listProviderAccounts()) {
+      const candidate = providerAccountToConfig(account);
+      if (account.authMode === 'oauth_browser' && account.vendorId === 'openai') {
+        candidate.model = candidate.model?.replace(/^openai-codex\//, 'openai/');
       }
-    } else {
-      await setOpenClawDefaultModelWithOverride(ock, modelOverride, {
-        baseUrl: normalizeProviderBaseUrl(config, config.baseUrl, config.apiProtocol || 'openai-completions'),
-        api: config.apiProtocol || 'openai-completions',
-        headers: config.headers,
-      }, fallbackModels);
+      providers.set(account.id, candidate);
     }
+    fallbackEdit = {
+      previous: getProviderFallbackModelRefs(options.previousFallbackConfig, providers),
+      next: getProviderFallbackModelRefs(config, providers),
+    };
   }
 
-  await syncAgentModelsToRuntime();
-
+  // Ordinary account edits register provider details only. The native primary
+  // is changed exclusively by explicit default-selection operations.
+  if (await syncProviderToRuntime(config, apiKey, fallbackEdit)) await syncAgentModelsToRuntime();
 }
 
 export async function syncDeletedProviderToRuntime(

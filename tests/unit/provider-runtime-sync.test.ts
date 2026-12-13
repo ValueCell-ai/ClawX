@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@electron/services/providers/provider-store', () => ({
   getProviderAccount: mocks.getProviderAccount,
   listProviderAccounts: mocks.listProviderAccounts,
+  providerAccountToConfig: (account: { vendorId: string }) => ({ ...account, type: account.vendorId }),
 }));
 
 vi.mock('@electron/services/secrets/secret-store', () => ({
@@ -363,15 +364,23 @@ describe('provider-runtime-sync config delivery', () => {
       'openai',
       'gpt-5.6',
       expect.objectContaining({
-        api: 'openai-responses',
-        baseUrl: 'https://api.openai.com/v1',
+        api: 'openai-chatgpt-responses',
+        baseUrl: 'https://chatgpt.com/backend-api/codex',
+        apiKeyEnv: undefined,
       }),
     );
-    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith(
-      'openai',
-      'openai/gpt-5.6',
-      undefined,
-    );
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+  });
+
+  it('retains device OAuth credentials when editing MiniMax fallbacks', async () => {
+    const account = createProvider({ id: 'mini', type: 'minimax-portal-cn', model: 'm3' });
+    mocks.getProviderAccount.mockResolvedValue({ authMode: 'oauth_device' });
+    mocks.getProviderConfig.mockReturnValue({ baseUrl: 'https://api.minimaxi.com/anthropic', api: 'anthropic-messages', apiKeyEnv: 'MINIMAX_API_KEY' });
+    await syncUpdatedProviderToRuntime({ ...account, fallbackModels: ['backup'] }, undefined, undefined, { previousFallbackConfig: account });
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('minimax-portal', 'm3', expect.objectContaining({
+      authHeader: true, apiKeyEnv: 'minimax-oauth', fallbackEdit: { previous: [], next: ['minimax-portal/backup'] },
+    }));
   });
 
   it('forces ClawX attribution onto TokenDance global and agent provider configs', async () => {
@@ -552,7 +561,7 @@ describe('provider-runtime-sync config delivery', () => {
       undefined,
     );
   });
-  it('syncs updated Ollama provider as default with correct override config', async () => {
+  it('registers an edited Ollama account without changing the native primary', async () => {
     const ollamaProvider = createProvider({
       id: 'ollamafd',
       type: 'ollama',
@@ -568,16 +577,15 @@ describe('provider-runtime-sync config delivery', () => {
     const gateway = createGateway('running');
     await syncUpdatedProviderToRuntime(ollamaProvider, undefined, gateway as GatewayManager);
 
-    // Should use the custom/ollama branch with explicit override
-    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith(
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith(
       'ollama-ollamafd',
-      'ollama-ollamafd/qwen3:30b',
+      'qwen3:30b',
       expect.objectContaining({
         baseUrl: 'http://localhost:11434/v1',
         api: 'openai-completions',
       }),
-      undefined,
     );
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
     // Should NOT call the non-override path
     expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
     expectNoGatewayLifecycleCalls(gateway);
@@ -614,51 +622,49 @@ describe('provider-runtime-sync config delivery', () => {
       fallbackProviderIds: ['legacy-account'],
     }), undefined);
 
-    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', undefined);
-  });
-
-  it('applies an explicitly edited default-service chain with same-provider models before cross-provider models', async () => {
-    const provider = createProvider({
-      fallbackModels: [' kimi-backup ', 'moonshot/kimi-backup', 'kimi-secondary'],
-      fallbackProviderIds: ['backup', 'missing-account', 'moonshot'],
-    });
-    mocks.getAllProviders.mockResolvedValue([
-      provider,
-      createProvider({ id: 'backup', type: 'custom', model: 'backup-model' }),
-    ]);
-
-    await syncUpdatedProviderToRuntime(provider, undefined, undefined, { fallbacksChanged: true });
-
-    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', [
-      'moonshot/kimi-backup', 'moonshot/kimi-secondary', 'custom-backup/backup-model',
-    ]);
-  });
-
-  it('allows explicitly clearing the default service fallback chain', async () => {
-    await syncUpdatedProviderToRuntime(createProvider({ fallbackModels: [], fallbackProviderIds: [] }),
-      undefined, undefined, { fallbacksChanged: true });
-
-    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith('moonshot', 'moonshot/kimi-k2.6', []);
-  });
-
-  it('does not replace the global chain when editing a non-default service', async () => {
-    mocks.getDefaultProvider.mockResolvedValue('another-service');
-
-    await syncUpdatedProviderToRuntime(createProvider({ fallbackModels: ['kimi-backup'] }),
-      undefined, undefined, { fallbacksChanged: true });
-
+    expect(mocks.syncProviderConfigToOpenClaw.mock.calls[0][2]).not.toHaveProperty('fallbackEdit');
     expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
     expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
   });
 
-  it('applies edited fallbacks for a custom default service through its explicit runtime override', async () => {
-    const provider = createProvider({ id: 'custom-12345678', type: 'custom', model: 'alpha', fallbackModels: ['beta'], baseUrl: 'https://example.com/v1' });
-    mocks.getDefaultProvider.mockResolvedValue(provider.id);
+  it('resolves explicit fallback edits from both current and legacy accounts without setting a primary', async () => {
+    const provider = createProvider({
+      fallbackModels: [' kimi-backup ', 'moonshot/kimi-backup', 'kimi-secondary'],
+      fallbackProviderIds: ['backup', 'other', 'codex', 'missing-account', 'moonshot'],
+    });
+    mocks.getDefaultProvider.mockResolvedValue(undefined);
+    mocks.getAllProviders.mockResolvedValue([
+      provider,
+      createProvider({ id: 'backup', type: 'custom', model: 'backup-model' }),
+    ]);
+    mocks.listProviderAccounts.mockResolvedValue([
+      { id: 'other', vendorId: 'zai-global', model: 'glm' },
+      { id: 'codex', authMode: 'oauth_browser', vendorId: 'openai', model: 'openai-codex/gpt-5' },
+    ]);
 
-    await syncUpdatedProviderToRuntime(provider, undefined, undefined, { fallbacksChanged: true });
+    await syncUpdatedProviderToRuntime(provider, undefined, undefined, {
+      previousFallbackConfig: createProvider({ fallbackModels: ['old'] }),
+    });
 
-    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith(
-      'custom-12345678', 'custom-12345678/alpha', expect.objectContaining({ baseUrl: provider.baseUrl }), ['custom-12345678/beta'],
-    );
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('moonshot', 'kimi-k2.6', expect.objectContaining({
+      fallbackEdit: {
+        previous: ['moonshot/old'],
+        next: ['moonshot/kimi-backup', 'moonshot/kimi-secondary', 'custom-backup/backup-model', 'zai/glm', 'openai/gpt-5'],
+      },
+    }));
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+  });
+
+  it('applies an explicit clear even when the account preference refers to another provider', async () => {
+    mocks.getDefaultProvider.mockResolvedValue('another-service');
+    const provider = createProvider({ id: 'custom-12345678', type: 'custom', model: 'alpha', baseUrl: 'https://example.com/v1' });
+    await syncUpdatedProviderToRuntime({ ...provider, fallbackModels: [] }, undefined, undefined, {
+      previousFallbackConfig: { ...provider, fallbackModels: ['beta'] },
+    });
+
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('custom-12345678', 'alpha', expect.objectContaining({
+      fallbackEdit: { previous: ['custom-12345678/beta'], next: [] },
+    }));
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
   });
 });

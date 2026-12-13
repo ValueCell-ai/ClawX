@@ -46,7 +46,14 @@ expose their default model without global or per-assistant fallback editors.
 Preserve existing provider settings and native global/assistant chains, including
 unknown references and explicitly empty chains. Update the default service's
 native fallback chain only when its fallback settings are explicitly edited.
-Unrelated service edits and OAuth setup preserve the native fallback chain.
+Resolve the fallback owner from the explicit OpenClaw default chat model.
+If no service owns that default, explain the limitation instead of displaying
+editable fallback controls. Recheck ownership during the native write and retain
+references outside the account's settings. Unrelated service edits and OAuth
+setup preserve both the native primary and the fallback chain. Register OAuth
+models and their authentication protocol without selecting the account.
+Keep the bundled OpenClaw implicit chat resolver from selecting the ClawX
+image-only relay, including when that relay was registered before chat services.
 Explicit task model selection retains OpenClaw's strict selection policy.
 
 Add and edit forms share dialog and connection-field patterns. Retain existing validation,

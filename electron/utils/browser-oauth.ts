@@ -16,7 +16,7 @@ import {
   OPENAI_CODEX_OAUTH_PROVIDER_CONFIG,
   saveOAuthTokenToOpenClaw,
   saveProviderKeyToOpenClaw,
-  setOpenClawDefaultModelWithOverride,
+  syncProviderConfigToOpenClaw,
 } from './openclaw-auth';
 
 // Google was removed: OpenClaw's `google-gemini-cli` OAuth integration is an
@@ -213,16 +213,7 @@ export class BrowserOAuthManager extends EventEmitter {
     const oauthTokenEmail = typeof token.email === 'string' ? token.email : undefined;
     const oauthTokenSubject = typeof token.accountId === 'string' ? token.accountId : undefined;
 
-    const normalizedExistingModel = (() => {
-      const value = existing?.model?.trim();
-      if (!value) return undefined;
-      if (value.startsWith('openai/') || value.startsWith('openai-codex/')) {
-        return value.split('/').pop();
-      }
-      return value.includes('/') ? value.split('/').pop() : value;
-    })();
-
-    const modelId = requestedModel?.replace(/^openai(?:-codex)?\//, '') || normalizedExistingModel || defaultModel;
+    const modelId = (requestedModel || existing?.model?.trim())?.replace(/^openai(?:-codex)?\//, '') || defaultModel;
     const nextAccount = await providerService.createAccount({
       id: accountId,
       vendorId: providerType,
@@ -268,16 +259,16 @@ export class BrowserOAuthManager extends EventEmitter {
 
     const modelRef = `${runtimeProviderId}/${modelId}`;
     try {
-      await setOpenClawDefaultModelWithOverride(
+      await syncProviderConfigToOpenClaw(
         runtimeProviderId,
-        modelRef,
+        modelId,
         {
           baseUrl: OPENAI_CODEX_OAUTH_PROVIDER_CONFIG.baseUrl,
           api: OPENAI_CODEX_OAUTH_PROVIDER_CONFIG.api,
         },
       );
       await ensureOpenClawProviderAgentRuntimePins();
-      logger.info(`[BrowserOAuth] Registered ${runtimeProviderId} in openclaw.json (default model: ${modelRef})`);
+      logger.info(`[BrowserOAuth] Registered ${runtimeProviderId} in openclaw.json (model: ${modelRef})`);
     } catch (err) {
       logger.warn('[BrowserOAuth] Failed to register OpenAI OAuth provider in openclaw.json:', err);
       throw err;
@@ -333,22 +324,16 @@ export class BrowserOAuthManager extends EventEmitter {
     await saveProviderKeyToOpenClaw(providerType, token.apiKey);
     if (!this.ownsFlow(flowId, signal)) return;
 
-    await setOpenClawDefaultModelWithOverride(
+    await syncProviderConfigToOpenClaw(
       providerType,
-      `${providerType}/${model}`,
+      model,
       {
         baseUrl: TOKENDANCE_GATEWAY_BASE_URL,
         api: 'openai-completions',
         apiKeyEnv: 'TOKENDANCE_API_KEY',
-        headers: TOKENDANCE_APP_HEADER,
+        headers,
       },
     );
-    if (!this.ownsFlow(flowId, signal)) return;
-
-    // OAuth already made this model the OpenClaw default. Persist the matching
-    // account default before notifying Renderer so its follow-up selection is
-    // a cheap no-op instead of another full runtime synchronization.
-    await providerService.setDefaultAccount(nextAccount.id);
     if (!this.ownsFlow(flowId, signal)) return;
 
     logger.info(

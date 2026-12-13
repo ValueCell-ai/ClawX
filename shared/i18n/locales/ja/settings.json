@@ -56,6 +56,7 @@
       "advancedConfig": "詳細設定",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "空欄の場合は既定値を使用",
+      "fallbackScope": "予備モデルを設定できるのは、OpenClaw の既定のチャットモデルを提供するサービスのみです。",
       "fallbackProviders": "別プロバイダーへのフォールバック",
       "fallbackModelIds": "同一プロバイダーのフォールバックモデル ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",

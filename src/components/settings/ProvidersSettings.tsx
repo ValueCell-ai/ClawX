@@ -56,6 +56,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '@/stores/settings';
+import { useAgentsStore } from '@/stores/agents';
 import { hostApi } from '@/lib/host-api';
 import { hostEvents } from '@/lib/host-events';
 import type { OAuthCodeEvent, OAuthErrorEvent, OAuthSuccessEvent } from '@shared/host-events/contract';
@@ -399,7 +400,11 @@ function ProviderCard({
     }
   }, [isEditing, account.label, account.baseUrl, account.headers, account.fallbackModels, account.fallbackAccountIds, account.model, account.apiProtocol, account.vendorId, typeInfo?.codePlanPresetBaseUrl, typeInfo?.codePlanPresetModelId]);
 
+  const nativeModel = useAgentsStore(state => state.defaultModelRef);
+  const providerKey = resolveRuntimeProviderKey(account);
   const fallbackOptions = allProviders.filter(candidate => candidate.account.id !== account.id);
+  const canEditFallbacks = nativeModel?.startsWith(`${providerKey}/`)
+    && !fallbackOptions.some(candidate => resolveRuntimeProviderKey(candidate.account) === providerKey);
   const toggleFallbackProvider = (providerId: string) => {
     setFallbackProviderIds(current => current.includes(providerId)
       ? current.filter(id => id !== providerId)
@@ -444,10 +449,10 @@ function ProviderCard({
           updates.headers = mergeHeadersWithUserAgent(account.headers, nextUserAgent);
         }
         const normalizedFallbackModels = normalizeFallbackModels(fallbackModelsText.split('\n'));
-        if (!fallbackModelsEqual(normalizedFallbackModels, account.fallbackModels)) {
+        if (canEditFallbacks && !fallbackModelsEqual(normalizedFallbackModels, account.fallbackModels)) {
           updates.fallbackModels = normalizedFallbackModels;
         }
-        if (!fallbackProviderIdsEqual(fallbackProviderIds, account.fallbackAccountIds)) {
+        if (canEditFallbacks && !fallbackProviderIdsEqual(fallbackProviderIds, account.fallbackAccountIds)) {
           updates.fallbackProviderIds = normalizeFallbackProviderIds(fallbackProviderIds);
         }
         if (Object.keys(updates).length > 0) {
@@ -471,7 +476,12 @@ function ProviderCard({
       setNewKey('');
       toast.success(t('aiProviders.toast.updated'));
     } catch (error) {
-      toast.error(`${t('aiProviders.toast.failedUpdate')}: ${error}`);
+      if (String(error).includes('FALLBACK_SCOPE_CHANGED')) {
+        toast.error(t('aiProviders.dialog.fallbackScope'));
+        void useAgentsStore.getState().fetchAgents();
+      } else {
+        toast.error(`${t('aiProviders.toast.failedUpdate')}: ${error}`);
+      }
     } finally {
       setSaving(false);
       setValidating(false);
@@ -484,8 +494,10 @@ function ProviderCard({
     || baseUrl.trim() !== (account.baseUrl || '')
     || apiProtocol !== (account.apiProtocol || 'openai-completions')
     || userAgent.trim() !== getUserAgentHeader(account.headers).trim()
-    || !fallbackModelsEqual(normalizeFallbackModels(fallbackModelsText.split('\n')), account.fallbackModels)
-    || !fallbackProviderIdsEqual(fallbackProviderIds, account.fallbackAccountIds);
+    || (canEditFallbacks && (
+      !fallbackModelsEqual(normalizeFallbackModels(fallbackModelsText.split('\n')), account.fallbackModels)
+      || !fallbackProviderIdsEqual(fallbackProviderIds, account.fallbackAccountIds)
+    ));
   const modelSources = account.metadata?.customModels?.length ? account.metadata.customModels : [account.model];
   const models = [...new Set(modelSources.map(model => normalizeModelIdForRuntimeProvider(model, resolveRuntimeProviderKey(account))).filter(Boolean))];
   return (
@@ -550,30 +562,36 @@ function ProviderCard({
           </div>
           <details className="border-t border-border pt-3"><summary className="cursor-pointer text-sm font-medium text-muted-foreground">{t('aiProviders.dialog.advancedConfig')}</summary><div className="mt-4 space-y-4">
             {showUserAgentField && <div className="space-y-1.5"><Label htmlFor={`provider-ua-${account.id}`}>{t('aiProviders.dialog.userAgent')}</Label><Input id={`provider-ua-${account.id}`} value={userAgent} onChange={event => setUserAgent(event.target.value)} placeholder={t('aiProviders.dialog.userAgentPlaceholder')} className={inputClasses} /></div>}
-            <div className="space-y-1.5">
-              <Label htmlFor={`provider-fallback-models-${account.id}`}>{t('aiProviders.dialog.fallbackModelIds')}</Label>
-              <Textarea
-                id={`provider-fallback-models-${account.id}`}
-                value={fallbackModelsText}
-                onChange={event => setFallbackModelsText(event.target.value)}
-                placeholder={t('aiProviders.dialog.fallbackModelIdsPlaceholder')}
-                aria-describedby={`provider-fallback-help-${account.id}`}
-                className={cn(inputClasses, 'h-auto min-h-24 resize-y')}
-              />
-              <p id={`provider-fallback-help-${account.id}`} className="text-xs text-muted-foreground">{t('aiProviders.dialog.fallbackModelIdsHelp')}</p>
-            </div>
-            <fieldset className="min-w-0 space-y-2">
-              <legend className={labelClasses}>{t('aiProviders.dialog.fallbackProviders')}</legend>
-              {fallbackOptions.length === 0
-                ? <p className="text-sm text-muted-foreground">{t('aiProviders.dialog.noFallbackOptions')}</p>
-                : fallbackOptions.map(candidate => (
-                  <label key={candidate.account.id} className="flex min-w-0 cursor-pointer items-center gap-3 py-1 text-sm">
-                    <input type="checkbox" checked={fallbackProviderIds.includes(candidate.account.id)} onChange={() => toggleFallbackProvider(candidate.account.id)} className="h-4 w-4 shrink-0 accent-primary" />
-                    <span className="min-w-0 truncate" title={candidate.account.label}>{candidate.account.label}</span>
-                    <span className="min-w-0 truncate text-muted-foreground" title={candidate.account.model}>{candidate.account.model || candidate.vendor?.name || candidate.account.vendorId}</span>
-                  </label>
-                ))}
-            </fieldset>
+            {canEditFallbacks ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`provider-fallback-models-${account.id}`}>{t('aiProviders.dialog.fallbackModelIds')}</Label>
+                  <Textarea
+                    id={`provider-fallback-models-${account.id}`}
+                    value={fallbackModelsText}
+                    onChange={event => setFallbackModelsText(event.target.value)}
+                    placeholder={t('aiProviders.dialog.fallbackModelIdsPlaceholder')}
+                    aria-describedby={`provider-fallback-help-${account.id}`}
+                    className={cn(inputClasses, 'h-auto min-h-24 resize-y')}
+                  />
+                  <p id={`provider-fallback-help-${account.id}`} className="text-xs text-muted-foreground">{t('aiProviders.dialog.fallbackModelIdsHelp')}</p>
+                </div>
+                <fieldset className="min-w-0 space-y-2">
+                  <legend className={labelClasses}>{t('aiProviders.dialog.fallbackProviders')}</legend>
+                  {fallbackOptions.length === 0
+                    ? <p className="text-sm text-muted-foreground">{t('aiProviders.dialog.noFallbackOptions')}</p>
+                    : fallbackOptions.map(candidate => (
+                      <label key={candidate.account.id} className="flex min-w-0 cursor-pointer items-center gap-3 py-1 text-sm">
+                        <input type="checkbox" checked={fallbackProviderIds.includes(candidate.account.id)} onChange={() => toggleFallbackProvider(candidate.account.id)} className="h-4 w-4 shrink-0 accent-primary" />
+                        <span className="min-w-0 truncate" title={candidate.account.label}>{candidate.account.label}</span>
+                        <span className="min-w-0 truncate text-muted-foreground" title={candidate.account.model}>{candidate.account.model || candidate.vendor?.name || candidate.account.vendorId}</span>
+                      </label>
+                    ))}
+                </fieldset>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('aiProviders.dialog.fallbackScope')}</p>
+            )}
           </div></details>
         </fieldset>
       </ModelConfigDialog>
@@ -825,7 +843,6 @@ function AddProviderDialog({
       setValidationError(null);
 
       const { onClose: close, t: translate } = latestRef.current;
-      const { accountId } = payload;
       pendingOAuthRef.current = null;
 
       // The Main process only emits success after credentials are persisted.
@@ -834,22 +851,7 @@ function AddProviderDialog({
       close();
       toast.success(translate('aiProviders.toast.added'));
 
-      // device-oauth.ts already saved the provider config to the backend,
-      // including the dynamically resolved baseUrl for the region (e.g. CN vs Global).
-      // Refresh and select it without delaying success feedback.
-      void (async () => {
-        try {
-          const store = useProviderStore.getState();
-          await store.refreshProviderSnapshot();
-
-          if (accountId) {
-            await store.setDefaultAccount(accountId);
-          }
-        } catch (err) {
-          console.error('Failed to refresh providers after OAuth:', err);
-          toast.error(translate('aiProviders.toast.failedDefault'));
-        }
-      })();
+      void useProviderStore.getState().refreshProviderSnapshot();
     };
 
     const handleError = (data: OAuthErrorEvent) => {

@@ -20,7 +20,7 @@ import { BrowserWindow, shell } from 'electron';
 import { logger } from './logger';
 import { saveProvider, getProvider, ProviderConfig } from './secure-storage';
 import { getProviderDefaultModel } from './provider-registry';
-import { saveOAuthTokenToOpenClaw, setOpenClawDefaultModelWithOverride } from './openclaw-auth';
+import { saveOAuthTokenToOpenClaw, syncProviderConfigToOpenClaw } from './openclaw-auth';
 import { loginMiniMaxPortalOAuth, type MiniMaxOAuthToken, type MiniMaxRegion } from './minimax-oauth';
 
 export type OAuthProviderType = 'minimax-portal' | 'minimax-portal-cn';
@@ -152,10 +152,10 @@ class DeviceOAuthManager extends EventEmitter {
             });
         } catch (err) {
             logger.warn(`[DeviceOAuth] Failed to save OAuth token to OpenClaw:`, err);
+            throw err;
         }
 
-        // 2. Write openclaw.json: set default model + provider config (baseUrl/api/models)
-        //    This mirrors what the OpenClaw plugin's configPatch does after CLI login.
+        // 2. Register the provider and its chosen model without changing the native default.
         //    The baseUrl comes from token.resourceUrl (per-account URL from the OAuth server)
         //    or falls back to the provider's default public endpoint.
         const defaultBaseUrl = providerType === 'minimax-portal'
@@ -174,9 +174,10 @@ class DeviceOAuthManager extends EventEmitter {
             baseUrl = baseUrl.replace(/\/v1$/, '').replace(/\/anthropic$/, '').replace(/\/$/, '') + '/anthropic';
         }
 
+        const existing = await getProvider(accountId);
+        const model = modelId || existing?.model || getProviderDefaultModel(providerType);
         try {
-            const tokenProviderId = providerType.startsWith('minimax-portal') ? 'minimax-portal' : providerType;
-            await setOpenClawDefaultModelWithOverride(tokenProviderId, modelId ? `${tokenProviderId}/${modelId}` : undefined, {
+            await syncProviderConfigToOpenClaw('minimax-portal', model?.replace(/^minimax-portal(?:-cn)?\//, ''), {
                 baseUrl,
                 api: 'anthropic-messages',
                 // Tells OpenClaw's anthropic adapter to use `Authorization: Bearer` instead of `x-api-key`
@@ -187,22 +188,23 @@ class DeviceOAuthManager extends EventEmitter {
             });
         } catch (err) {
             logger.warn(`[DeviceOAuth] Failed to configure openclaw models:`, err);
+            throw err;
         }
 
         // 3. Save provider record in ClawX's own store so UI shows it as configured
-        const existing = await getProvider(accountId);
         const nameMap: Record<OAuthProviderType, string> = {
             'minimax-portal': 'MiniMax (Global)',
             'minimax-portal-cn': 'MiniMax (CN)',
         };
         const providerConfig: ProviderConfig = {
+            ...existing,
             id: accountId,
-            name: accountLabel || nameMap[providerType as OAuthProviderType] || providerType,
+            name: accountLabel || existing?.name || nameMap[providerType as OAuthProviderType] || providerType,
             type: providerType,
             enabled: existing?.enabled ?? true,
             baseUrl, // Save the dynamically resolved URL (Global vs CN)
 
-            model: modelId || getProviderDefaultModel(providerType) || existing?.model,
+            model,
             createdAt: existing?.createdAt || new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };

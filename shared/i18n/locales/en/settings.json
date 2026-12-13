@@ -56,6 +56,7 @@
       "advancedConfig": "Advanced configuration",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "Leave blank to use the default",
+      "fallbackScope": "Fallback models are available only for the service that provides the default OpenClaw chat model.",
       "fallbackProviders": "Fallback Providers",
       "fallbackModelIds": "Fallback Model IDs",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",

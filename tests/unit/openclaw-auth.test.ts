@@ -2404,6 +2404,59 @@ describe('syncProviderConfigToOpenClaw', () => {
     expect(entries['minimax-portal-auth']).toBeUndefined();
   });
 
+  it('registers MiniMax OAuth without moving the default model or changing the fallback policy', async () => {
+    const model = { primary: 'openai/gpt-5', fallbacks: ['external/safe'] };
+    await writeOpenClawJson({ agents: { defaults: { model } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    await syncProviderConfigToOpenClaw('minimax-portal', 'MiniMax-M3', {
+      api: 'anthropic-messages', baseUrl: 'https://api.minimax.io/anthropic', apiKeyEnv: 'minimax-oauth', authHeader: true,
+    });
+    expect(await readOpenClawJson()).toMatchObject({
+      agents: { defaults: { model } },
+      models: { providers: { 'minimax-portal': { apiKey: 'minimax-oauth', authHeader: true, models: [{ id: 'MiniMax-M3' }] } } },
+    });
+  });
+
+  it('updates the native chain without changing primary, agent overrides or unknown references', async () => {
+    const agent = { model: { primary: 'other/agent', fallbacks: [] } };
+    const model = { primary: 'custom-12345678/alternate', fallbacks: ['other/external', 'custom-12345678/old'] };
+    await writeOpenClawJson({ agents: { defaults: { model }, entries: { main: agent } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    await syncProviderConfigToOpenClaw('custom-12345678', 'account-model', {
+      api: 'openai-completions', baseUrl: 'https://example.com/v1',
+      fallbackEdit: { previous: ['custom-12345678/old'], next: ['custom-12345678/new', 'other/backup'] },
+    });
+    const updated = await readOpenClawJson();
+    expect(updated.agents).toMatchObject({
+      defaults: { model: { primary: model.primary, fallbacks: ['custom-12345678/new', 'other/backup', 'other/external'] } },
+      entries: { main: agent },
+    });
+    expect(updated.models).toMatchObject({ providers: { 'custom-12345678': { models: expect.arrayContaining([expect.objectContaining({ id: 'new' })]) } } });
+  });
+
+  it.each([undefined, 'other/text', { primary: 'other/text', fallbacks: [] }])(
+    'rejects a fallback edit when there is no matching native default %j',
+    async model => {
+      const agents = { defaults: { model }, entries: { main: { model: 'zai/agent' } } };
+      await writeOpenClawJson({ agents });
+      const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+      await expect(syncProviderConfigToOpenClaw('zai', 'glm', {
+        api: 'openai-completions', baseUrl: 'https://example.com/v1',
+        fallbackEdit: { previous: [], next: ['zai/unused'] },
+      })).rejects.toThrow('FALLBACK_SCOPE_CHANGED');
+      expect((await readOpenClawJson()).agents).toEqual(agents);
+    },
+  );
+
+  it('accepts a string-form native primary and supports clearing the managed chain', async () => {
+    await writeOpenClawJson({ agents: { defaults: { model: 'zai/glm' } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    const options = { api: 'openai-completions', baseUrl: 'https://example.com/v1' };
+    await syncProviderConfigToOpenClaw('zai', 'glm', { ...options, fallbackEdit: { previous: [], next: ['zai/backup'] } });
+    await syncProviderConfigToOpenClaw('zai', 'glm', { ...options, fallbackEdit: { previous: ['zai/backup'], next: [] } });
+    expect((await readOpenClawJson()).agents).toMatchObject({ defaults: { model: { primary: 'zai/glm', fallbacks: [] } } });
+  });
+
   it('writes moonshot web search config to plugin config instead of tools.web.search.kimi', async () => {
     await writeOpenClawJson({
       models: {

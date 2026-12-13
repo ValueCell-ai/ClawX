@@ -56,6 +56,7 @@
       "advancedConfig": "高级配置",
       "userAgent": "User-Agent",
       "userAgentPlaceholder": "留空使用默认值",
+      "fallbackScope": "仅可为 OpenClaw 默认对话模型所在的服务设置备用模型",
       "fallbackProviders": "跨 Provider 回退",
       "fallbackModelIds": "同 Provider 回退模型 ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",

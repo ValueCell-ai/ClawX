@@ -561,8 +561,31 @@ describe('host services', () => {
     await expect(api.updateAccount({ accountId: account.id, updates })).resolves.toMatchObject({ success: true });
 
     expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: account.id }), undefined, gatewayManager, { fallbacksChanged },
+      expect.objectContaining({ id: account.id }), undefined, gatewayManager,
+      ...(fallbacksChanged ? [{ previousFallbackConfig: expect.objectContaining({ id: account.id }) }] : []),
     );
+  });
+
+  it('keeps the prior account settings when the native fallback owner changed during editing', async () => {
+    providerServiceMock.getAccount.mockResolvedValue({ id: 'a', vendorId: 'zai', fallbackModels: ['saved'] });
+    syncUpdatedProviderToRuntimeMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await expect(api.updateAccount({ accountId: 'a', updates: { fallbackModels: ['new'] } }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('FALLBACK_SCOPE_CHANGED') });
+    expect(providerServiceMock.updateAccount).not.toHaveBeenCalled();
+  });
+
+  it('does not run destructive key rollback for a rejected legacy fallback edit', async () => {
+    providerServiceMock._getProviderInternal.mockResolvedValue({ id: 'a', type: 'openai' });
+    providerServiceMock._getProviderApiKeyInternal.mockResolvedValue(undefined);
+    syncUpdatedProviderToRuntimeMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await expect(api.updateWithKey({ providerId: 'a', updates: { fallbackModels: ['new'] } }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('FALLBACK_SCOPE_CHANGED') });
+    expect(providerServiceMock._saveProviderInternal).not.toHaveBeenCalled();
+    expect(providerServiceMock._deleteProviderApiKeyInternal).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -579,7 +602,8 @@ describe('host services', () => {
     await expect(api.updateWithKey({ providerId: provider.id, updates })).resolves.toMatchObject({ success: true });
 
     expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: provider.id }), undefined, gatewayManager, { fallbacksChanged },
+      expect.objectContaining({ id: provider.id }), undefined, gatewayManager,
+      ...(fallbacksChanged ? [{ previousFallbackConfig: provider }] : []),
     );
   });
 

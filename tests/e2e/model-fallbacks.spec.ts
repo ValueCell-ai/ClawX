@@ -33,7 +33,8 @@ test('keeps fallback controls in service settings and preserves saved policies o
       [key('providers', 'accounts')]: [account, { ...account, id: backupId, label: 'Backup Service', model: 'model-backup', fallbackModels: [], fallbackAccountIds: [] }],
       [key('providers', 'vendors')]: [{ id: 'custom', name: 'Custom' }],
       [key('providers', 'accountKeyInfo')]: [{ accountId, hasKey: true }, { accountId: backupId, hasKey: true }],
-      [key('providers', 'getDefaultAccount')]: { accountId },
+      // A stale credential preference must not transfer fallback ownership.
+      [key('providers', 'getDefaultAccount')]: { accountId: backupId },
       [key('providers', 'list')]: [],
       ...Object.fromEntries([rename, fallbackEdit].flatMap(payload => [payload, { ...payload, apiKey: undefined }].map(input => [
         key('providers', 'updateAccount', input), { success: true, account: { ...account, ...payload.updates } },
@@ -52,6 +53,13 @@ test('keeps fallback controls in service settings and preserves saved policies o
     await expect(detail).toHaveCount(0);
 
     await navigateToSection(page, 'models');
+    await page.getByTestId(`provider-edit-${backupId}`).click();
+    const backupDialog = page.getByTestId(`provider-edit-dialog-${backupId}`);
+    await backupDialog.locator('summary').filter({ hasText: 'Advanced configuration' }).click();
+    await expect(backupDialog.getByText(/Fallback models are available only/)).toBeVisible();
+    await expect(backupDialog.getByLabel('Fallback Model IDs', { exact: true })).toHaveCount(0);
+    await backupDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(backupDialog).toHaveCount(0);
     const edit = page.getByTestId(`provider-edit-${accountId}`);
     const dialog = page.getByTestId(`provider-edit-dialog-${accountId}`);
     const save = dialog.getByTestId(`provider-edit-save-${accountId}`);

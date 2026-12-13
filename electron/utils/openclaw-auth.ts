@@ -1931,7 +1931,13 @@ export async function setOpenClawDefaultModel(
   });
 }
 
+export interface ServiceFallbackEdit {
+  previous: string[];
+  next: string[];
+}
+
 interface RuntimeProviderConfigOverride {
+  fallbackEdit?: ServiceFallbackEdit;
   baseUrl?: string;
   api?: string;
   apiKeyEnv?: string;
@@ -2516,6 +2522,27 @@ export async function syncProviderConfigToOpenClaw(
   await mutateOpenClawConfig((config) => {
     ensureMoonshotKimiWebSearchCnBaseUrl(config, provider);
 
+    const edit = override.fallbackEdit;
+    if (edit) {
+      // Recheck ownership inside the config transaction. A stored ClawX account
+      // preference can be stale or absent when OpenClaw was configured externally.
+      const agents = isPlainRecord(config.agents) ? config.agents : undefined;
+      const defaults = isPlainRecord(agents?.defaults) ? agents.defaults : undefined;
+      const model = defaults?.model;
+      const primary = isPlainRecord(model) ? model.primary : model;
+      if (!defaults || typeof primary !== 'string' || !primary.trim().startsWith(`${provider}/`)) {
+        throw new Error('FALLBACK_SCOPE_CHANGED');
+      }
+      // The service editor owns only the references it previously saved. Keep
+      // native entries that have no representation in this account's settings.
+      const existing = isPlainRecord(model) && Array.isArray(model.fallbacks) ? model.fallbacks : [];
+      const unmanaged = existing.filter(ref => !edit.previous.includes(ref) && !edit.next.includes(ref));
+      defaults.model = {
+        ...(isPlainRecord(model) ? model : { primary }),
+        fallbacks: [...edit.next, ...unmanaged],
+      };
+    }
+
     if (override.baseUrl && override.api) {
       assertValidApiProtocol(override.api, provider);
       upsertOpenClawProviderEntry(config, provider, {
@@ -2523,7 +2550,8 @@ export async function syncProviderConfigToOpenClaw(
         api: override.api,
         apiKeyEnv: override.apiKeyEnv,
         headers: override.headers,
-        modelIds: modelId ? [modelId] : [],
+        authHeader: override.authHeader,
+        modelIds: [...(modelId ? [modelId] : []), ...extractFallbackModelIds(provider, edit?.next ?? [])],
         mergeExistingModels: true,
         inferRuntimeModelInputs: true,
       });
