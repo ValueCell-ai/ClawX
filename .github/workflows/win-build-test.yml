@@ -10,20 +10,14 @@ on:
       acceptance_mode:
         description: 'Non-publishing build or installed lifecycle acceptance'
         type: choice
-        options: [build, lifecycle, two-hop, all]
+        options: [build, lifecycle]
         default: build
-      candidate_a_run:
-        description: 'Reviewed signed A artifact run'
+      candidate_run:
+        description: 'Lifecycle only — run ID of a signed Windows Build Test (first attempt)'
         type: string
-        default: '48363445314'
-      candidate_b_run:
-        description: 'Reuse an existing signed B artifact run; blank builds B for two-hop/all'
+      installer_sha256:
+        description: 'Lifecycle only — installer SHA-256 from the reviewed verification.json'
         type: string
-        default: ''
-      candidate_b_version:
-        description: 'Higher stable version for a new acceptance-only candidate B'
-        type: string
-        default: '0.7.2'
 
 permissions:
   contents: read
@@ -31,7 +25,7 @@ permissions:
 
 jobs:
   windows-build-sign:
-    if: ${{ inputs.acceptance_mode == 'build' || ((inputs.acceptance_mode == 'two-hop' || inputs.acceptance_mode == 'all') && inputs.candidate_b_run == '') }}
+    if: inputs.acceptance_mode == 'build'
     timeout-minutes: 45
     runs-on: windows-latest
 
@@ -64,14 +58,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Set acceptance-only candidate B version
-        if: inputs.acceptance_mode != 'build'
-        shell: bash
-        env:
-          ACCEPTANCE_B_VERSION: ${{ inputs.candidate_b_version }}
-        run: |
-          node -e 'const fs=require("fs");const v=process.env.ACCEPTANCE_B_VERSION;if(!/^\d+\.\d+\.\d+$/.test(v))throw Error("Use a stable three-part candidate version");const a=v.split(".").map(Number);if(a[0]===0&&(a[1]<7||(a[1]===7&&a[2]<=1)))throw Error("Candidate B must be newer than A 0.7.1");const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.version=v;fs.writeFileSync("package.json",JSON.stringify(p,null,4)+"\n")'
 
       - name: Prepare Windows package
         shell: bash
@@ -126,13 +112,22 @@ jobs:
           retention-days: 7
 
   lifecycle-acceptance:
-    if: inputs.acceptance_mode == 'lifecycle' || inputs.acceptance_mode == 'all'
+    if: inputs.acceptance_mode == 'lifecycle'
     runs-on: windows-latest
     timeout-minutes: 45
     env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
+      - name: Check lifecycle inputs
+        shell: bash
+        run: |
+          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]*$ && "$INSTALLER_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || {
+            echo "::error::Lifecycle requires a run ID and the reviewed installer SHA-256."
+            exit 1
+          }
       - name: Checkout acceptance harness
         uses: actions/checkout@v6
       - name: Setup pnpm
@@ -148,19 +143,18 @@ jobs:
           git config --global --add "url.https://github.com/.insteadOf" "ssh://git@github.com/"
       - name: Install acceptance dependencies
         run: pnpm install --frozen-lockfile
-      - name: Download reviewed signed candidate A
+      - name: Download reviewed signed installer
         uses: actions/download-artifact@v4
         with:
-          name: signed-win-exe-${{ inputs.candidate_a_run }}-1
-          run-id: ${{ inputs.candidate_a_run }}
+          name: signed-win-exe-${{ inputs.candidate_run }}-1
+          run-id: ${{ inputs.candidate_run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/clawx-signing-inputs/a
+          path: ${{ runner.temp }}/clawx-signing-inputs
       - name: Validate signed install uninstall and reinstall
         shell: bash
         env:
-          ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
-          ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
-        run: node scripts/windows-signing-acceptance.mjs lifecycle "$ACCEPTANCE_A"
+          CANDIDATE_DIR: ${{ runner.temp }}/clawx-signing-inputs
+        run: node scripts/windows-signing-acceptance.mjs "$CANDIDATE_DIR"
       - name: Upload installed acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -169,62 +163,5 @@ jobs:
           path: |
             ${{ runner.temp }}/clawx-signing-acceptance/lifecycle/*.json
             ${{ runner.temp }}/clawx-signing-acceptance/lifecycle/*.png
-          if-no-files-found: warn
-          retention-days: 14
-
-  two-hop-acceptance:
-    needs: windows-build-sign
-    if: always() && (inputs.acceptance_mode == 'two-hop' || inputs.acceptance_mode == 'all') && (needs.windows-build-sign.result == 'success' || inputs.candidate_b_run != '')
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-    steps:
-      - name: Checkout acceptance harness
-        uses: actions/checkout@v6
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: pnpm
-      - name: Prefer HTTPS for public git dependencies
-        run: |
-          git config --global "url.https://github.com/.insteadOf" "git@github.com:"
-          git config --global --add "url.https://github.com/.insteadOf" "ssh://git@github.com/"
-      - name: Install acceptance dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Download reviewed signed candidate A
-        uses: actions/download-artifact@v4
-        with:
-          name: signed-win-exe-${{ inputs.candidate_a_run }}-1
-          run-id: ${{ inputs.candidate_a_run }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/clawx-signing-inputs/a
-      - name: Download signed candidate B
-        uses: actions/download-artifact@v4
-        with:
-          name: signed-win-exe-${{ inputs.candidate_b_run || github.run_id }}-1
-          run-id: ${{ inputs.candidate_b_run || github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/clawx-signing-inputs/b
-      - name: Validate real two-hop automatic updates
-        shell: bash
-        env:
-          ACCEPTANCE_A: ${{ runner.temp }}/clawx-signing-inputs/a
-          ACCEPTANCE_B: ${{ runner.temp }}/clawx-signing-inputs/b
-        run: node scripts/windows-signing-acceptance.mjs two-hop "$ACCEPTANCE_A" "$ACCEPTANCE_B"
-      - name: Upload installed acceptance evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-two-hop-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/clawx-signing-acceptance/two-hop/*.json
-            ${{ runner.temp }}/clawx-signing-acceptance/two-hop/*.png
-            ${{ runner.temp }}/clawx-signing-acceptance/two-hop/first-hop/
-            ${{ runner.temp }}/clawx-signing-acceptance/two-hop/second-hop/
           if-no-files-found: warn
           retention-days: 14

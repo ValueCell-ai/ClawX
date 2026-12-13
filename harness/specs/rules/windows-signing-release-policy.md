@@ -43,7 +43,7 @@ requiredProfiles:
   documentation free of references to unrelated private projects, private
   repositories, internal chats and their workspace paths. Describe ClawX and
   public vendor interfaces directly when adapting an internal reference.
-- Run installer/update acceptance in disposable Windows runners, with loopback
-  feeds and original signature decisions. Retain installed-file and restart
-  evidence separately from build-time checks, and reuse signed candidates when
-  iterating on the harness. Acceptance must not publish artifacts to release feeds.
+- Run installation acceptance on a disposable Windows runner using one reviewed
+  installer. Check its SHA-256 and company signature before execution. Keep
+  update testing separate from Windows Build Test. Lifecycle acceptance must
+  never build, sign or publish another package.

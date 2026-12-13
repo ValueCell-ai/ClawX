@@ -6,7 +6,6 @@ ownedPaths:
   - scripts/windows-signing.cjs
   - scripts/verify-windows-signing.cjs
   - scripts/windows-signing-acceptance.mjs
-  - scripts/windows-signing-wizard.ps1
   - scripts/windows-builder-config.cjs
   - scripts/setup-windows-signing.ps1
   - scripts/run-electron-builder.mjs
@@ -40,5 +39,8 @@ Exercise the seven-request x64 layout, reject an eighth request and verify
 the staged OpenClaw helpers after extension dependencies are copied again.
 Offline checks do not establish CA issuance, paid cloud signing, SmartScreen
 reputation or successful installation and update on a clean Windows machine.
-Production configuration, receipts, staged verification limits and two-hop update
-acceptance are described in `harness/reference/windows-production-signing.md`.
+Windows Build Test either signs one package or verifies an existing signed
+installer through install, uninstall and reinstall. Keep two-hop updates outside
+the workflow. See `harness/reference/windows-production-signing.md` for the signing
+policy and `harness/reference/windows-signing-lifecycle-acceptance.md` for the
+lifecycle inputs and historical update results.
