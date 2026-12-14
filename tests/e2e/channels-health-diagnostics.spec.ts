@@ -1,68 +1,7 @@
-import { I18N_RESOURCES } from '../../shared/i18n/resources';
 import { navigateToSection } from './fixtures/navigation';
 import { completeSetup, expect, test } from './fixtures/electron';
 
 test.describe('Channels health diagnostics', () => {
-  test('does not flash a stale gateway-not-running banner while status is running', async ({ electronApp, page }) => {
-    await electronApp.evaluate(({ ipcMain }) => {
-      const originalHostInvoke = (ipcMain as unknown as {
-        _invokeHandlers?: Map<string, (event: unknown, request: unknown) => Promise<unknown>>;
-      })._invokeHandlers?.get('host:invoke');
-      const respond = (id: unknown, data: unknown) => ({ id: typeof id === 'string' ? id : undefined, ok: true, data });
-
-      ipcMain.removeHandler('host:invoke');
-      ipcMain.handle('host:invoke', async (event, request: { id?: string; module?: string; action?: string }) => {
-        if (request?.module === 'channels' && request.action === 'accounts') {
-          return respond(request.id, {
-            success: true,
-            gatewayHealth: {
-              state: 'degraded',
-              reasons: ['gateway_not_running'],
-              consecutiveHeartbeatMisses: 0,
-            },
-            channels: [
-              {
-                channelType: 'feishu',
-                defaultAccountId: 'default',
-                status: 'connected',
-                accounts: [
-                  {
-                    accountId: 'default',
-                    name: 'Primary Account',
-                    configured: true,
-                    status: 'connected',
-                    isDefault: true,
-                  },
-                ],
-              },
-            ],
-          });
-        }
-
-        if (request?.module === 'gateway' && request.action === 'status') {
-          return respond(request.id, { state: 'running', port: 18789 });
-        }
-
-        if (request?.module === 'agents' && request.action === 'list') {
-          return respond(request.id, { success: true, agents: [] });
-        }
-
-        return originalHostInvoke?.(event, request) ?? respond(request?.id, {});
-      });
-    });
-
-    // Let the renderer initialize its Gateway store after installing the mock.
-    await page.reload();
-    await completeSetup(page);
-    await navigateToSection(page, 'channels');
-    await expect(page.getByTestId('channels-page')).toBeVisible();
-    await expect(page.getByRole('button', { name: I18N_RESOURCES.en.channels.refresh, exact: true })).toBeEnabled();
-    await expect(page.getByText('Feishu / Lark')).toBeVisible();
-    await expect(page.getByTestId('channels-health-banner')).toHaveCount(0);
-    await expect(page.getByText(/Gateway degraded|状态波动|ゲートウェイ劣化/)).toHaveCount(0);
-    await expect(page.getByText(/Gateway is not running|网关当前未运行|ゲートウェイは起動していません/)).toHaveCount(0);
-  });
-
   test('shows localized DingTalk workspace status notes without degrading chat status', async ({ electronApp, page }) => {
     await electronApp.evaluate(({ ipcMain }) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

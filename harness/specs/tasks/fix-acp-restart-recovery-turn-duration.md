@@ -32,7 +32,7 @@ requiredRules:
   - docs-sync
 requiredTests:
   - pnpm exec vitest run tests/unit/sessions-api-workspace.test.ts
-  - pnpm exec playwright test tests/e2e/chat-acp-inline-timeline.spec.ts --project=parallel --grep "restart-recovered historical duration"
+  - pnpm exec playwright test tests/e2e/chat-acp-inline-timeline.spec.ts --project=parallel --grep "folds completed activity under the duration"
   - pnpm run typecheck
   - pnpm run comms:replay
   - pnpm run comms:compare

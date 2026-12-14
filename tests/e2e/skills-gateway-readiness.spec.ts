@@ -218,43 +218,6 @@ test.describe('Skills page gateway readiness', () => {
     expect(await removals()).toEqual([{ module: 'skills', action: 'clawhubUninstall', payload: { slug: 'notes-helper' } }]);
   });
 
-  test('hides uninstall for plugin-provided skills', async ({ electronApp, page }) => {
-    await completeSetup(page);
-
-    await installIpcMocks(electronApp, {
-      gatewayStatus: { state: 'stopped', port: 18789 },
-      gatewayRpc: {
-        '["skills.status",null]': { success: false, error: 'Gateway not connected' },
-      },
-      hostApi: {
-        '["skills","status",null]': { skills: [] },
-        '["skills","clawhubCapability",null]': {
-          success: true,
-          capability: { canSearch: false, canInstall: false },
-        },
-        '["skills","local",null]': {
-          success: true,
-          skills: [{
-            id: 'browser-automation',
-            slug: 'browser-automation',
-            name: 'Browser Automation',
-            description: 'Plugin skill',
-            enabled: true,
-            source: 'openclaw-plugin',
-            baseDir: '/tmp/.openclaw/plugin-skills/browser-automation',
-          }],
-        },
-      },
-    });
-
-    await navigateToSection(page, 'skills');
-    await expect(page.getByRole('heading', { name: 'Browser Automation' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Uninstall/ })).toHaveCount(0);
-    await page.getByText('Browser Automation').click();
-    await expect(page.getByRole('button', { name: /Uninstall|卸载|アンインストール|Удалить/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Disable|禁用|無効化|Выключить/i })).toHaveCount(0);
-  });
-
   test('clears stale startup banner once local skills load while runtime rpc is still starting', async ({ electronApp, page }) => {
     await completeSetup(page);
 

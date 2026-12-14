@@ -216,6 +216,8 @@ test.describe('ClawX provider lifecycle', () => {
     await expect(baseUrl).toHaveAccessibleDescription(/valid URL/);
 
     await dialog.getByTestId('add-provider-type-google').click();
+    await expect(modelId).toHaveValue('gemini-3.8-flash');
+    await expect(modelId).toHaveAttribute('placeholder', 'gemini-3.8-flash');
     await expect(keyInput).toHaveValue('');
     await expect(keyInput).toHaveAttribute('type', 'password');
     await dialog.getByTestId('add-provider-name-input').press('Tab');
@@ -702,49 +704,6 @@ test.describe('ClawX provider lifecycle', () => {
     await expect(page.getByTestId('add-provider-base-url-input')).toHaveValue('https://api.z.ai/api/paas/v4');
     await page.getByTestId('add-provider-codeplan-mode-tab').click();
     await expect(page.getByTestId('add-provider-base-url-input')).toHaveValue('https://api.z.ai/api/coding/paas/v4');
-  });
-
-  test('prefills the image-capable DeepSeek default model', async ({ page }) => {
-    await completeSetup(page);
-
-    await navigateToSection(page, 'models');
-    await expect(page.getByTestId('providers-settings')).toBeVisible();
-
-    await page.getByTestId('providers-add-button').click();
-    await expect(page.getByTestId('add-provider-dialog')).toBeVisible();
-
-    await page.getByTestId('add-provider-type-deepseek').click();
-    const modelIdInput = page.getByTestId('add-provider-model-id-input');
-    await expect(modelIdInput).toHaveValue('deepseek-flash');
-    await expect(modelIdInput).toHaveAttribute('placeholder', 'deepseek-flash');
-  });
-
-  test('prefills the refreshed million-token default model per provider', async ({ page }) => {
-    await completeSetup(page);
-
-    await navigateToSection(page, 'models');
-    await expect(page.getByTestId('providers-settings')).toBeVisible();
-
-    await page.getByTestId('providers-add-button').click();
-    await expect(page.getByTestId('add-provider-dialog')).toBeVisible();
-
-    const expectedDefaults: Array<[string, string]> = [
-      ['anthropic', 'claude-opus-5'],
-      ['google', 'gemini-3.8-flash'],
-      ['moonshot', 'kimi-k3'],
-      ['moonshot-global', 'kimi-k3'],
-      // OpenRouter floating aliases carry a `~` prefix in their catalog.
-      ['openrouter', '~deepseek/deepseek-flash-latest'],
-      // SiliconFlow's GLM-5.3 is 1M-context but text-only.
-      ['siliconflow', 'zai-org/GLM-5.3'],
-    ];
-
-    for (const [providerId, expectedModelId] of expectedDefaults) {
-      await page.getByTestId(`add-provider-type-${providerId}`).click();
-      const modelIdInput = page.getByTestId('add-provider-model-id-input');
-      await expect(modelIdInput).toHaveValue(expectedModelId);
-      await expect(modelIdInput).toHaveAttribute('placeholder', expectedModelId);
-    }
   });
 
   test('reports a Google model the API key cannot reach', async ({ electronApp, page }) => {

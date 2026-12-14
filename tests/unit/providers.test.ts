@@ -274,50 +274,24 @@ describe('provider metadata', () => {
     );
   });
 
-  it('exposes editable model id with default for built-in providers, mirroring OpenRouter', () => {
-    const anthropic = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'anthropic');
-    const openrouter = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'openrouter');
-    const siliconflow = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'siliconflow');
-    const deepseek = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'deepseek');
-    const moonshot = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'moonshot');
-    const moonshotGlobal = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'moonshot-global');
-
-    expect(anthropic).toMatchObject({
+  it.each([
+    ['anthropic', 'claude-opus-5'],
+    ['google', 'gemini-3.8-flash'],
+    ['moonshot', 'kimi-k3'],
+    ['moonshot-global', 'kimi-k3'],
+    ['openrouter', '~deepseek/deepseek-flash-latest'],
+    ['siliconflow', 'zai-org/GLM-5.3'],
+    ['deepseek', 'deepseek-flash'],
+  ])('exposes an editable model ID with a matching default and placeholder for %s', (id, modelId) => {
+    const provider = PROVIDER_TYPE_INFO.find((entry) => entry.id === id);
+    expect(provider).toMatchObject({
       showModelId: true,
-      defaultModelId: 'claude-opus-5',
-      modelIdPlaceholder: 'claude-opus-5',
+      defaultModelId: modelId,
+      modelIdPlaceholder: modelId,
     });
-    expect(openrouter).toMatchObject({
-      showModelId: true,
-      defaultModelId: '~deepseek/deepseek-flash-latest',
-      modelIdPlaceholder: '~deepseek/deepseek-flash-latest',
-    });
-    expect(siliconflow).toMatchObject({
-      showModelId: true,
-      defaultModelId: 'zai-org/GLM-5.3',
-      modelIdPlaceholder: 'zai-org/GLM-5.3',
-    });
-    expect(deepseek).toMatchObject({
-      showModelId: true,
-      defaultModelId: 'deepseek-flash',
-      modelIdPlaceholder: 'deepseek-flash',
-    });
-    expect(moonshot).toMatchObject({
-      showModelId: true,
-      defaultModelId: 'kimi-k3',
-      modelIdPlaceholder: 'kimi-k3',
-    });
-    expect(moonshotGlobal).toMatchObject({
-      showModelId: true,
-      defaultModelId: 'kimi-k3',
-      modelIdPlaceholder: 'kimi-k3',
-    });
-
-    for (const provider of [anthropic, openrouter, siliconflow, deepseek, moonshot, moonshotGlobal]) {
-      expect(provider?.showModelIdInDevModeOnly).toBeUndefined();
-      expect(shouldShowProviderModelId(provider, false)).toBe(true);
-      expect(shouldShowProviderModelId(provider, true)).toBe(true);
-    }
+    expect(provider?.showModelIdInDevModeOnly).toBeUndefined();
+    expect(shouldShowProviderModelId(provider, false)).toBe(true);
+    expect(shouldShowProviderModelId(provider, true)).toBe(true);
   });
 
   it('shows OAuth-capable provider model overrides regardless of dev mode and preserves defaults', () => {

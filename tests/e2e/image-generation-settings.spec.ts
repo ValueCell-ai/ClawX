@@ -77,27 +77,16 @@ test.describe('Image generation settings page', () => {
     await expect(dialog.getByTestId('image-generation-endpoint-section')).toHaveAttribute('aria-pressed', 'true');
     await expect(model).toHaveAccessibleDescription(I18N_RESOURCES.en.dashboard.imageGeneration.errors.relayModelInvalid);
     await expect(save).toBeInViewport();
+
+    await dialog.getByTestId('image-generation-relay-base-url').fill('https://api.example.com/v1');
+    await model.fill('gpt-image-2');
+    await dialog.getByTestId('image-generation-relay-api-key').fill('sk-test-image');
+    await expect(model).toHaveValue('gpt-image-2');
+    await expect(save).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('image-generation-summary')).toBeVisible();
     await expect(page.getByTestId('image-generation-configure')).toBeFocused();
-  });
-
-  test('configures an independent OpenAI-compatible image endpoint', async ({ page }) => {
-    await expect(page.getByTestId('setup-page')).toBeVisible();
-    await page.getByTestId('setup-skip-button').click();
-
-    await expect(page.getByTestId('main-layout')).toBeVisible();
-    await unlockDeveloperMode(page);
-
-    await expect(page.getByTestId('image-generation-settings')).toBeVisible();
-    await expect(page.getByTestId('image-generation-relay-base-url')).toBeVisible();
-    await page.getByTestId('image-generation-relay-base-url').fill('https://api.example.com/v1');
-    await page.getByTestId('image-generation-relay-model').fill('gpt-image-2');
-    await page.getByTestId('image-generation-relay-api-key').fill('sk-test-image');
-
-    await expect(page.getByTestId('image-generation-relay-model')).toHaveValue('gpt-image-2');
-    await expect(page.getByTestId('image-generation-save')).toBeEnabled();
   });
 
   test('shows configured image API key like custom language model keys', async ({ electronApp, page }) => {

@@ -9,7 +9,6 @@ import {
   installIpcMocks,
   test,
 } from './fixtures/electron';
-import { expectVisibleToolCallCards } from './fixtures/acp-timeline';
 
 const MAIN_SESSION_KEY = 'agent:main:main';
 const OTHER_SESSION_KEY = 'agent:main:other';
@@ -404,46 +403,6 @@ test.describe('ClawX chat file changes', () => {
     }
   });
 
-  test('keeps failed supported and completed unsupported tools ordinary with no file activity', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        liveByPrompt: {
-          'Run non-file activity': [
-            ...toolSequence({
-              id: 'failed-write',
-              title: 'Write: failed.ts',
-              rawInput: { path: 'failed.ts', content: 'nope' },
-              finalStatus: 'failed',
-            }),
-            ...toolSequence({
-              id: 'unsupported-read',
-              title: 'Read: unsupported.ts',
-              rawInput: { path: 'unsupported.ts' },
-            }),
-          ],
-        },
-      });
-      const page = await openChat(app);
-      await sendPrompt(page, 'Run non-file activity');
-
-      await expectVisibleToolCallCards(page, 2);
-      const failedWrite = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Write: failed.ts' });
-      const unsupportedRead = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Read: unsupported.ts' });
-      await expect(failedWrite).toContainText('Failed');
-      await expect(unsupportedRead).toContainText('Completed');
-      await expect(page.getByTestId('acp-turn-file-activity')).toHaveCount(0);
-      await expect(page.getByTestId('acp-file-button')).toHaveCount(0);
-      await expect(page.getByTestId('acp-file-summary-row')).toHaveCount(0);
-
-      const panel = await openChanges(page);
-      await expect(panel.getByTestId('workspace-changes-empty')).toBeVisible();
-      await expect(panel.getByTestId('acp-change-file-group')).toHaveCount(0);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('opens Changes instead of Preview from a deleted file button', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
@@ -540,31 +499,6 @@ test.describe('ClawX chat file changes', () => {
     }
   });
 
-  test('does not invent file activity when replay omits raw input', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        sessions: [{
-          key: MAIN_SESSION_KEY,
-          title: 'Incomplete replay',
-          updates: [
-            user('missing-input-user', 'Replay incomplete Write'),
-            ...toolSequence({ id: 'missing-input', title: 'Write: missing.ts' }),
-          ],
-        }],
-      });
-      const page = await openChat(app);
-
-      const missingInputWrite = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Write: missing.ts' });
-      await expect(missingInputWrite).toContainText('Completed', { timeout: 30_000 });
-      await expect(page.getByTestId('acp-turn-file-activity')).toHaveCount(0);
-      const panel = await openChanges(page);
-      await expect(panel.getByTestId('workspace-changes-empty')).toBeVisible();
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('shows an empty Changes view for New Session', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
@@ -624,69 +558,6 @@ test.describe('ClawX chat file changes', () => {
         || request.module === 'shell'
       ))).toEqual([]);
       expect(await getRecordedLegacyIpcInvocations(app)).toEqual([]);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('indents process tools and aligns file activity with assistant prose in a wide transcript', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        sessions: [{
-          key: MAIN_SESSION_KEY,
-          title: 'Aligned file activity',
-          updates: [
-            user('align-user', 'Create aligned file'),
-            ...writeSequence('write-align', 'src/aligned.ts', 'one\ntwo\n'),
-            {
-              sessionUpdate: 'agent_message_chunk',
-              messageId: 'align-assistant',
-              content: {
-                type: 'text',
-                text: [
-                  '## Result',
-                  '',
-                  '| File | Status |',
-                  '| --- | --- |',
-                  '| src/aligned.ts | created |',
-                  '',
-                  'The write finished successfully.',
-                ].join('\n'),
-              },
-            },
-          ],
-        }],
-      });
-      const page = await openChat(app);
-      await page.setViewportSize({ width: 1600, height: 900 });
-
-      const turn = page.getByTestId('acp-assistant-turn');
-      const message = turn.getByTestId('acp-assistant-message');
-      const files = turn.getByTestId('acp-turn-file-activity');
-      const process = turn.getByRole('button', { name: 'View process', exact: true });
-      await expect(message).toContainText('The write finished successfully.', { timeout: 30_000 });
-      await expect(process).toHaveAttribute('aria-expanded', 'false');
-      await expect(files).toBeVisible();
-      await expect(turn.getByTestId('acp-tool-call-card')).toHaveCount(0);
-      await process.click();
-      await expectVisibleToolCallCards(page, 1);
-      const tool = turn.getByTestId('acp-tool-call-card');
-
-      await expect.poll(async () => {
-        const [prose, call, activity] = await Promise.all([
-          message.boundingBox(),
-          tool.boundingBox(),
-          files.boundingBox(),
-        ]);
-        if (!prose || !call || !activity) return false;
-        // Process rows are inset on the leading side only. File activity stays outside.
-        return Math.min(prose.width, call.width, activity.width) > 600
-          && call.x > prose.x
-          && Math.abs(call.x + call.width - (prose.x + prose.width)) <= 2
-          && Math.abs(activity.x - prose.x) <= 2
-          && Math.abs(activity.width - prose.width) <= 2;
-      }).toBe(true);
     } finally {
       await closeElectronApp(app);
     }

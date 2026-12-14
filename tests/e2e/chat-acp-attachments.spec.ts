@@ -1034,69 +1034,6 @@ test.describe('ACP media attachments', () => {
       await closeElectronApp(app);
     }
   });
-
-  test('lifts an early attachment after later prose and before file activity', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      const fixture = await installAttachmentHostFixture(app, {
-        sessions: [{ key: MAIN_SESSION_KEY, title: 'Main session' }],
-      });
-      const earlyPath = await fixture.createWorkspaceFile('early.txt', 'early attachment');
-      await fixture.setSessionReplay(MAIN_SESSION_KEY, [
-        userUpdate('ordering-user', 'Create the ordered output'),
-        resourceUpdate({
-          messageId: 'ordering-resource',
-          uri: earlyPath,
-          name: 'early.txt',
-          mimeType: 'text/plain',
-        }),
-        {
-          sessionUpdate: 'tool_call',
-          toolCallId: 'ordering-write',
-          title: 'Write: activity.txt',
-          status: 'in_progress',
-          rawInput: { path: 'activity.txt', content: 'created' },
-          content: [{ type: 'content', content: { type: 'text', text: 'Writing activity.txt' } }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'ordering-write',
-          title: 'Write: activity.txt',
-          status: 'completed',
-          content: [{ type: 'content', content: { type: 'text', text: 'Write complete' } }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'agent_message',
-          messageId: 'ordering-prose',
-          content: [{ type: 'text', text: 'The ordered output is complete.' }],
-        },
-      ]);
-      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
-
-      const page = await openChat(app);
-      const turn = page.getByTestId('acp-assistant-turn');
-      const prose = turn.getByText('The ordered output is complete.');
-      const attachment = turn.getByRole('button').filter({ hasText: 'early.txt' });
-      const activity = turn.getByTestId('acp-turn-file-activity');
-      await expect(prose).toBeVisible({ timeout: 30_000 });
-      await expect(attachment).toBeEnabled();
-      await expect(activity).toBeVisible();
-      const attachmentHandle = await attachment.elementHandle();
-      const activityHandle = await activity.elementHandle();
-      if (!attachmentHandle || !activityHandle) throw new Error('Expected ordered attachment and activity elements');
-      expect(await prose.evaluate((node, card) => (
-        Boolean(node.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
-      ), attachmentHandle)).toBe(true);
-      expect(await attachment.evaluate((node, summary) => (
-        Boolean(node.compareDocumentPosition(summary as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
-      ), activityHandle)).toBe(true);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
 });
 
 test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {

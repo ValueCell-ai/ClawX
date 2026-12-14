@@ -15,7 +15,7 @@ touchedAreas:
   - tests/unit/channel-status.test.ts
   - tests/unit/host-services.test.ts
   - tests/unit/gateway-config-delivery.test.ts
-  - tests/e2e/channels-plugin-activation-status.spec.ts
+  - tests/e2e/channels-plugin-save.spec.ts
   - harness/specs/tasks/activate-plugin-channel-after-save.md
   - harness/specs/tasks/optimize-channel-save-latency.md
   - harness/specs/scenarios/plugin-lifecycle-management.md
@@ -46,7 +46,7 @@ requiredTests:
   - tests/unit/channel-status.test.ts
   - tests/unit/host-services.test.ts
   - tests/unit/gateway-config-delivery.test.ts
-  - tests/e2e/channels-plugin-activation-status.spec.ts
+  - tests/e2e/channels-plugin-save.spec.ts
 acceptance:
   - ensurePluginChannelRuntimeActivated returns already-live without restart when channels.status already has the account.
   - The activator polls for a short window and does not restart while Gateway is reconnecting, starting, or running with gatewayReady still false, or when every channels.status read failed.

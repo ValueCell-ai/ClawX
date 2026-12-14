@@ -166,19 +166,6 @@ test.describe('ClawX Electron smoke flows', () => {
     await expect(page.getByTestId('main-layout')).toBeVisible();
   });
 
-  test('can skip setup and navigate to the models page', async ({ page }) => {
-    await expect(page.getByTestId('setup-page')).toBeVisible();
-    await page.getByRole('button', { name: 'Explore ClawX' }).click();
-
-    await expect(page.getByTestId('main-layout')).toBeVisible();
-    await expect(page.getByTestId('chat-toolbar-actions').getByRole('button', { name: 'Refresh chat' })).toHaveCount(0);
-    await navigateToSection(page, 'models');
-
-    await expect(page.getByTestId('models-page')).toBeVisible();
-    await expect(page.getByTestId('models-page-title')).toBeVisible();
-    await expect(page.getByTestId('providers-settings')).toBeVisible();
-  });
-
   test('persists skipped setup across relaunch for the same isolated profile', async ({ electronApp, launchElectronApp }) => {
     const firstWindow = await electronApp.firstWindow();
     await firstWindow.waitForLoadState('domcontentloaded');
@@ -198,6 +185,9 @@ test.describe('ClawX Electron smoke flows', () => {
       await expect(relaunchedWindow.getByTestId('main-layout')).toBeVisible();
       await expect(relaunchedWindow.getByTestId('setup-page')).toHaveCount(0);
       await expect(relaunchedWindow.getByTestId('sidebar-nav-settings')).toContainText('設定');
+      await navigateToSection(relaunchedWindow, 'models');
+      await expect(relaunchedWindow.getByTestId('models-page')).toBeVisible();
+      await expect(relaunchedWindow.getByTestId('providers-settings')).toBeVisible();
     } finally {
       await closeElectronApp(relaunchedApp);
     }

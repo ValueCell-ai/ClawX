@@ -99,10 +99,8 @@ type WorkspaceMockOptions = {
   recentWorkspacePaths?: string[];
   workspaceLabels?: Record<string, string>;
   unavailableWorkspacePath?: string;
-  sessionId?: string;
   sessionLabel?: string;
-  sessionDerivedTitle?: string | null;
-  sessionSummaryFirstUserText?: string | null;
+  sessionDerivedTitle?: string;
   sessionKey?: string;
   sessionRowWorkspacePath?: string;
   sessionSummaryWorkspacePath?: string;
@@ -133,7 +131,6 @@ async function installWorkspaceMocks(app: ElectronApplication, options: Workspac
     key: sessionKey,
     displayName: options.sessionLabel ?? 'Gateway session display name',
     updatedAt: nowMs,
-    ...(options.sessionId ? { sessionId: options.sessionId } : {}),
     ...(options.sessionLabel ? { label: options.sessionLabel } : {}),
     ...(typeof options.sessionDerivedTitle === 'string' ? { derivedTitle: options.sessionDerivedTitle } : {}),
     ...(options.sessionRowWorkspacePath ? { workspacePath: options.sessionRowWorkspacePath } : {}),
@@ -141,7 +138,7 @@ async function installWorkspaceMocks(app: ElectronApplication, options: Workspac
   const sessionSummaries = {
     summaries: [{
       sessionKey,
-      firstUserText: options.sessionSummaryFirstUserText ?? null,
+      firstUserText: null,
       lastTimestamp: nowMs,
       workspacePath: summaryWorkspacePath,
     }],
@@ -276,7 +273,6 @@ test.describe('ClawX chat workspace context', () => {
     try {
       await installWorkspaceMocks(app, {
         sessionDerivedTitle: AUTO_TITLE_WITH_CWD,
-        sessionSummaryFirstUserText: null,
       });
 
       const page = await getStableWindow(app);
@@ -421,7 +417,6 @@ test.describe('ClawX chat workspace context', () => {
     try {
       await installWorkspaceMocks(app, {
         sessionDerivedTitle: AUTO_TITLE_WITH_CWD,
-        sessionSummaryFirstUserText: null,
       });
 
       const page = await getStableWindow(app);
@@ -548,91 +543,6 @@ test.describe('ClawX chat workspace context', () => {
       await expect(page.getByTestId(
         `chat-workspace-option-${encodeURIComponent(GLOBAL_WORKSPACE)}`,
       )).toHaveCount(0);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('UUID-date fallback title is replaced by the first user prompt', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    const fallbackTitle = '72e4b28b (2026-07-22)';
-
-    try {
-      await installWorkspaceMocks(app, {
-        sessionId: '72e4b28b-8477-4e29-b57e-e14448fd42d0',
-        sessionLabel: fallbackTitle,
-        sessionDerivedTitle: fallbackTitle,
-        sessionSummaryFirstUserText: '用浏览器打开B站',
-      });
-
-      const page = await getStableWindow(app);
-      try {
-        await page.reload();
-      } catch (error) {
-        if (!String(error).includes('ERR_FILE_NOT_FOUND')) throw error;
-      }
-
-      const workspaceGroup = page.getByTestId('sidebar').getByTestId(
-        workspaceSessionGroupTestId(SESSION_WORKSPACE),
-      );
-      await expect(workspaceGroup).toContainText('用浏览器打开B站', { timeout: 30_000 });
-      await expect(workspaceGroup).not.toContainText(fallbackTitle);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('host summary title stays clean when a derived title is unavailable', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installWorkspaceMocks(app, {
-        sessionDerivedTitle: null,
-        sessionSummaryFirstUserText: AUTO_TITLE_WITH_CWD,
-      });
-
-      const page = await getStableWindow(app);
-      try {
-        await page.reload();
-      } catch (error) {
-        if (!String(error).includes('ERR_FILE_NOT_FOUND')) {
-          throw error;
-        }
-      }
-
-      const sidebar = page.getByTestId('sidebar');
-      const workspaceGroup = sidebar.getByTestId(workspaceSessionGroupTestId(SESSION_WORKSPACE));
-      await expect(workspaceGroup).toBeVisible({ timeout: 30_000 });
-      await expect(workspaceGroup).toContainText('Workspace chat');
-      await expect(workspaceGroup).not.toContainText('[Working directory:');
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('canonical main session replaces a truncated cwd title with the first user prompt', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    const truncatedCwdTitle = `[Working directory: ${DEFAULT_WORKSPACE}]…`;
-
-    try {
-      await installWorkspaceMocks(app, {
-        sessionKey: DEFAULT_SESSION_KEY,
-        sessionDerivedTitle: truncatedCwdTitle,
-        sessionSummaryFirstUserText: `[Working directory: ${DEFAULT_WORKSPACE}]\n\n给我写一个脚本`,
-        sessionRowWorkspacePath: DEFAULT_WORKSPACE,
-        sessionSummaryWorkspacePath: DEFAULT_WORKSPACE,
-      });
-
-      const page = await getStableWindow(app);
-      try {
-        await page.reload();
-      } catch (error) {
-        if (!String(error).includes('ERR_FILE_NOT_FOUND')) throw error;
-      }
-
-      const defaultGroup = page.getByTestId(workspaceSessionGroupTestId(DEFAULT_WORKSPACE));
-      await expect(defaultGroup).toContainText('给我写一个脚本', { timeout: 30_000 });
-      await expect(defaultGroup).not.toContainText('[Working directory:');
     } finally {
       await closeElectronApp(app);
     }

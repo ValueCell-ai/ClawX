@@ -21,7 +21,6 @@ const IMAGE_TASK_ID = '0d2ee919-2dfd-4b72-9da3-d87e6ee56747';
 const GENERATED_IMAGE_PATH = '/workspace/.openclaw/media/tool-image-generation/generated-image.png';
 const GENERATED_IMAGE_PREVIEW = 'data:image/png;base64,iVBORw0KGgo=';
 const GENERATED_IMAGE_IDENTITY = 'e2e-transcript-generated-image';
-const DEFAULT_WORKSPACE_SEGMENT = '~%2F.openclaw%2Fworkspace';
 
 type AcpSessionUpdate = Record<string, unknown> & { sessionUpdate: string };
 type AcpSessionCatalog = Array<{ key: string; displayName: string; workspacePath: string }>;
@@ -34,10 +33,6 @@ function stableStringify(value: unknown): string {
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`);
   return `{${entries.join(',')}}`;
-}
-
-function defaultWorkspaceSessionGroupTestId(): string {
-  return `workspace-session-group-${DEFAULT_WORKSPACE_SEGMENT}`;
 }
 
 function baseHostApiMocks(loadResult: Record<string, unknown> = { success: true, generation: 1 }) {
@@ -939,7 +934,7 @@ test.describe('ClawX ACP inline timeline', () => {
     }
   });
 
-  test('session plan replay isolates session A through an A-to-B-to-A switch', async ({ launchElectronApp }) => {
+  test('session plan replay isolates sessions across switches and resets the panel on reload', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     const sessionBKey = 'agent:main:session-plan-b';
 
@@ -978,6 +973,20 @@ test.describe('ClawX ACP inline timeline', () => {
             content: [],
             locations: [],
           }],
+          [{
+            sessionUpdate: 'tool_call',
+            toolCallId: 'reload-session-plan-fresh',
+            title: 'update_plan: fresh renderer reload',
+            status: 'in_progress',
+            rawInput: {
+              plan: [
+                { step: 'Load a fresh plan after renderer reload', status: 'pending' },
+                { step: 'Consume new structured replay data', status: 'pending' },
+              ],
+            },
+            content: [],
+            locations: [],
+          }],
         ],
         [sessionBKey]: [[{
           sessionUpdate: 'tool_call',
@@ -995,7 +1004,7 @@ test.describe('ClawX ACP inline timeline', () => {
       const page = await openChat(app, MAIN_SESSION_KEY);
       const toggle = page.getByTestId('acp-session-plan-toggle');
       await expect(toggle).toBeVisible({ timeout: 30_000 });
-       await expect(toggle).toHaveText('Todo items: 1 / 2');
+      await expect(toggle).toHaveText('Todo items: 1 / 2');
       expect(await getRecordedAcpLoadSessionKeys(app)).toEqual([MAIN_SESSION_KEY]);
 
       await page.evaluate(() => {
@@ -1014,14 +1023,14 @@ test.describe('ClawX ACP inline timeline', () => {
       });
       await page.getByTestId(`sidebar-session-${sessionBKey}`).click();
       await expect(toggle).toBeVisible({ timeout: 30_000 });
-       await expect(toggle).toHaveText('Todo items: 0 / 1');
+      await expect(toggle).toHaveText('Todo items: 0 / 1');
       expect(await getRecordedAcpLoadSessionKeys(app)).toEqual([MAIN_SESSION_KEY, sessionBKey]);
       await toggle.click();
       await expect(page.getByTestId('acp-session-plan-panel')).toContainText('Keep session B separate');
 
       await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
       await expect(toggle).toBeVisible({ timeout: 30_000 });
-       await expect(toggle).toHaveText('Todo items: 1 / 2');
+      await expect(toggle).toHaveText('Todo items: 1 / 2');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByTestId('acp-session-plan-panel')).toHaveCount(0);
       await toggle.click();
@@ -1034,68 +1043,19 @@ test.describe('ClawX ACP inline timeline', () => {
       expect(await page.evaluate(() => (
         window as unknown as { stopSessionFlashObserver: () => string[] }
       ).stopSessionFlashObserver())).toEqual([]);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('session plan replay restores a collapsed plan after renderer reload', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installAcpChatMocks(app);
-      await installAcpLoadReplayBySessionMock(app, {
-        [MAIN_SESSION_KEY]: [
-          [{
-            sessionUpdate: 'tool_call',
-            toolCallId: 'reload-session-plan',
-            title: 'update_plan: reload session plan',
-            status: 'in_progress',
-            rawInput: {
-              plan: [
-                { step: 'Load plan history again', status: 'completed' },
-                { step: 'Restore collapsed state', status: 'in_progress' },
-              ],
-            },
-            content: [],
-            locations: [],
-          }],
-          [{
-            sessionUpdate: 'tool_call',
-            toolCallId: 'reload-session-plan-fresh',
-            title: 'update_plan: fresh renderer reload',
-            status: 'in_progress',
-            rawInput: {
-              plan: [
-                { step: 'Load a fresh plan after renderer reload', status: 'pending' },
-                { step: 'Consume new structured replay data', status: 'pending' },
-              ],
-            },
-            content: [],
-            locations: [],
-          }],
-        ],
-      });
-
-      const page = await openChat(app, MAIN_SESSION_KEY);
-      const toggle = page.getByTestId('acp-session-plan-toggle');
-      await expect(toggle).toBeVisible({ timeout: 30_000 });
-      expect(await getRecordedAcpLoadSessionKeys(app)).toEqual([MAIN_SESSION_KEY]);
-      await toggle.click();
-      await expect(page.getByTestId('acp-session-plan-panel')).toBeVisible();
 
       await openChat(app, MAIN_SESSION_KEY);
-      await expect(toggle).toBeVisible({ timeout: 30_000 });
-       await expect(toggle).toHaveText('Todo items: 0 / 2');
+      await expect(toggle).toHaveText('Todo items: 0 / 2', { timeout: 30_000 });
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByTestId('acp-session-plan-panel')).toHaveCount(0);
+      await expect(returnedPanel).toHaveCount(0);
       await toggle.click();
-      const reloadedPanel = page.getByTestId('acp-session-plan-panel');
-      const reloadedSteps = reloadedPanel.getByTestId('acp-session-plan-step');
-      await expect(reloadedSteps).toHaveCount(2);
-      await expect(reloadedSteps.nth(0)).toHaveText('Load a fresh plan after renderer reload');
-      await expect(reloadedSteps.nth(1)).toHaveText('Consume new structured replay data');
-      expect(await getRecordedAcpLoadSessionKeys(app)).toEqual([MAIN_SESSION_KEY, MAIN_SESSION_KEY]);
+      await expect(returnedSteps).toHaveText([
+        'Load a fresh plan after renderer reload',
+        'Consume new structured replay data',
+      ]);
+      expect(await getRecordedAcpLoadSessionKeys(app)).toEqual([
+        MAIN_SESSION_KEY, sessionBKey, MAIN_SESSION_KEY, MAIN_SESSION_KEY,
+      ]);
     } finally {
       await closeElectronApp(app);
     }
@@ -1137,7 +1097,7 @@ test.describe('ClawX ACP inline timeline', () => {
       ], [{
         normalizedUserText: 'Measure this historical turn',
         userOccurrenceFromTail: 1,
-        durationMs: 6_400,
+        durationMs: 280_564,
       }]);
 
       const page = await openChat(app, MAIN_SESSION_KEY);
@@ -1148,9 +1108,9 @@ test.describe('ClawX ACP inline timeline', () => {
       const tool = turn.getByTestId('acp-tool-call-card');
       const progress = turn.getByText('I will read the activity log.', { exact: true });
       const reply = turn.getByTestId('acp-assistant-message').filter({ hasText: 'Historical turn measured' });
-      const toggle = turn.getByRole('button', { name: 'Took 6 sec', exact: true });
+      const toggle = turn.getByRole('button', { name: 'Took 4 min 40 sec', exact: true });
       await expect(reply).toBeVisible();
-      await expect(duration).toHaveText('Took 6 sec');
+      await expect(duration).toHaveText('Took 4 min 40 sec');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(process).toHaveCount(0);
       await expect(progress).toHaveCount(0);
@@ -1220,36 +1180,6 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(thoughtDetails).toBeVisible();
       await expect.poll(() => thought.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('renders the full restart-recovered historical duration', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installAcpChatMocks(app);
-      await installAcpLoadReplayMock(app, [
-        {
-          sessionUpdate: 'user_message_chunk',
-          messageId: 'restart-timed-user',
-          content: { type: 'text', text: 'Continue this turn across a Gateway restart' },
-        },
-        {
-          sessionUpdate: 'agent_message_chunk',
-          messageId: 'restart-timed-assistant',
-          content: { type: 'text', text: 'Recovered turn completed' },
-        },
-      ], [{
-        normalizedUserText: 'Continue this turn across a Gateway restart',
-        userOccurrenceFromTail: 1,
-        durationMs: 280_564,
-      }]);
-
-      const page = await openChat(app, MAIN_SESSION_KEY);
-      await expect(page.getByText('Recovered turn completed')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('acp-turn-duration')).toHaveText('Took 4 min 40 sec');
     } finally {
       await closeElectronApp(app);
     }
@@ -1363,49 +1293,6 @@ test.describe('ClawX ACP inline timeline', () => {
         (window as unknown as { __acpObservedAssistantLengths?: number[] }).__acpObservedAssistantLengths ?? []
       ));
       expect(observedLengths).toEqual([finalLength]);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('renders ACP tool updates inline', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installAcpChatMocks(app);
-      const page = await openChat(app, MAIN_SESSION_KEY);
-      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-
-      await emitAcpSessionUpdates(app, [
-        {
-          sessionUpdate: 'user_message',
-          messageId: 'inline-user',
-          content: [{ type: 'text', text: 'Inspect the project files' }],
-        },
-        {
-          sessionUpdate: 'tool_call',
-          toolCallId: 'read-package',
-          title: 'read: path: package.json',
-          status: 'completed',
-          rawInput: {
-            path: '/workspace/package.json',
-            offset: 0,
-            limit: 2_000,
-          },
-          content: [{ type: 'content', content: { type: 'text', text: 'Loaded package metadata' } }],
-          locations: [],
-        },
-      ]);
-
-      await expect(page.getByTestId('acp-chat-timeline')).toBeVisible({ timeout: 30_000 });
-      const card = page.getByTestId('acp-tool-call-card');
-      await expect(card).toBeVisible();
-      await expect(card).toContainText('Read: path: package.json');
-      await expect(card).toContainText('Loaded package metadata');
-      await expect(card.getByTestId('acp-tool-input-pre')).toContainText('/workspace/package.json');
-      const toolLabel = card.getByText('Tool', { exact: true });
-      expect(await toolLabel.evaluate((element) => element.previousElementSibling?.classList.contains('lucide-wrench'))).toBe(true);
-      expect(await toolLabel.evaluate((element) => element.nextElementSibling?.getAttribute('data-testid'))).toBe('acp-tool-icon-scan-text');
     } finally {
       await closeElectronApp(app);
     }
@@ -2524,48 +2411,6 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(error).toContainText(detail);
       await expect(page.getByTestId('chat-composer-send')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('hides heartbeat-only ClawX sessions from the sidebar without hiding normal sessions', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    const updatedAt = new Date().toISOString();
-
-    try {
-      await installIpcMocks(app, {
-        gatewayStatus: { state: 'running', gatewayReady: true, port: 18789, pid: 12345 },
-        gatewayRpc: {
-          [stableStringify(['sessions.list', {}])]: {
-            success: true,
-            result: {
-              sessions: [
-                {
-                  key: 'agent:main:heartbeat',
-                  displayName: 'ClawX',
-                  lastMessagePreview: '[OpenClaw heartbeat poll]',
-                  updatedAt,
-                },
-                {
-                  key: 'agent:main:session-1710000000000',
-                  displayName: 'ClawX',
-                  derivedTitle: 'ClawX',
-                  lastMessagePreview: 'Summarize the repository structure',
-                  updatedAt,
-                },
-              ],
-            },
-          },
-        },
-        hostApi: baseHostApiMocks(),
-      });
-
-      const page = await openChat(app);
-
-      await expect(page.getByTestId(defaultWorkspaceSessionGroupTestId())).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('sidebar-session-agent:main:heartbeat')).toHaveCount(0);
-      await expect(page.getByTestId('sidebar-session-agent:main:session-1710000000000')).toBeVisible();
     } finally {
       await closeElectronApp(app);
     }

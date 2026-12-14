@@ -159,31 +159,6 @@ test.describe('ClawX main navigation without setup flow', () => {
     }
   });
 
-  test('navigates between core pages with setup bypassed', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      const page = await getStableWindow(app);
-
-      await expect(page.getByTestId('main-layout')).toBeVisible();
-      await expect(page.getByTestId('chat-page')).toBeVisible();
-      await expect(page.getByTestId('main-content')).toBeVisible();
-      await expect(page.getByTestId('sidebar-resize-handle')).toBeVisible();
-
-      await navigateToSection(page, 'models');
-      await expect(page.getByTestId('models-page')).toBeVisible();
-      await expect(page.getByTestId('models-page-title')).toBeVisible();
-
-      await navigateToSection(page, 'agents');
-      await expect(page.getByTestId('agents-page')).toBeVisible();
-
-      await navigateToSection(page, 'channels');
-      await expect(page.getByTestId('channels-page')).toBeVisible();
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('native New Chat menu opens the same chat route as the sidebar action', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
