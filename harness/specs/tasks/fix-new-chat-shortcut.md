@@ -21,8 +21,6 @@ touchedAreas:
   - README.md
   - README.zh-CN.md
   - README.ja-JP.md
-  - .codex-prompts/p1-clawx-cmd-n-new-chat.md
-  - .codex-prompts/p1-clawx-cmd-n-macos-e2e.md
 expectedUserBehavior:
   - Cmd+N on macOS and Ctrl+N on Windows and Linux start a new chat in the existing main window.
   - File New Chat and sidebar New Chat use the same renderer session action and navigate to the chat route.
