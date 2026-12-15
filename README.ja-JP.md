@@ -129,6 +129,8 @@ pnpm run init
 pnpm dev
 ```
 
+Windows 安定版では SSL.com eSigner を使用し、更新メタデータの生成前にアプリ、NSIS アンインストーラー、インストーラーに署名します。Windows の alpha 版と beta 版は署名を省略します。詳しくは [Windows の署名と候補版の検証](harness/reference/windows-production-signing.md) と [リリース手順](harness/reference/windows-production-signing.md#publish-a-release) を参照してください。テストには **Windows Build Test** を使ってください。**Release** は手動実行でも OSS 上の本番の更新フィードを上書きすることがあります。
+
 ### 初回起動
 
 ClawXを初めて起動すると、**セットアップウィザード**が次の手順を案内します。

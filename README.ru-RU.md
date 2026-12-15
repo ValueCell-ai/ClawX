@@ -125,6 +125,8 @@ pnpm run init
 pnpm dev
 ```
 
+В стабильных сборках для Windows SSL.com eSigner подписывает приложение, программу удаления NSIS и установщик до создания метаданных обновления. Сборки alpha и beta для Windows выпускаются без подписи. См. [подпись и проверку сборок Windows](harness/reference/windows-production-signing.md) и [порядок публикации релиза](harness/reference/windows-production-signing.md#publish-a-release). Для проверки используйте **Windows Build Test**. Даже ручной запуск **Release** может перезаписать канал обновлений в OSS.
+
 ### Первый запуск
 
 При первом запуске ClawX **Мастер настройки** проведёт вас через следующие шаги:
