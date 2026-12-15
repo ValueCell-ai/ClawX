@@ -4,9 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version for SignPath parameter (e.g., 1.0.0-test.1)"
+        description: "Reserved compatibility input; package.json determines the build version"
         required: false
         default: "dev"
+      acceptance_mode:
+        description: 'Non-publishing build or installed lifecycle acceptance'
+        type: choice
+        options: [build, lifecycle]
+        default: build
+      candidate_run:
+        description: 'Lifecycle only — run ID of a signed Windows Build Test (first attempt)'
+        type: string
+      installer_sha256:
+        description: 'Lifecycle only — installer SHA-256 from the reviewed verification.json'
+        type: string
 
 permissions:
   contents: read
@@ -14,6 +25,8 @@ permissions:
 
 jobs:
   windows-build-sign:
+    if: inputs.acceptance_mode == 'build'
+    timeout-minutes: 45
     runs-on: windows-latest
 
     steps:
@@ -36,77 +49,137 @@ jobs:
           git config --global "url.https://github.com/.insteadOf" "git@github.com:"
           git config --global --add "url.https://github.com/.insteadOf" "ssh://git@github.com/"
 
+      - name: Check Windows signing source
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+
+      - name: Select Windows signing policy
+        id: windows_policy
+        run: node scripts/windows-signing-policy.cjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Download uv binaries for Windows
-        run: pnpm run uv:download:win
+      - name: Prepare Windows package
+        shell: bash
+        run: pnpm run package:win:prepare
 
-      - name: Download agent-browser binaries for Windows
-        run: pnpm run agent-browser:download:win
+      - name: Setup Java for Windows signing
+        if: steps.windows_policy.outputs.mode != 'unsigned'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Build Windows
-        run: pnpm run package:win
-
-      - name: Validate unsigned Windows artifacts before SignPath
+      - name: Setup pinned Windows signing tool
+        if: steps.windows_policy.outputs.mode != 'unsigned'
         shell: pwsh
-        run: |
-          $unsignedExeFiles = Get-ChildItem -Path "release" -Filter *.exe -File
-          if (-not $unsignedExeFiles) {
-            throw "No unsigned .exe files found in release/ before SignPath upload"
-          }
-          $unsignedCount = $unsignedExeFiles.Count
-          "UNSIGNED_EXE_COUNT=$unsignedCount" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Found $unsignedCount unsigned .exe file(s):"
-          $unsignedExeFiles | ForEach-Object { Write-Host " - $($_.Name)" }
+        run: ./scripts/setup-windows-signing.ps1
 
-      # Required by SignPath Trusted Build: artifact must exist on GitHub first.
-      - name: Upload unsigned Windows artifacts for SignPath
-        id: upload-unsigned-windows-artifact
+      - name: Build signed Windows package
+        if: steps.windows_policy.outputs.mode != 'unsigned'
+        shell: bash
+        env:
+          CLAWX_WINDOWS_SIGNING: '1'
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+          CLAWX_SIGNING_EVIDENCE_DIR: release/signing-evidence
+        run: |
+          node scripts/windows-signing.cjs --check
+          node scripts/run-electron-builder.mjs --win --publish never
+
+      - name: Verify Windows signatures and update metadata
+        if: steps.windows_policy.outputs.mode != 'unsigned'
+        shell: bash
+        run: node scripts/verify-windows-signing.cjs
+
+      - name: Build unsigned Windows preview and verify update metadata
+        if: steps.windows_policy.outputs.mode == 'unsigned'
+        shell: bash
+        env:
+          CLAWX_WINDOWS_SIGNING: '0'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node scripts/run-electron-builder.mjs --win --publish never
+          node scripts/verify-windows-signing.cjs --preview
+
+      - name: Upload Windows signing evidence
+        if: always() && steps.windows_policy.outputs.mode != 'unsigned'
         uses: actions/upload-artifact@v4
         with:
-          name: unsigned-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
-          path: release/*.exe
-          retention-days: 1
+          name: windows-signing-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release/signing-evidence/
+          if-no-files-found: warn
+          retention-days: 14
 
-      - name: Sign Windows artifacts via SignPath
-        id: signpath-sign-windows
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: "78e37079-23df-4800-b41c-33312ad7c1e3"
-          project-slug: "ValueCell"
-          signing-policy-slug: "ValueCell-sign"
-          github-artifact-id: ${{ steps.upload-unsigned-windows-artifact.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: release/signed
-
-      - name: Replace unsigned executables with signed ones
-        shell: pwsh
-        run: |
-          Write-Host "SignPath GitHub artifact ID: ${{ steps.upload-unsigned-windows-artifact.outputs.artifact-id }}"
-          $signedExeFiles = Get-ChildItem -Path "release/signed" -Filter *.exe -File -Recurse
-          if (-not $signedExeFiles) {
-            throw "No signed .exe files found in release/signed"
-          }
-          $signedCount = $signedExeFiles.Count
-          if ($env:UNSIGNED_EXE_COUNT -and ($signedCount -ne [int]$env:UNSIGNED_EXE_COUNT)) {
-            throw "Signed .exe count ($signedCount) does not match unsigned count ($env:UNSIGNED_EXE_COUNT)"
-          }
-          foreach ($file in $signedExeFiles) {
-            Copy-Item -Path $file.FullName -Destination "release/$($file.Name)" -Force
-          }
-          $finalExeFiles = Get-ChildItem -Path "release" -Filter *.exe -File
-          if ($env:UNSIGNED_EXE_COUNT -and ($finalExeFiles.Count -ne [int]$env:UNSIGNED_EXE_COUNT)) {
-            throw "Final release .exe count ($($finalExeFiles.Count)) does not match unsigned count ($env:UNSIGNED_EXE_COUNT)"
-          }
-          Write-Host "Signed executables copied to release/ ($($finalExeFiles.Count) file(s))"
-
-      - name: Upload signed Windows artifacts
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: signed-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.windows_policy.outputs.mode }}-win-exe-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             release/*.exe
-            release/latest*.yml
+            release/*.blockmap
+            release/*.yml
+            !release/builder-*.yml
+          if-no-files-found: error
           retention-days: 7
+
+  lifecycle-acceptance:
+    if: inputs.acceptance_mode == 'lifecycle'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - name: Check lifecycle inputs
+        shell: bash
+        run: |
+          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]*$ && "$INSTALLER_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || {
+            echo "::error::Lifecycle requires a run ID and the reviewed installer SHA-256."
+            exit 1
+          }
+      - name: Checkout acceptance harness
+        uses: actions/checkout@v6
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Prefer HTTPS for public git dependencies
+        run: |
+          git config --global "url.https://github.com/.insteadOf" "git@github.com:"
+          git config --global --add "url.https://github.com/.insteadOf" "ssh://git@github.com/"
+      - name: Install acceptance dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Download reviewed signed installer
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-win-exe-${{ inputs.candidate_run }}-1
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/clawx-signing-inputs
+      - name: Validate signed install uninstall and reinstall
+        shell: bash
+        env:
+          CANDIDATE_DIR: ${{ runner.temp }}/clawx-signing-inputs
+        run: node scripts/windows-signing-acceptance.mjs "$CANDIDATE_DIR"
+      - name: Upload installed acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-lifecycle-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/clawx-signing-acceptance/lifecycle/*.json
+            ${{ runner.temp }}/clawx-signing-acceptance/lifecycle/*.png
+          if-no-files-found: warn
+          retention-days: 14

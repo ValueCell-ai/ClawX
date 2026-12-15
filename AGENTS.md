@@ -8,6 +8,27 @@
 - Review affected UI in context against the contract, including interaction states, light/dark themes, narrow windows and longer localized text as relevant. Record purposeful exceptions in the change description; do not treat a matching token or a screenshot alone as proof of compliance.
 - When a design rule changes, update DESIGN.md and the affected shared implementation together, and remove superseded guidance from comments and specs. AGENTS.md and Harness rules link to the contract rather than maintaining competing visual values.
 
+## Windows signing and releases
+
+For signing, packaging or publishing questions, read the [Windows signing and
+release guide](harness/reference/windows-production-signing.md) and check the
+selected workflow at the target commit. For code changes, see the
+[signing scenario](harness/specs/scenarios/windows-code-signing.md) and
+[release policy](harness/specs/rules/windows-signing-release-policy.md).
+
+- For a candidate without publication, use **Windows Build Test** in
+  `build` mode. CI reads `package.json`. Windows alpha and beta skip signing.
+  Each stable x64 build currently uses seven eSigner requests. Check the
+  [retry guide](harness/reference/windows-production-signing.md#signing-quota-and-retries)
+  before rerunning a job. Use `lifecycle` to test an existing
+  signed installer without signing again.
+- For [public releases](harness/reference/windows-production-signing.md#publish-a-release),
+  merge the version PR into `main` and tag the reviewed commit only when
+  publication is intended. Confirm the version and channel first. The repository's
+  `postversion` hook pushes the branch and tag. Even a manual **Release** run
+  on a branch can replace the live OSS update feed. Keep these actions out of
+  test builds and instructions-only requests.
+
 ## Cursor Cloud specific instructions
 
 ### Overview

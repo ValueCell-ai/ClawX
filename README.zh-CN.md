@@ -163,6 +163,9 @@ pnpm run init
 # 以开发模式启动
 pnpm dev
 ```
+
+Windows 稳定版在生成更新元数据前使用 SSL.com eSigner 签署应用、NSIS 卸载器和安装器。Windows 的 alpha 和 beta 版跳过签名。详见 [Windows 签名与候选包验收](harness/reference/windows-production-signing.md) 和 [正式发版步骤](harness/reference/windows-production-signing.md#publish-a-release)。只做测试时请选择 **Windows Build Test**。手动运行 **Release** 也可能覆盖 OSS 上的线上更新源。
+
 ### 首次启动
 
 在欢迎页选择语言，查看本地 OpenClaw 服务、Python 3.12 和模型服务的状态。点击**配置模型**可添加首个服务或检查已有账号。也可以选择**先看看**，进入 ClawX 后再到 **AI 模型**中设置。
