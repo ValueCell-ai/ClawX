@@ -1,30 +1,40 @@
-# ClawX Features
+# ClawX user guide
 
-This document provides the detailed version of the Features section in the README.
+[Quick start](../../README.md#getting-started) · [Upgrade and recovery](upgrade.md) · [Network proxy](proxy-settings.md)
 
-### Zero Configuration Barrier
+### First launch
 
-Complete the entire setup from installation to your first AI conversation through an intuitive graphical interface. No terminal commands, YAML files, or environment-variable hunting are required.
+Choose your language on the welcome screen. ClawX shows the status of the local OpenClaw service, Python 3.12 and your AI provider. Select **Set up a model** to add your first service or review an existing account. You can also choose **Explore ClawX** and set up a provider later under **AI models**.
 
-### Intelligent Chat Interface
+When the local service starts, ClawX uses the bundled `uv` to look for Python 3.12 and downloads it only if needed. Some skills require Python. You can enter the app during preparation or retry a failed check. A configured provider indicates saved settings and does not verify network access or account credit.
 
-Communicate with AI agents through a modern chat experience. ClawX supports multiple conversation contexts and message history, with assistant replies rendered as streaming Markdown with syntax-highlighted fenced code, CJK-aware parsing, GitHub-flavored tables, and KaTeX-powered LaTeX math (`$inline$`, `$$block$$`, `\(inline\)`, and `\[block\]`). User input remains literal text. The main composer also supports direct `@agent` routing for multi-agent setups. Fenced code preserves source line breaks, soft-wraps long lines, and provides a localized copy action after streaming completes.
+### Chat and workspaces
+
+ClawX shows your messages as typed. Replies stream in Markdown with tables, code highlighting, and KaTeX math (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`). Code preserves line breaks, wraps long lines, and can be copied once the reply finishes.
 
 Skills inserted from the composer appear as `/skill-name` cards. Click a card to open the preview sidebar and read that skill's `SKILL.md`.
 
-Once a conversation has messages, reported OpenClaw ACP context usage appears as a ring and a localized percentage beside the model selector. Hover or focus it to see the used/total token counts. Used and total tokens normally come from the active ACP `usage_update`; after a model switch, the effective context window in the updated agent snapshot replaces that stale total until ACP reports fresh usage, so the limit and percentage update immediately. The meter stays hidden when usage metadata is missing or invalid.
+Under **Settings → General → Reply display**, **Concise** is the default. It can fold useful content along with the activity up to the last tool call. Select the elapsed time to see the full sequence. **Detailed** keeps the process inline and groups consecutive calls. Select a tool to inspect its input and output. Open a subagent from the parent chat for a read-only view of its progress.
+
+Hover over the ring next to the model to see the percentage of context used and the token counts. It appears when ACP supplies valid usage. After a model switch, ClawX uses the assistant’s updated context limit until the next `usage_update`.
 
 The ordered ACP process timeline also shows context compaction. A live marker moves in place from compacting to completed, continuing, failed, or cancelled; failed markers show a localized bounded reason when OpenClaw provides one. Historical completed markers are restored in order for compaction records included in OpenClaw's bounded ACP history response. Older records outside that response are not loaded by this view, and markers never display the compaction summary. Tool-heavy turns recover from aggregate prompt pressure by trimming older tool output to the measured budget while retaining bounded representations of the newest results and their tool-call pairing.
 
-When you target another agent with `@agent`, ClawX switches directly to that agent's own conversation context instead of relaying through the default agent. Agent workspaces stay separate by default, while stronger runtime isolation depends on OpenClaw sandbox settings.
+The first message creates the conversation. Use the assistant picker in the composer to start a new task with a different assistant. Your draft and attachments carry over. The model, skills, and workspace follow the new assistant. You can reopen earlier chats in the sidebar. If sending fails, the draft remains available to retry in the original conversation while the app is open.
 
 The session sidebar is workspace-first: the default workspace stays at the top, other workspaces sort naturally, and each workspace can collapse or load more sessions. A session row shows a spinner while the AI is replying, a blue dot when an unseen reply finishes, and its relative activity time after the conversation is opened; hovering still reveals row actions. Imported workspaces can be renamed from their sidebar header. The custom name is reflected in the chat composer, while hovering the header still reveals the filesystem path.
 
 When a valid workspace is selected, a new chat inherits it while remaining editable until the first send. Editable new or unbound chats expose a workspace chip in the composer. Its menu lists recent and known-session workspaces, lets you return to the default workspace, or choose another folder. If a saved workspace folder was moved or deleted, Chat pauses session creation and asks you to choose an existing folder instead of repeatedly retrying the missing path. Unavailable non-default groups are marked in the sidebar and can be removed after confirmation; this permanently deletes every session in that group. A session row is removed and navigation changes only after permanent deletion succeeds. Failed deletions leave the conversation and confirmation open for retry. Synthetic OpenClaw UUID-date fallback titles are treated as missing only when they match the session ID, then replaced with the conversation's first user prompt instead of being persisted as the session name.
 
-Each agent can override its own `provider/model` runtime setting. Agents without overrides continue inheriting the global default model.
+### Assistants
 
-The Workspace and Preview tabs in Chat's right panel provide read-only previews for Markdown, `.docx`, and `.pptx` files. Markdown previews use the same syntax-highlighted, soft-wrapped, copyable fenced code, CJK-aware parsing, and KaTeX math support in static rendering mode. The Preview header can expand the selected file to the full ClawX viewport; use the same control or press Escape to return to the panel. Legacy `.doc` and `.ppt` files continue to open through the operating system instead of inline. DOCX pagination may differ from Microsoft Word, and PPTX previews do not support animations, transitions, or media playback. Office files larger than 20 MB are not previewed inline.
+Each assistant can have its own working instructions, workspace, and default model. Assistants without a model override inherit the OpenClaw default. To edit instructions, open the assistant’s files and select `SOUL.md`. Save it separately from the name and model. The `memory` folder lists daily notes, newest first. Copying initial settings from the main assistant is a one-time operation that excludes its chats and accumulated memory.
+
+### Files and previews
+
+Dragging a file into chat or selecting it in the file picker gives the assistant a reference to the original. Pasting a file that matches the system clipboard works the same way. Moving, deleting, or changing it affects later reads. Screenshots without a stable path use temporary storage.
+
+Preview Markdown, Word (`.docx`), and PowerPoint (`.pptx`) alongside chat. Maximize the panel to fill the space next to the sidebar. Restore returns to the previous width. Reopening uses the default width. Legacy `.doc` and `.ppt` files open in a system app. Office previews are limited to 20 MB. Pagination may differ from Word. PowerPoint previews omit animation, transitions, and media playback.
 
 ### Local HTML Preview
 
@@ -32,21 +42,19 @@ The Chat right panel contains Workspace, Preview, and Changes tabs. It no longer
 
 All links are non-clickable. Links rendered by ClawX appear as ordinary text, and links inside HTML Preview have their styling and pointer interaction removed. HTML Preview also blocks forms, script navigation, redirects, hash navigation, popups, downloads, network requests, and device permissions. It can render self-contained local HTML but cannot leave the selected document.
 
-### Multi-Channel Management
+### Messaging remote
 
-Configure and monitor multiple AI channels simultaneously. Each channel operates independently, allowing you to run specialized agents for different tasks.
-
-Each channel supports multiple accounts, per-account agent binding, and switching the channel default account directly from the Channels page.
+In **Messaging remote**, choose an app to connect your first account. **Add Account** supports both new and configured apps. Accounts are grouped by app. Each row shows the connection status and lets you assign an assistant, edit credentials or scan again. Use the row menu to delete one account, or the app name menu to remove the app and all its accounts. Feishu setup starts with the app credentials, while WhatsApp shows the phone pairing steps once its QR code is ready.
 
 For custom channel account IDs, ClawX enforces OpenClaw-compatible canonical IDs: `[a-z0-9_-]`, lowercase, a maximum of 64 characters, and starting with a letter or number. This prevents routing mismatches.
 
-ClawX also bundles Tencent's official personal WeChat channel plugin, so you can link WeChat directly from the Channels page through an in-app QR flow.
+To connect WeChat, scan the QR code using Tencent’s bundled WeChat plugin. Send a message to the assistant first so the chat can appear as a destination for scheduled tasks.
 
-### Cron-Based Automation
+### Cron Tasks
 
-Schedule AI tasks to run automatically. Define triggers and set intervals so AI agents can work around the clock.
+Keep the computer awake and the local service running. **Run Now** asks you to confirm the task and destination. A one-off run won’t resume a paused schedule.
 
-The Cron page lets you configure external delivery directly in the task form with separate sender-account and recipient-target selectors. For supported channels, recipient targets are discovered automatically from channel directories or known session history, so you no longer need to edit `jobs.json` by hand. The task message field supports inserting skills with the same inline `/skill` token syntax as the main chat composer, scoped to the selected agent, so scheduled prompts can trigger skills directly.
+To send results to a messaging app, select the channel, sending account, and destination in the task form. ClawX finds recipients in the app directory or existing conversations. To reuse a skill, type `/` in the task instructions and choose a skill available to the selected assistant.
 
 The schedule picker is split into **Recurring** and **Once** tabs. Recurring offers Hourly, Daily, Weekdays, Weekly, and Custom raw cron frequencies with inline time and weekday controls. Once runs the task a single time at a chosen date, with the weekday shown, and time. One-time tasks must be scheduled for a future moment and are automatically removed by the runtime once they finish.
 
@@ -54,17 +62,27 @@ The schedule picker is split into **Recurring** and **Once** tabs. Recurring off
 
 Extend your AI agents with pre-built skills. The integrated Skills page is local-first: it scans managed and workspace skill directories and lets you enable or disable skills without depending on the Gateway. Enterprise extensions may also expose an extension-provided marketplace.
 
+Type `/` at the beginning of a chat or scheduled task to find a skill. Press Enter to insert it, or Escape to keep the text you typed. The Lexical editor supports undo, redo, copy, and paste for whole skill names. OpenClaw receives plain text. In chat you can also choose commands such as `/status` or `/compact` and review the draft before sending.
+
 ClawX pre-bundles full document-processing skills (`pdf`, `xlsx`, `docx`, `pptx`), deploys them automatically to the managed skills directory (default `~/.openclaw/skills`) on startup, and enables them by default on first install.
 
 The Skills page can display skills discovered from multiple OpenClaw sources, including the managed directory, workspace, and extra skill directories. It shows each skill's actual location so you can open the real folder directly. For bundled OpenClaw skills, community builds ship and expose only `skill-creator`; non-allowlisted bundled skills are physically trimmed in both development and packaged startup, and stale `openclaw.json` entries for removed bundled skills are pruned.
 
-### Secure Provider Integration
+### AI models
 
 Connect to multiple AI providers, including OpenAI, Anthropic, and Z.AI / GLM, with credentials stored securely in the native system keychain. OpenAI supports both API keys and browser OAuth for Codex subscriptions.
 
-In Developer Mode, the Image Generation tab on the Models page supports an independent OpenAI-compatible image-generation endpoint with a Base URL, API key, and model name such as `gpt-image-2`. Image generation can therefore use a dedicated `/v1/images/generations` service while chat continues using the normal OpenAI provider.
+Choose **Chat models → Add service**, select a provider and region, and enter one model ID. Switching sign-in methods preserves your draft. General API and Code Plan remember separate URLs and model IDs. Existing IDs are read-only when editing a service. For a custom gateway, you can set `User-Agent` in the service’s advanced configuration.
 
-For **Custom** providers used with OpenAI-compatible gateways, you can set a custom `User-Agent` in **Settings -> AI Providers -> Edit Provider** for compatibility-sensitive endpoints.
+The chat model picker sets the model and reasoning effort for the current task. A new task saves the choice on first send. Adding a service preserves the OpenClaw default. Edit the service that owns the explicit default chat model to configure fallback models. OpenClaw tries alternatives from the same provider first. Assistant overrides and explicit task choices keep their own policies. Renaming the service or updating credentials preserves the fallback list.
+
+In **Usage**, view local records by date or model and filter details by provider and model. Cost estimates can differ from provider invoices. Enable **Developer tools** in **Settings → Advanced** to inspect recorded outputs and configure speech and image services.
+
+**Speech-to-text** supports OpenAI, Groq, SiliconFlow, Alibaba Cloud Model Studio, and custom OpenAI Audio Transcriptions endpoints. The microphone inserts text at the cursor. If access is denied, allow ClawX to use the microphone in macOS privacy settings or enable microphone access for desktop apps in Windows. In development, permissions may belong to your terminal or IDE. Quit and restart the affected apps and try again.
+
+For **Image generation**, enter a separate OpenAI-compatible base URL, API key, and model ID. Test the service in its advanced configuration. Your chat model stays the same.
+
+### Provider compatibility
 
 When you edit or switch providers, ClawX preserves existing per-model capability metadata such as `input: ["text", "image"]`. Newly selected Custom-provider models use OpenClaw onboarding-compatible image-input inference, with unknown models defaulting to text-only.
 
@@ -80,14 +98,30 @@ Anthropic and Google register explicitly in the OpenClaw runtime configuration, 
 
 When a compatible gateway rejects `/models` for non-authentication reasons, ClawX automatically falls back to a lightweight `/chat/completions` or `/responses` probe using the configured model during API-key validation. For Anthropic and Google keys, validation additionally compares the configured model against the vendor's model listing and names an unavailable model instead of saving a provider that would fail on its first turn. Compatible relays are exempt from that comparison, because their listings can advertise only part of what they serve.
 
-### Adaptive Theming
+### Computer operation
+
+Computer control is off by default. It requires macOS 13 or later (Apple silicon or Intel) or Windows 10 or later (x64), and a model and endpoint that accept images. A successful screenshot alone does not confirm that the model can see it.
+
+1. Enable **Developer tools** in **Settings → Advanced**, then turn on **Allow computer operation** under **Computer operation**. This choice persists across restarts.
+2. On macOS choose **Request Permissions**. If no prompt appears, check **Accessibility** and **Screen Recording** under **Privacy & Security**. Allow the app listed by macOS, which can be your terminal or IDE in development. Restart ClawX and its launcher after granting access.
+3. Check the driver status, then start a task here or select `/computer-use` in chat. The skill alone does not enable the driver or grant permissions. Choose **Retry startup** after a failed start or unexpected exit.
+
+Keep sensitive windows out of screenshots. The assistant may send captured images to your model provider. Cancelling a task cannot reverse an action already taken. Check the screen before retrying an uncertain action. Turning off computer control stops the driver and leaves system permissions intact.
+
+ClawX restores the bundled contents of `~/.openclaw/skills/computer-use` on startup, including removal of extra files. Save a customized skill under a different name in a separate directory. See [driver and skill details](architecture.md#computer-operation).
+
+### Appearance
 
 Choose light mode, dark mode, or a system-synchronized theme. ClawX adapts to your preferences automatically.
 
 ### Startup Launch Control
 
-In **Settings -> General**, enable **Launch at system startup** so ClawX starts automatically after login.
+Enable **Launch ClawX at login** under **Settings → General** to start ClawX when you log in.
 
 ### Update Prompts
 
 ClawX checks for new versions on startup. When an update is available, it shows an in-app prompt; downloading and installing happen only after you choose the action.
+
+### Troubleshooting
+
+If startup is slow or ClawX stops responding, export an issue report from the sidebar or **Settings → About & help**. The ZIP on your desktop contains sanitized configuration and available diagnostic logs. **Optional chat transcripts are included without redaction.** Review the archive before sharing.

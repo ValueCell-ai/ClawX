@@ -8,7 +8,8 @@ Startup snapshots migration inputs before extension/bootstrap/auth writers. SQLi
 online backup includes committed WAL; legacy session files, credentials and media
 are retained. Backup failure aborts startup and readiness no longer removes the
 snapshot. Runtime binaries, external/symlink workspaces are not a full-machine
-backup. See the three README upgrade sections for retention and secret handling.
+backup. See [snapshot retention and recovery](openclaw-2026-10-10-upgrade.md#persistence-and-failure-recovery)
+for the current baseline and precautions for handling secrets.
 
 Auth writes preserve existing schema metadata. Startup repair is limited to both
 markers being 1, app_version exactly 2026.10.5, matching agent ownership, and a full
@@ -50,5 +51,4 @@ external file archives are present. Gateway auto-start also defers ClawX
 provider-auth synchronization until OpenClaw reaches ready. When an agent database
 is below the bundled schema, auth writes are deferred and the legacy JSON source
 remains available for OpenClaw Doctor; future schemas are rejected rather than
-shadowed. The three README upgrade sections remain accurate; these repairs do not
-add a new user workflow.
+shadowed. These repairs do not add a new user workflow.
