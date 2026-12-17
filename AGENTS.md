@@ -8,6 +8,12 @@
 - Review affected UI in context against the contract, including interaction states, light/dark themes, narrow windows and longer localized text as relevant. Record purposeful exceptions in the change description; do not treat a matching token or a screenshot alone as proof of compliance.
 - When a design rule changes, update DESIGN.md and the affected shared implementation together, and remove superseded guidance from comments and specs. AGENTS.md and Harness rules link to the contract rather than maintaining competing visual values.
 
+## Documentation
+
+- Keep each README a short product introduction. Update affected translations when the product positioning, core capabilities, installation, first run or essential precautions change. Keep implementation notes, UI change logs and version history out of the README.
+- Update the relevant guide in `docs/<locale>/` for user workflows and developer instructions. Keep durable runtime and compatibility details in `harness/reference/`, design guidance in [DESIGN.md](DESIGN.md) and release-specific changes in release notes. Prefer links over duplicate explanations.
+- Follow the [documentation sync rule](harness/specs/rules/docs-sync.md) in the same PR. Test behavior and document structure where useful. Avoid assertions on exact README wording or translations.
+
 ## Windows signing and releases
 
 For signing, packaging or publishing questions, read the [Windows signing and
@@ -37,11 +43,11 @@ ClawX is a cross-platform **Electron desktop app** (React 19 + Vite + TypeScript
 
 ### Quick reference
 
-Standard dev commands are in `package.json` scripts and `README.md`. Key ones:
+Standard dev commands are in `package.json` scripts and the [development guide](docs/en-US/development.md). Key ones:
 
 | Task | Command |
 |------|---------|
-| Install deps + download uv | `pnpm run init` |
+| Install dependencies and prepare bundled tools | `pnpm run init` |
 | Dev server (Vite + Electron) | `pnpm dev` |
 | Lint (ESLint, auto-fix) | `pnpm run lint` |
 | Type check | `pnpm run typecheck` |
@@ -63,11 +69,11 @@ Standard dev commands are in `package.json` scripts and `README.md`. Key ones:
 - **E2E parallel isolation**: Functional Electron specs run concurrently with `CLAWX_E2E_WORKERS=2` by default. Keep tests parallel-safe and test-scoped; apply `E2E_EXCLUSIVE_TAG` from `tests/e2e/parallel-policy.ts` to tests that use the real clipboard or other OS-global state, and `E2E_PERFORMANCE_TAG` to host performance profiles. Extend `tests/unit/e2e-parallel-policy.test.ts` for recognizable new global APIs.
 - **`pnpm run lint` race condition**: If `pnpm run uv:download` was recently run, ESLint may fail with `ENOENT: no such file or directory, scandir '/workspace/temp_uv_extract'` because the temp directory was created and removed during download. Simply re-run lint after the download script finishes.
 - **Build scripts warning**: `pnpm install` may warn about ignored build scripts for `@discordjs/opus` and `koffi`. These are optional messaging-channel dependencies and the warnings are safe to ignore.
-- **`pnpm run init`**: This is a convenience script that runs `pnpm install` followed by `pnpm run uv:download`. Either run `pnpm run init` or run the two steps separately.
+- **`pnpm run init`**: Installs dependencies and prepares uv, agent-browser and the computer-use driver on supported platforms.
 - **Gateway startup**: When running `pnpm dev`, the OpenClaw Gateway process starts automatically on port 18789. It takes ~10-30 seconds to become ready. Gateway readiness is not required for UI development—the app functions without it (shows "connecting" state).
-- **No database**: The app uses `electron-store` (JSON files) and OS keychain. No database setup is needed.
-- **AI Provider keys**: Actual AI chat requires at least one provider API key configured via Settings > AI Providers. The app is fully navigable and testable without keys.
-- **Token usage history implementation**: Dashboard token usage history is not parsed from console logs. It reads OpenClaw session transcript `.jsonl` files under the local OpenClaw config directory, scans both configured agents and any runtime agent directories found on disk, and treats normal, `.deleted.jsonl`, and `.jsonl.reset.*` transcripts as valid history sources. It extracts assistant/tool usage records with `message.usage` and aggregates fields such as input/output/cache/total tokens and cost from those structured records. Note: "Delete conversation" in the sidebar is a hard delete — the Main process unlinks `<id>.jsonl` plus any leftover `<id>.deleted.jsonl` and `<id>.jsonl.reset.*` siblings, *and* OpenClaw's trajectory artefacts (`<id>.trajectory.jsonl` flight recorder + `<id>.trajectory-path.json` pointer); when the pointer references a runtime file outside the agent's `sessions/` folder (the `OPENCLAW_TRAJECTORY_DIR` override), that off-disk file is unlinked too. Deleted conversations stop contributing to this chart — use a fresh session if you want history retained.
+- **Local storage**: No separate database server is required. The app uses `electron-store`, OS credential storage and OpenClaw’s local SQLite databases.
+- **Model access**: Configure a working model under AI Models before sending a chat message. Authentication depends on the provider. The rest of the app can be explored without a model.
+- **Token usage history**: Read structured `message.usage` records from [local session storage](harness/reference/openclaw-upgrade-repairs.md#sqlite-consumers). See the [usage reader](electron/utils/token-usage.ts) for SQLite and legacy JSONL handling. Deleting a conversation permanently removes its local history and affects usage totals. Preserve [legacy transcript and trajectory cleanup](electron/utils/session-files.ts) when changing deletion.
 - **Models page aggregation** follows the [model-management rule](harness/specs/rules/models-configuration-experience.md).
 - **OpenClaw Doctor in UI**: In Settings > Advanced > Developer, the app exposes both `Run Doctor` (`openclaw doctor --json`) and `Run Doctor Fix` (`openclaw doctor --fix --yes --non-interactive`) through the host-api. Renderer code should call the host route, not spawn CLI processes directly.
 - **UI change validation**: Choose the lowest layer that can reproduce the regression. Review visual and copy changes in context using [DESIGN.md](DESIGN.md). Cover rendering branches, locale variants, validation, state transitions and timers in unit or component tests. Check existing coverage before adding a case.
@@ -80,7 +86,6 @@ Standard dev commands are in `package.json` scripts and `README.md`. Key ones:
   - Do not call Gateway HTTP endpoints directly from renderer (`fetch('http://127.0.0.1:18789/...')` etc.). Use Main-process proxy channels (`hostapi:fetch`, `gateway:httpProxy`) to avoid CORS/env drift.
   - Transport policy is Main-owned and fixed as `WS -> HTTP -> IPC fallback`; renderer should not implement protocol switching UI/business logic.
 - **Comms-change checklist**: If your change touches communication paths (gateway events, runtime send/receive, delivery, or fallback), run `pnpm run comms:replay` and `pnpm run comms:compare` before pushing.
-- **Doc sync rule**: After any functional or architecture change, review `README.md`, `README.zh-CN.md`, and `README.ja-JP.md` for required updates; if behavior/flows/interfaces changed, update docs in the same PR/commit.
 - **Spec-driven harness rule**: AI Coding tasks that touch backend communication must start from a task spec under `harness/specs/tasks/` and reference `gateway-backend-communication` when the change involves renderer/Main/host-api/api-client/Gateway/OpenClaw runtime paths. Run `pnpm harness validate --spec <task-spec>` before implementation review, and `pnpm harness run --spec <task-spec>` or `--dry-run` when checking the selected validation flow.
 - **Spec/rule growth rule**: When adding a new feature, user-visible OpenClaw scenario, or recurring AI Coding constraint, add or update the relevant harness scenario spec and rule spec in the same PR so future AI work can validate the behavior instead of relying on tribal knowledge.
 - **Harness CI/local parity**: Run `pnpm run harness:ci` to exercise the same baseline harness checks used by GitHub Actions. Real task specs should be validated without `--no-diff`; `--no-diff` is only for structural checks of checked-in examples.

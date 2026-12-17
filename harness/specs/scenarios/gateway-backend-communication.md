@@ -116,6 +116,9 @@ forbiddenPatterns:
 
 Gateway backend communication covers all ClawX paths that move data between the visual desktop UI and OpenClaw runtime/backend services.
 
+Apply [docs-sync](../rules/docs-sync.md) to the affected workflow or runtime
+reference. A transport or recovery fix alone does not require a README entry.
+
 On first launch the welcome screen observes the Gateway store. Wait for explicit
 Gateway readiness before showing success. Respect disabled automatic startup.
 Main shares one active Python check and repair between Gateway startup and a
