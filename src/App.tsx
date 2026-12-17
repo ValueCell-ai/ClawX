@@ -2,21 +2,21 @@
  * Root Application Component
  * Handles routing and global providers
  */
-import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useNavigate } from 'react-router-dom';
 import { Component, useEffect, useSyncExternalStore } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import i18n from './i18n';
 import { MainLayout } from './components/layout/MainLayout';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { Models } from './pages/Models';
 import { Chat } from './pages/Chat';
 import { Agents } from './pages/Agents';
-import { Channels } from './pages/Channels';
 import { Skills } from './pages/Skills';
 import { Cron } from './pages/Cron';
-import { Settings } from './pages/Settings';
+import { Models } from './pages/Models';
+import { Channels } from './pages/Channels';
 import { ComputerUse } from './pages/ComputerUse';
+import { Settings } from './pages/Settings';
 import { Setup } from './pages/Setup';
 import { useSettingsStore } from './stores/settings';
 import { useUpdateStore } from './stores/update';
@@ -96,7 +96,6 @@ class ErrorBoundary extends Component<
 
 function App() {
   const navigate = useNavigate();
-  const location = useLocation();
   const skipSetupForE2E = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('e2eSkipSetup') === '1';
   const initSettings = useSettingsStore((state) => state.init);
@@ -139,13 +138,6 @@ function App() {
     initProviders();
   }, [initProviders]);
 
-  // Redirect to setup wizard if not complete
-  useEffect(() => {
-    if (!setupComplete && !skipSetupForE2E && !location.pathname.startsWith('/setup')) {
-      navigate('/setup');
-    }
-  }, [setupComplete, skipSetupForE2E, location.pathname, navigate]);
-
   // Listen for navigation events from main process
   useEffect(() => {
     const unsubscribe = hostEvents.onNavigate((path) => {
@@ -187,16 +179,16 @@ function App() {
 
   useSyncExternalStore(rendererExtensionRegistry.subscribe, rendererExtensionRegistry.getSnapshot);
   const extraRoutes = rendererExtensionRegistry.getExtraRoutes();
+  const needsSetup = !setupComplete && !skipSetupForE2E;
 
   return (
     <ErrorBoundary>
       <TooltipProvider delayDuration={300}>
         <Routes>
-          {/* Setup wizard (shown on first launch) */}
           <Route path="/setup/*" element={<Setup />} />
 
-          {/* Main application routes */}
-          <Route element={<MainLayout />}>
+          {/* Avoid mounting the chat and loading a session before first-run navigation. */}
+          <Route element={needsSetup ? <Navigate to="/setup" replace /> : <MainLayout />}>
             <Route path="/" element={<Chat />} />
             <Route path="/models" element={<Models />} />
             <Route path="/agents" element={<Agents />} />

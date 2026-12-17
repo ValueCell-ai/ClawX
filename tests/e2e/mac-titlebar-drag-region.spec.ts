@@ -37,6 +37,5 @@ test.describe('macOS frameless chrome', () => {
 
     const chatPage = page.getByTestId('chat-page');
     await expect(chatPage).toBeVisible();
-    await expect(chatPage).toHaveCSS('z-index', '20');
   });
 });

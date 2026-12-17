@@ -1,3 +1,4 @@
+import { composerCaretOffset } from './fixtures/composer-editor';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
@@ -154,6 +155,54 @@ async function emitSessionSnapshot(
 }
 
 test.describe('ClawX sidebar session attention', () => {
+  test('recovers a stale busy notification through the shared low-frequency catalog query', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      await installSessionAttentionMocks(app);
+      await app.evaluate(({ ipcMain }, payload) => {
+        const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: unknown, request: { id: string; module: string; action: string; payload?: { method?: string } }) => unknown> })._invokeHandlers;
+        const original = handlers.get('host:invoke')!;
+        const state = { recoveryLists: 0, recover: false };
+        (globalThis as unknown as { __sessionStatusRecovery: typeof state }).__sessionStatusRecovery = state;
+        ipcMain.removeHandler('host:invoke');
+        ipcMain.handle('host:invoke', (event, request) => {
+          if (request.module === 'gateway' && request.action === 'rpc' && request.payload?.method === 'sessions.list' && state.recover) {
+            state.recoveryLists += 1;
+            return { id: request.id, ok: true, data: {
+              ts: payload.ts + 10_000,
+              sessions: [{ key: payload.key, displayName: 'Attention target', workspacePath: payload.workspace,
+                updatedAt: payload.ts + 2_000, status: 'done', hasActiveRun: false }],
+            } };
+          }
+          return original(event, request);
+        });
+      }, { key: TARGET_SESSION_KEY, ts: LIST_TS, workspace: WORKSPACE });
+      const page = await reloadStableWindow(app);
+      const targetRow = page.getByTestId(`sidebar-session-${TARGET_SESSION_KEY}`);
+      const busy = page.getByTestId(`sidebar-session-busy-${TARGET_SESSION_KEY}`);
+      const unread = page.getByTestId(`sidebar-session-unread-${TARGET_SESSION_KEY}`);
+      await expect(targetRow).toBeVisible();
+      // Completion while another page is open must still recover as unread.
+      await page.getByTestId('sidebar-nav-settings').click();
+      await emitSessionSnapshot(app, { sessionKey: TARGET_SESSION_KEY, ts: LIST_TS + 1_000, status: 'running', hasActiveRun: true });
+      await expect(busy).toBeVisible();
+      await emitSessionSnapshot(app, { sessionKey: TARGET_SESSION_KEY, ts: LIST_TS + 2_000, status: 'running', hasActiveRun: true });
+      await app.evaluate(() => {
+        (globalThis as unknown as { __sessionStatusRecovery: { recover: boolean } }).__sessionStatusRecovery.recover = true;
+      });
+      // No terminal event is sent: only the production polling path can settle it.
+      await expect(busy).toHaveCount(0, { timeout: 20_000 });
+      await expect(unread).toBeVisible();
+      expect(await app.evaluate(() => (
+        globalThis as unknown as { __sessionStatusRecovery: { recoveryLists: number } }
+      ).__sessionStatusRecovery.recoveryLists)).toBe(1);
+      await targetRow.click();
+      await expect(unread).toHaveCount(0);
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
   test('hides native subagent rows without removing their exact-key attention state', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
@@ -208,6 +257,7 @@ test.describe('ClawX sidebar session attention', () => {
       const targetUnread = page.getByTestId(`sidebar-session-unread-${TARGET_SESSION_KEY}`);
 
       await expect(page.getByTestId('chat-page')).toBeVisible();
+      await controlRow.click();
       await expect(controlRow).toHaveAttribute('aria-current', 'page');
       await expect(targetRow).not.toHaveAttribute('aria-current', 'page');
       await expect(targetTime).toBeVisible();
@@ -309,28 +359,29 @@ test.describe('ClawX sidebar session attention', () => {
       const controlRow = page.getByTestId(`sidebar-session-${CONTROL_SESSION_KEY}`);
       const targetRow = page.getByTestId(`sidebar-session-${TARGET_SESSION_KEY}`);
 
+      await controlRow.click();
       await expect(controlRow).toHaveAttribute('aria-current', 'page');
       await expect(composer).toBeEnabled({ timeout: 30_000 });
       const controlDraft = 'Unsent control draft';
       const controlCaretPosition = controlDraft.length - 1;
       await composer.fill(controlDraft);
       await composer.press('ArrowLeft');
-      await expect.poll(() => composer.evaluate((element: HTMLTextAreaElement) => element.selectionStart))
+      await expect.poll(() => composerCaretOffset(composer))
         .toBe(controlCaretPosition);
 
       await targetRow.click();
       await expect(targetRow).toHaveAttribute('aria-current', 'page');
-      await expect(composer).toHaveValue('');
+      await expect(composer).toHaveText('');
       await composer.fill('Unsent target draft');
 
       await controlRow.click();
-      await expect(composer).toHaveValue(controlDraft);
+      await expect(composer).toHaveText(controlDraft);
       await expect(composer).toBeFocused();
-      await expect.poll(() => composer.evaluate((element: HTMLTextAreaElement) => element.selectionStart))
+      await expect.poll(() => composerCaretOffset(composer))
         .toBe(controlCaretPosition);
 
       await targetRow.click();
-      await expect(composer).toHaveValue('Unsent target draft');
+      await expect(composer).toHaveText('Unsent target draft');
     } finally {
       await closeElectronApp(app);
     }

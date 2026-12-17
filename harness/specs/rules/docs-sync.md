@@ -6,4 +6,21 @@ appliesTo:
   - gateway-backend-communication
 ---
 
-Functional or architecture changes must explicitly declare whether README translation updates are required.
+For a functional or architecture change, review the affected documentation and
+update it in the same PR. In a task spec, `docs.required` records whether the
+change needs documentation at any level. It never mandates a README edit.
+
+- Keep the root READMEs focused on product positioning, core capabilities,
+  installation, first use and essential precautions. For changes to these
+  facts, check the English, Simplified Chinese, Japanese and Russian versions
+  and update affected translations. Locale-specific editorial work can stay
+  in that locale.
+- Document workflows, troubleshooting, upgrade steps and development in the
+  relevant `docs/<locale>/` guides. Keep durable runtime details, recovery
+  invariants and compatibility evidence in `harness/reference/`. Link to the
+  authoritative document instead of copying its contents.
+- Keep visual conventions in [DESIGN.md](../../../DESIGN.md), executable
+  expectations in the relevant scenarios and rules, and version-specific
+  change summaries in release notes.
+- Verify the behavior in tests. Avoid coupling tests to README sentences,
+  headings, ordering or translated copy.

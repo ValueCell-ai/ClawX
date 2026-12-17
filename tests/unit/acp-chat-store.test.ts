@@ -4418,6 +4418,51 @@ describe('ACP Chat store', () => {
     }
   });
 
+  it.each(['complete', 'expire', 'expire-away'])('recovers a pending transcript-only image task after switching sessions (%s)', async outcome => {
+    vi.useFakeTimers();
+    try {
+      const { useAcpChatSessionStore } = await importStore();
+      const sessionKey = 'agent:pi:s1';
+      const taskId = '0d2ee919-2dfd-4b72-9da3-d87e6ee56747';
+      const state = useAcpChatSessionStore.getState;
+      const load = (key: string, createIfMissing = false) =>
+        state().loadSession({ sessionKey: key, workspaceRoot: '/repo', cwd: '/repo', createIfMissing });
+      const messages: unknown[] = [
+        { role: 'user', content: 'Draw a cat' },
+        { role: 'toolresult', toolCallId: 'tool', toolName: 'image_generate', details: { taskId },
+          content: `Background task started for image generation (${taskId}).` },
+      ];
+      hostApiMock.sessionsHistory.mockImplementation(async ({ sessionKey: key }) => ({
+        success: true, messages: key === sessionKey ? messages : [],
+      }));
+      await load(sessionKey, true);
+      await state().sendPrompt({ sessionKey, cwd: '/repo', message: 'Draw a cat', messageId: 'cat' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state().pendingImageGenerationTaskIds).toEqual([taskId]);
+      await load('agent:pi:s2');
+      await vi.advanceTimersByTimeAsync(outcome === 'expire-away' ? 200_000 : 60_000);
+      expect(state().pendingImageGenerationTaskIds).toEqual([]);
+      await load(sessionKey);
+      await vi.advanceTimersByTimeAsync(0);
+      if (outcome !== 'expire-away') {
+        expect(state().pendingImageGenerationTaskIds).toEqual([taskId]);
+        if (outcome === 'complete') {
+          messages.push(
+            { role: 'user', content: `[Inter-session message] sourceSession=image_generate:${taskId} sourceChannel=webchat sourceTool=image_generate isUser=false\n[Internal task completion event]\nstatus: failed` },
+            { role: 'assistant', id: 'failure', content: 'Image generation failed.' },
+          );
+        }
+        await vi.advanceTimersByTimeAsync(outcome === 'complete' ? 30_000 : 120_000);
+      }
+      expect(state().pendingImageGenerationTaskIds).toEqual([]);
+      const calls = hostApiMock.sessionsHistory.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(200_000);
+      expect(hostApiMock.sessionsHistory).toHaveBeenCalledTimes(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps polling a recorded image task until its live transcript completion appears', async () => {
     vi.useFakeTimers();
     try {

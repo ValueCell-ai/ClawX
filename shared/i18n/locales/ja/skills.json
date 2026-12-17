@@ -6,74 +6,56 @@
     "gatewayWarning": "ゲートウェイは停止しています。ローカルスキルは利用できますが、ランタイム状態は取得できません。",
     "gatewayStarting": "ゲートウェイを起動しています。ローカルスキルはすでに利用でき、ランタイム状態は準備完了後に反映されます。",
     "tabs": {
-        "installed": "インストール済み",
-        "marketplace": "マーケットプレイス"
+        "marketplace": "スキルを探す"
     },
     "filter": {
         "all": "すべて ({{count}})",
-        "builtIn": "内蔵 ({{count}})",
-        "marketplace": "マーケットプレイス ({{count}})",
         "enabledList": "有効 ({{count}})",
         "disabledList": "無効 ({{count}})"
     },
     "search": "スキルを検索...",
     "searchMarketplace": "マーケットプレイスを検索...",
-    "searchButton": "検索",
     "actions": {
-        "enableVisible": "表示中を一括有効化",
-        "disableVisible": "表示中を一括無効化",
-        "installSkill": "スキルをインストール"
+        "installSkill": "スキルを追加",
+        "toggle": "{{name}} を有効化",
+        "uninstall": "「{{name}}」をアンインストール",
+        "clearSearch": "検索をクリア"
     },
     "noSkills": "スキルが見つかりません",
     "noSkillsSearch": "別の検索語をお試しください",
     "noSkillsAvailable": "利用可能なスキルがありません",
+    "noEnabledSkills": "有効なスキルがありません",
+    "noDisabledSkills": "無効なスキルがありません",
+    "uninstallConfirm": "このスキルのローカルファイルと設定を削除します。この操作は元に戻せません",
     "detail": {
-        "info": "情報",
-        "config": "設定",
-        "description": "説明",
-        "version": "バージョン",
-        "author": "作者",
+        "title": "スキル詳細",
+        "skillSource": "スキルのソース",
+        "sourceDirectory": "ソースディレクトリ",
+        "files": "スキルファイル",
         "source": "ソース",
-        "coreSystem": "コアシステム",
-        "bundled": "内蔵",
-        "userInstalled": "ユーザーインストール",
-        "enabled": "有効",
-        "disabled": "無効",
-        "apiKey": "APIキー",
-        "apiKeyPlaceholder": "APIキーを入力（任意）",
-        "apiKeyDesc": "このスキルの主要なAPIキーです。不要な場合または別の場所で設定している場合は空白のままにしてください。",
-        "envVars": "環境変数",
-        "addVariable": "変数を追加",
-        "noEnvVars": "環境変数が設定されていません。",
-        "keyPlaceholder": "キー（例：BASE_URL）",
-        "valuePlaceholder": "値",
-        "envNote": "注意：キーが空の行は保存時に自動的に削除されます。",
-        "saving": "保存中...",
-        "saveConfig": "設定を保存",
-        "configSaved": "設定を保存しました",
-        "openManual": "マニュアルを開く",
         "openActualFolder": "実際のフォルダを開く",
-        "copyPath": "パスをコピー",
         "pathUnavailable": "パスを取得できません",
-        "configurable": "設定可能",
         "uninstall": "アンインストール",
-        "enable": "有効化",
         "disable": "無効化",
         "sections": {
-            "title": "コンテンツ",
+            "other": "その他",
             "docs": "ドキュメント",
-            "docsDesc": "SKILL.md と関連ドキュメント",
             "scripts": "スクリプト",
-            "scriptsDesc": "実行可能なスクリプトとコマンド",
             "hooks": "Hooks",
-            "hooksDesc": "OpenClaw のライフサイクルに注入されるフック",
             "assets": "アセット",
-            "assetsDesc": "テンプレート、参考資料、静的ファイル",
             "empty": "このスキルにはプレビュー可能なファイルがありません。",
             "scanFailed": "スキルディレクトリのスキャンに失敗しました"
-        }
+        },
+        "close": "詳細を閉じる",
+        "open": "{{name}} の詳細を表示"
     },
     "source": {
+        "quickAccess": {
+            "workspace": "ワークスペース",
+            "openclaw": "OpenClaw",
+            "agents": ".agents フォルダー",
+            "legacy": "組み込み・拡張"
+        },
         "badge": {
             "bundled": "内蔵ディレクトリ",
             "managed": "管理ディレクトリ",
@@ -113,16 +95,10 @@
         "batchPartial": "{{success}} / {{total}} 件を更新しました。一部失敗しています。"
     },
     "marketplace": {
-        "title": "マーケットプレイス",
         "installDialogTitle": "スキルをインストール",
         "installDialogSubtitle": "初期表示は Explore、キーワード入力時は検索します。",
-        "sourceLabel": "ソース",
-        "sourceClawHub": "ClawHub",
-        "securityNote": "インストール前にスキルカードをクリックして、ClawHubでドキュメントとセキュリティ情報を確認してください。",
-        "manualInstallHint": "ネットワークに問題がありますか？いつでもClawHub.aiからスキルのZIPをダウンロードし、手動で \"{{path}}\" に展開してインストールできます。",
         "searching": "ClawHubを検索中...",
         "noResults": "検索に一致するスキルが見つかりません。",
-        "emptyPrompt": "新しいスキルを検索して機能を拡張しましょう。",
-        "searchError": "ClawHub検索に失敗しました。接続またはインストールを確認してください。"
+        "emptyPrompt": "新しいスキルを検索して機能を拡張しましょう。"
     }
 }

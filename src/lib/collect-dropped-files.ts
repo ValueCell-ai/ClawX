@@ -165,18 +165,29 @@ export function clipboardPathsMatchPaste(
   names: string[],
   platform?: string,
 ): boolean {
-  if (names.length === 0 || paths.length !== names.length) return false;
-  const counts = new Map<string, number>();
-  for (const name of names) {
-    const key = pasteNameKey(name, platform);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+  return orderClipboardPathsForPaste(paths, names, platform) !== null;
+}
+
+/** Return matching native paths in the same order as the pasted items. */
+export function orderClipboardPathsForPaste(
+  paths: string[],
+  names: string[],
+  platform?: string,
+): string[] | null {
+  if (names.length === 0 || paths.length !== names.length) return null;
+  const pathsByName = new Map<string, string[]>();
   for (const filePath of paths) {
     const base = filePath.split(/[\\/]/).filter(Boolean).pop() ?? '';
     const key = pasteNameKey(base, platform);
-    const remaining = counts.get(key) ?? 0;
-    if (remaining < 1) return false;
-    counts.set(key, remaining - 1);
+    const matchingPaths = pathsByName.get(key) ?? [];
+    matchingPaths.push(filePath);
+    pathsByName.set(key, matchingPaths);
   }
-  return true;
+  const ordered: string[] = [];
+  for (const name of names) {
+    const path = pathsByName.get(pasteNameKey(name, platform))?.shift();
+    if (!path) return null;
+    ordered.push(path);
+  }
+  return ordered;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { groupAcpTimelineItems } from '@/lib/acp/timeline-groups';
-import { createEmptyAcpTimeline } from '@/lib/acp/reducer';
-import type { AcpTimelineSnapshot, MessageSegmentItem, ToolCallItem } from '@/lib/acp/timeline-types';
+import { conciseAssistantTurn, groupAcpTimelineItems } from '@/lib/acp/timeline-groups';
+import { applyAcpSessionUpdate, createEmptyAcpTimeline } from '@/lib/acp/reducer';
+import type { AcpTimelineSnapshot, MessageSegmentItem, TimelineItem, ToolCallItem } from '@/lib/acp/timeline-types';
 
 function timelineWithItems(items: AcpTimelineSnapshot['itemsById']): AcpTimelineSnapshot {
   return {
@@ -10,6 +10,87 @@ function timelineWithItems(items: AcpTimelineSnapshot['itemsById']): AcpTimeline
     itemsById: items,
   };
 }
+
+describe('conciseAssistantTurn', () => {
+  const message = (id: string): MessageSegmentItem => ({
+    kind: 'message-segment', role: 'assistant', id, messageId: id, segmentIndex: 0,
+    parts: [{ kind: 'markdown', text: id }],
+  });
+  const tool = (id: string): ToolCallItem => ({
+    kind: 'tool-call', id, toolCallId: id, title: id, status: 'completed', outputParts: [], locations: [],
+  });
+  const thought = { kind: 'thought', id: 'thinking', messageId: 'thinking', parts: message('Thinking').parts } as const;
+
+  it('folds thoughts after the last tool without folding subsequent reply segments', () => {
+    const a = message('First');
+    const b = message('Second');
+    const later = { ...thought, id: 'later' };
+    expect(conciseAssistantTurn([tool('sessions_yield'), thought, a, later, b], 'complete'))
+      .toEqual({ items: [a, b], processLength: 2 });
+    expect(conciseAssistantTurn([thought, a], 'complete')).toEqual({ items: [a], processLength: 1 });
+    expect(conciseAssistantTurn([a, thought], 'complete')).toEqual({ items: [a], processLength: 0 });
+  });
+
+  it('folds untimed replay thoughts without treating unconfirmed live chunks as settled', () => {
+    const snapshot = createEmptyAcpTimeline('agent:main:s1', 1);
+    const reply = message('Reply');
+    for (const historical of [true, false]) {
+      const updated = applyAcpSessionUpdate(snapshot, {
+        sessionId: snapshot.sessionId,
+        update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking' } },
+      }, { historical });
+      const items = [updated.itemsById[updated.itemOrder[0]], reply];
+      expect(conciseAssistantTurn(items).items).toEqual(historical ? [reply] : items);
+    }
+  });
+
+  it('keeps both reply segments after the last tool and exposes earlier deliverables and errors', () => {
+    const image: MessageSegmentItem = {
+      ...message('image'), parts: [{ kind: 'image', source: 'data:image/png;base64,test' }],
+    };
+    const error: MessageSegmentItem = {
+      ...message('error'), parts: [{ kind: 'error', message: 'An attachment could not be opened.' }],
+    };
+    const answer = [message('Reply part one'), message('Reply part two')];
+    const items = [message('I will inspect'), tool('read'), image, error, message('First findings'), tool('check'), ...answer];
+    expect(conciseAssistantTurn(items, 'complete')).toEqual({
+      items: [image, error, ...answer],
+      processLength: 6,
+    });
+  });
+
+  it('leaves unconfirmed, unfinished, and reply-less turns inline', () => {
+    const reply = message('The answer');
+    const read = tool('read');
+    const receipt: MessageSegmentItem = {
+      ...message('Generating the image'),
+      compat: { source: 'image-generation', evidenceId: 'receipt', provisionalText: true },
+    };
+    const cases: TimelineItem[][] = [
+      [reply],
+      [thought],
+      [read, thought],
+      [thought, receipt],
+      [thought, message('  ')],
+      [reply, read, thought],
+      [reply, read],
+      [read, receipt],
+      [{ ...read, status: 'running' }, reply],
+      [read, reply, { kind: 'permission', id: 'request', requestId: 'request', title: 'Continue', options: [], status: 'pending' }],
+    ];
+    for (const items of cases) {
+      const display = conciseAssistantTurn(items, 'complete');
+      expect(display.items).toBe(items);
+      expect(display.processLength).toBe(0);
+    }
+
+    const live = [read, reply];
+    expect(conciseAssistantTurn([thought, reply], 'running').items).toEqual([thought, reply]);
+    expect(conciseAssistantTurn(live, 'running')).toEqual({ items: live, processLength: 0 });
+    expect(conciseAssistantTurn(live)).toEqual({ items: live, processLength: 0 });
+    expect(conciseAssistantTurn([{ ...read, historical: true }, reply])).toEqual({ items: [reply], processLength: 1 });
+  });
+});
 
 describe('groupAcpTimelineItems', () => {
   it('keeps a late acknowledgment before its image without moving either across another task or turn', () => {
@@ -252,6 +333,10 @@ describe('groupAcpTimelineItems', () => {
         kind: 'thought', id: 'thought:assistant-a', messageId: 'assistant-a',
         parts: [attachment('thought-file', 'thought.txt'), { kind: 'markdown', text: 'Thought body' }],
       },
+      'thought:attachment-only': {
+        kind: 'thought', id: 'thought:attachment-only', messageId: 'attachment-only',
+        parts: [attachment('extra-file', 'extra.txt')],
+      },
       'tool:read': {
         kind: 'tool-call', id: 'tool:read', toolCallId: 'read', title: 'Read file', status: 'completed', historical: true,
         outputParts: [{ kind: 'markdown', text: 'Tool body' }, attachment('tool-file', 'tool.txt')], locations: [],
@@ -262,7 +347,8 @@ describe('groupAcpTimelineItems', () => {
     const group = groups[0];
     expect(group?.kind).toBe('assistant-turn');
     if (!group || group.kind !== 'assistant-turn') throw new Error('expected assistant group');
-    expect(group.attachments.map((part) => part.attachmentId)).toEqual(['message-file', 'thought-file', 'tool-file']);
+    expect(group.attachments.map((part) => part.attachmentId)).toEqual(['message-file', 'thought-file', 'extra-file', 'tool-file']);
+    expect(group.items).toHaveLength(3);
     expect(group.items[0]).toMatchObject({ parts: [{ kind: 'markdown', text: 'Message body' }] });
     expect(group.items[1]).toMatchObject({ parts: [{ kind: 'markdown', text: 'Thought body' }] });
     expect(group.items[2]).toMatchObject({ outputParts: [{ kind: 'markdown', text: 'Tool body' }] });

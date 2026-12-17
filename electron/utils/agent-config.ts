@@ -1,7 +1,7 @@
-import { copyFile, lstat, mkdir, readdir, realpath, rm } from 'fs/promises';
+import { copyFile, lstat, mkdir, readdir, realpath, rm, writeFile } from 'fs/promises';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'path';
 import { isDeepStrictEqual } from 'node:util';
-import { mutateOpenClawConfig } from '../gateway/config-delivery';
+import { deleteOpenClawAgent, mutateOpenClawConfig } from '../gateway/config-delivery';
 import { deleteAgentChannelAccounts, listConfiguredChannelsFromConfig, readOpenClawConfig } from './channel-config';
 import type { OpenClawConfig } from './channel-config';
 import { expandPath, getOpenClawConfigDir } from './paths';
@@ -613,7 +613,7 @@ async function copyRuntimeFiles(sourceAgentDir: string, targetAgentDir: string):
 async function provisionAgentFilesystem(
   config: AgentConfigDocument,
   agent: AgentListEntry,
-  options?: { inheritWorkspace?: boolean },
+  options?: { inheritWorkspace?: boolean; instructions?: string },
 ): Promise<void> {
   const { entries, defaultAgentId } = normalizeAgentsConfig(config);
   const mainEntry = entries.find((entry) => entry.id === MAIN_AGENT_ID)
@@ -628,6 +628,13 @@ async function provisionAgentFilesystem(
   await ensureDir(targetWorkspace);
   await ensureDir(targetAgentDir);
   await ensureDir(targetSessionsDir);
+
+  const instructions = options?.instructions?.trim();
+  if (instructions) {
+    // Seed only a new regular file. Existing files/symlinks are never overwritten.
+    if ((await lstat(targetWorkspace)).isSymbolicLink()) throw new Error('Agent workspace is a symlink');
+    await writeFile(join(targetWorkspace, 'SOUL.md'), `${instructions}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+  }
 
   // When inheritWorkspace is true, copy the main agent's workspace bootstrap
   // files (SOUL.md, AGENTS.md, etc.) so the new agent inherits the same
@@ -804,10 +811,26 @@ export async function resolveAgentIdFromChannel(channel: string, accountId?: str
   return agentId ?? null;
 }
 
+// config.get expands ~ in workspace and agentDir, while the offline roster
+// retains the original spelling. Compare all other fields without coercion.
+function provisioningIdentity(entry: AgentListEntry) {
+  return {
+    ...entry,
+    workspace: entry.workspace && normalize(expandPath(entry.workspace)),
+    agentDir: entry.agentDir && normalize(expandPath(entry.agentDir)),
+  };
+}
+
 export async function createAgent(
   name: string,
-  options?: { inheritWorkspace?: boolean },
+  options?: { inheritWorkspace?: boolean; instructions?: string; modelRef?: string },
 ): Promise<AgentsSnapshot> {
+  const modelRef = options?.modelRef?.trim();
+  const instructions = options?.instructions?.trim();
+  if (instructions && instructions.length > 4000) throw new Error('Agent instructions exceed 4000 characters');
+  if (options?.modelRef !== undefined && (!modelRef || !isValidModelRef(modelRef))) {
+    throw new Error('modelRef must be in "provider/model" format');
+  }
   let snapshot: AgentsSnapshot | undefined;
   let createdAgentId = '';
   let agentToProvision: AgentListEntry | undefined;
@@ -832,7 +855,14 @@ export async function createAgent(
       name: normalizedName,
       workspace: `~/.openclaw/workspace-${nextId}`,
       agentDir: getDefaultAgentDirPath(nextId),
+      ...(modelRef ? { model: agentModelWithPrimary(modelRef, undefined, agentsConfig.defaults?.model) } : {}),
     };
+    // Check before publishing. The exclusive write still protects against a
+    // concurrent file appearing between config.set and provisioning.
+    const workspace = expandPath(newAgent.workspace!);
+    if (instructions && await fileExists(join(workspace, 'SOUL.md'))) {
+      throw new Error(`Cannot initialize agent "${nextId}": SOUL.md already exists`);
+    }
 
     if (!nextEntries.some((entry) => entry.id === MAIN_AGENT_ID) && syntheticMain) {
       nextEntries.unshift(createImplicitMainEntry(config));
@@ -851,41 +881,34 @@ export async function createAgent(
   const runtimeDirectory = join(getOpenClawConfigDir(), 'agents', createdAgent.id);
   const runtimeDirectoryExisted = await fileExists(runtimeDirectory);
   try {
-    await provisionAgentFilesystem(provisioningConfig!, createdAgent, { inheritWorkspace: options?.inheritWorkspace });
+    await provisionAgentFilesystem(provisioningConfig!, createdAgent, options);
   } catch (provisioningError) {
-    let rollbackError: unknown;
     try {
-      await mutateOpenClawConfig((configSnapshot) => {
-        const config = configSnapshot as AgentConfigDocument;
-        const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
-        const createdIndex = entries.findIndex((entry) => (
-          entry.id === createdAgent.id && isDeepStrictEqual(entry, createdAgent)
-        ));
-        if (createdIndex === -1) return;
-        writeAgentRoster(
-          config,
-          agentsConfig,
-          entries.filter((_, index) => index !== createdIndex),
-          defaultAgentId,
-        );
+      // A live Gateway rejects roster removal via config.set. Recheck ownership
+      // inside the serialized deletion, including on the offline path.
+      const prepareRollback = (config: AgentConfigDocument) => {
+        const { entries, defaultAgentId } = normalizeAgentsConfig(config);
+        const current = entries.find(entry => entry.id === createdAgent.id);
+        const hasBinding = config.bindings?.some(binding => binding.agentId === createdAgent.id);
+        if (!current || !isDeepStrictEqual(provisioningIdentity(current), provisioningIdentity(createdAgent))
+          || defaultAgentId === createdAgent.id || hasBinding) {
+          throw new Error(`Agent "${createdAgent.id}" changed during provisioning`);
+        }
+        return prepareAgentDeletion(config, createdAgent.id);
+      };
+      await deleteOpenClawAgent(createdAgent.id, prepareRollback, (config) => {
+        const { agentsConfig, nextEntries, defaultAgentId } = prepareRollback(config);
+        writeAgentRoster(config, agentsConfig, nextEntries, defaultAgentId);
       });
-    } catch (error) {
-      rollbackError = error;
-    }
-
-    if (!workspaceExisted) {
-      await removeAgentWorkspaceDirectory(createdAgent);
-    }
-    if (!runtimeDirectoryExisted) {
-      await removeAgentRuntimeDirectory(createdAgent.id);
-    }
-    if (rollbackError) {
+    } catch (rollbackError) {
       throw new AggregateError(
         [provisioningError, rollbackError],
         `Failed to provision agent "${createdAgent.id}" and roll back its config entry`,
-        { cause: provisioningError },
+        { cause: rollbackError },
       );
     }
+    if (!workspaceExisted) await removeAgentWorkspaceDirectory(createdAgent);
+    if (!runtimeDirectoryExisted) await removeAgentRuntimeDirectory(createdAgent.id);
     throw provisioningError;
   }
   logger.info('Created agent config entry', { agentId: createdAgentId, inheritWorkspace: !!options?.inheritWorkspace });
@@ -921,6 +944,23 @@ function isValidModelRef(modelRef: string): boolean {
   return firstSlash > 0 && firstSlash < modelRef.length - 1;
 }
 
+function agentModelWithPrimary(
+  primary: string,
+  existing: AgentListEntry['model'],
+  defaults: AgentDefaultsConfig['model'],
+): AgentModelConfig {
+  // Preserve explicit agent policies, including a strict model with no fallback.
+  // Only copy global fallbacks when switching from an inherited primary.
+  const model: AgentModelConfig = existing && typeof existing === 'object'
+    ? { ...existing, primary }
+    : { primary };
+  if (!resolveModelRef(existing) && !Array.isArray(model.fallbacks) && defaults && typeof defaults === 'object' && Array.isArray(defaults.fallbacks)) {
+    const inherited = defaults.fallbacks.filter((ref): ref is string => typeof ref === 'string' && ref.trim().length > 0);
+    if (inherited.length > 0) model.fallbacks = inherited;
+  }
+  return model;
+}
+
 export async function updateAgentModel(agentId: string, modelRef: string | null): Promise<AgentsSnapshot> {
   const normalizedModelRef = typeof modelRef === 'string' ? modelRef.trim() : '';
   let snapshot: AgentsSnapshot | undefined;
@@ -940,29 +980,7 @@ export async function updateAgentModel(agentId: string, modelRef: string | null)
       if (!isValidModelRef(normalizedModelRef)) {
         throw new Error('modelRef must be in "provider/model" format');
       }
-      // Merge into the existing model block: replacing it wholesale discards
-      // hand-configured fields such as `fallbacks`.
-      const existingModel = entries[index].model;
-      const nextModel: AgentModelConfig = existingModel && typeof existingModel === 'object'
-        ? { ...existingModel, primary: normalizedModelRef }
-        : { primary: normalizedModelRef };
-      // The OpenClaw runtime treats a per-agent model block without a
-      // `fallbacks` key as an EMPTY fallback override, which suppresses
-      // agents.defaults.model.fallbacks entirely. Inherit the defaults chain
-      // so switching models never silently disables failover.
-      if (!Array.isArray(nextModel.fallbacks)) {
-        const defaultsModel = agentsConfig.defaults?.model;
-        const defaultFallbacks = defaultsModel && typeof defaultsModel === 'object'
-          ? (defaultsModel as AgentModelConfig).fallbacks
-          : undefined;
-        if (Array.isArray(defaultFallbacks)) {
-          const inherited = defaultFallbacks.filter((ref): ref is string => typeof ref === 'string' && ref.trim().length > 0);
-          if (inherited.length > 0) {
-            nextModel.fallbacks = inherited;
-          }
-        }
-      }
-      nextEntry.model = nextModel;
+      nextEntry.model = agentModelWithPrimary(normalizedModelRef, entries[index].model, agentsConfig.defaults?.model);
     }
 
     entries[index] = nextEntry;
@@ -974,63 +992,71 @@ export async function updateAgentModel(agentId: string, modelRef: string | null)
   return snapshot!;
 }
 
-export async function deleteAgentConfig(agentId: string): Promise<{ snapshot: AgentsSnapshot; removedEntry: AgentListEntry }> {
-  if (agentId === MAIN_AGENT_ID) {
-    throw new Error('The main agent cannot be deleted');
+function prepareAgentDeletion(config: AgentConfigDocument, agentId: string) {
+  const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
+  const bindingsBeforeDeletion = Array.isArray(config.bindings)
+    ? config.bindings.filter(isChannelBinding)
+    : [];
+  const removedEntry = entries.find((entry) => entry.id === agentId);
+  const nextEntries = entries.filter((entry) => entry.id !== agentId);
+  if (!removedEntry || nextEntries.length === entries.length) {
+    throw new Error(`Agent "${agentId}" not found`);
   }
+  if (nextEntries.length === 0) throw new Error('The only configured agent cannot be deleted');
+  // These bindings can own data inherited by surviving agents. Do not clear
+  // the pointer and delete their credential/session source directory.
+  for (const role of ['authInheritance', 'sessionStore'] as const) {
+    if (findRosterEntryId(entries, readOwnerAgentId(agentsConfig.defaults?.[role])) === agentId) {
+      throw new Error(`Agent "${agentId}" owns agents.defaults.${role}; relocate its data and reassign that owner before deleting it`);
+    }
+  }
+  // The deletion service must inspect the directory this agent actually used,
+  // not infer workspace-<id> after its configuration has been removed.
+  removedEntry.workspace = resolveWorkspace(agentsConfig, agentId);
+
+  const normalizedAgentId = normalizeAgentIdForBinding(agentId);
+  const legacyAccountId = resolveAccountIdForAgent(agentId);
+  const { channelToAgent, accountToAgent } = getChannelBindingMap(bindingsBeforeDeletion);
+  const boundChannelTypes = new Set(bindingsBeforeDeletion.map((binding) => binding.match.channel));
+  const ownedLegacyAccounts = new Set(
+    [...boundChannelTypes]
+      .filter((channelType) => {
+        const accountOwner = accountToAgent.get(`${channelType}:${legacyAccountId}`);
+        const effectiveOwner = accountOwner
+          ?? (legacyAccountId === DEFAULT_ACCOUNT_ID ? channelToAgent.get(channelType) : undefined);
+        return effectiveOwner === normalizedAgentId;
+      })
+      .map((channelType) => `${channelType}:${legacyAccountId}`),
+  );
+
+  return { agentsConfig, nextEntries, defaultAgentId, removedEntry, ownedLegacyAccounts };
+}
+
+export async function deleteAgentConfig(agentId: string): Promise<{ snapshot: AgentsSnapshot; removedEntry: AgentListEntry }> {
+  if (agentId === MAIN_AGENT_ID) throw new Error('The main agent cannot be deleted');
 
   let result: { snapshot: AgentsSnapshot; removedEntry: AgentListEntry } | undefined;
-  await mutateOpenClawConfig(async (configSnapshot) => {
-    const config = configSnapshot as AgentConfigDocument;
-    const { agentsConfig, entries, defaultAgentId } = normalizeAgentsConfig(config);
-    const bindingsBeforeDeletion = Array.isArray(config.bindings)
-      ? config.bindings.filter(isChannelBinding)
-      : [];
-    const removedEntry = entries.find((entry) => entry.id === agentId);
-    const nextEntries = entries.filter((entry) => entry.id !== agentId);
-    if (!removedEntry || nextEntries.length === entries.length) {
-      throw new Error(`Agent "${agentId}" not found`);
-    }
-    if (nextEntries.length === 0) throw new Error('The only configured agent cannot be deleted');
-    // These bindings can own data inherited by surviving agents. Do not clear
-    // the pointer and delete their credential/session source directory.
-    for (const role of ['authInheritance', 'sessionStore'] as const) {
-      if (findRosterEntryId(entries, readOwnerAgentId(agentsConfig.defaults?.[role])) === agentId) {
-        throw new Error(`Agent "${agentId}" owns agents.defaults.${role}; relocate its data and reassign that owner before deleting it`);
-      }
-    }
-    // The deletion service must inspect the directory this agent actually used,
-    // not infer workspace-<id> after its configuration has been removed.
-    removedEntry.workspace = resolveWorkspace(agentsConfig, agentId);
-
-    writeAgentRoster(
-      config,
-      agentsConfig,
-      nextEntries,
-      defaultAgentId === agentId ? nextEntries[0]?.id ?? MAIN_AGENT_ID : defaultAgentId,
-    );
-    config.bindings = Array.isArray(config.bindings)
-      ? config.bindings.filter((binding) => !(isChannelBinding(binding) && binding.agentId === agentId))
-      : undefined;
-
-    const normalizedAgentId = normalizeAgentIdForBinding(agentId);
-    const legacyAccountId = resolveAccountIdForAgent(agentId);
-    const { channelToAgent, accountToAgent } = getChannelBindingMap(bindingsBeforeDeletion);
-    const boundChannelTypes = new Set(bindingsBeforeDeletion.map((binding) => binding.match.channel));
-    const ownedLegacyAccounts = new Set(
-      [...boundChannelTypes]
-        .filter((channelType) => {
-          const accountOwner = accountToAgent.get(`${channelType}:${legacyAccountId}`);
-          const effectiveOwner = accountOwner
-            ?? (legacyAccountId === DEFAULT_ACCOUNT_ID ? channelToAgent.get(channelType) : undefined);
-          return effectiveOwner === normalizedAgentId;
-        })
-        .map((channelType) => `${channelType}:${legacyAccountId}`),
-    );
-
+  const native = await deleteOpenClawAgent(
+    agentId,
+    config => prepareAgentDeletion(config as AgentConfigDocument, agentId),
+    async (configSnapshot) => {
+      const config = configSnapshot as AgentConfigDocument;
+      const { agentsConfig, nextEntries, defaultAgentId, removedEntry, ownedLegacyAccounts } = prepareAgentDeletion(config, agentId);
+      writeAgentRoster(config, agentsConfig, nextEntries, defaultAgentId === agentId ? nextEntries[0]?.id ?? MAIN_AGENT_ID : defaultAgentId);
+      config.bindings = Array.isArray(config.bindings)
+        ? config.bindings.filter((binding) => !(isChannelBinding(binding) && binding.agentId === agentId))
+        : undefined;
+      await deleteAgentChannelAccounts(agentId, ownedLegacyAccounts);
+      result = { snapshot: await buildSnapshotFromConfig(config), removedEntry };
+    },
+  );
+  if (native.source === 'gateway') {
+    const { removedEntry, ownedLegacyAccounts } = native.prepared;
+    // Read a fresh baseline after retirement so account cleanup cannot restore
+    // roster entries or references pruned by OpenClaw's native lifecycle.
     await deleteAgentChannelAccounts(agentId, ownedLegacyAccounts);
-    result = { snapshot: await buildSnapshotFromConfig(config), removedEntry };
-  });
+    result = { snapshot: await buildSnapshotFromConfig(await readOpenClawConfig() as AgentConfigDocument), removedEntry };
+  }
   await removeAgentRuntimeDirectory(agentId);
   // The caller removes the workspace only after the coordinator commit above.
   logger.info('Deleted agent config entry', { agentId });

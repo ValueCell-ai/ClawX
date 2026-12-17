@@ -1,23 +1,19 @@
 {
-    "title": "Каналы сообщений",
-    "subtitle": "Управляйте каналами сообщений, учётными записями, привязками учётных записей к агентам и настройками по умолчанию для каждого канала.",
+    "title": "Управление через мессенджеры",
+    "subtitle": "Общайтесь с ClawX через мессенджеры, поручайте задачи и получайте результаты",
     "refresh": "Обновить",
-    "addChannel": "Добавить канал",
+    "addChannel": "Добавить приложение",
     "stats": {
-        "total": "Всего каналов",
-        "connected": "Подключено",
-        "disconnected": "Отключено"
+        "total": "Всего каналов"
     },
-    "gatewayWarning": "Служба шлюза не запущена. Каналы не могут подключиться.",
+    "gatewayWarning": "Запустите локальную службу для подключения мессенджеров.",
     "availableChannels": "Доступные каналы",
-    "supportedChannels": "Поддерживаемые каналы",
+    "emptyChannels": "Пока нет подключённых приложений. Выберите приложение, чтобы начать.",
     "available": "Доступные каналы",
     "availableDesc": "Подключить новый канал",
-    "configured": "Настроенные каналы",
-    "configuredDesc": "Управление уже настроенными каналами",
+    "configured": "Настроенные приложения",
     "configuredBadge": "Настроен",
-    "deleteConfirm": "Вы уверены, что хотите удалить этот канал?",
-    "showAll": "Показать все",
+    "deleteConfirm": "Удалить {{app}} и все его аккаунты из ClawX?",
     "pluginBadge": "Плагин",
     "toast": {
         "whatsappConnected": "WhatsApp успешно подключён",
@@ -36,35 +32,31 @@
         "dingtalkWorkspaceAuthReset": "Авторизация DingTalk Workspace отменена",
         "dingtalkWorkspaceAuthResetFailed": "Не удалось отменить авторизацию DingTalk Workspace"
     },
+    "columns": {
+        "app": "Приложение",
+        "account": "Учётная запись",
+        "status": "Статус подключения",
+        "actions": "Действия"
+    },
     "account": {
         "add": "Добавить учётную запись",
-        "edit": "Редактировать",
+        "actions": "Действия с учётной записью",
+        "edit": "Изменить настройки",
         "authorizeWorkspace": "Авторизовать рабочее пространство",
         "resetWorkspaceAuth": "Отменить авторизацию рабочего пространства",
         "resetWorkspaceAuthConfirm": "Отменить локально сохранённую авторизацию DingTalk Workspace? Настроенные учётные записи DingTalk используют её совместно. Чат продолжит работать, но календарь, документы, задачи и другие функции потребуется авторизовать снова.",
         "resetWorkspaceAuthConfirmAction": "Отменить авторизацию",
         "delete": "Удалить учётную запись",
-        "deleteChannel": "Удалить канал",
-        "deleteConfirm": "Вы уверены, что хотите удалить эту учётную запись?",
-        "default": "Текущая по умолчанию",
-        "setDefault": "Установить как канал по умолчанию",
-        "bindAgentLabel": "Связанный агент",
+        "deleteChannel": "Удалить приложение",
+        "deleteConfirm": "Удалить аккаунт «{{account}}» в {{app}}?",
+        "bindAgentLabel": "Передать ассистенту",
         "unassigned": "Не назначено",
         "mainAccount": "Основная учётная запись",
         "customIdLabel": "ID учётной записи",
         "customIdPlaceholder": "напр., feishu-sales-bot",
-        "customIdHint": "Используйте ID учётной записи из строчных букв (буквы, цифры, дефис, подчёркивание) для раз multiple учётных записей одного канала.",
+        "customIdHint": "Строчные латинские буквы, цифры, дефис и подчёркивание.",
         "invalidId": "ID учётной записи не может быть пустым",
         "invalidCanonicalId": "ID учётной записи должен содержать строчные буквы, цифры, дефисы или подчёркивания, начинаться с буквы/цифры и быть не более 64 символов.",
-        "idLabel": "ID: {{id}}",
-        "boundTo": "Связан с: {{agent}}",
-        "handledBy": "Обрабатывается {{agent}}",
-        "bindingStatusLabel": "Привязка: {{status}}",
-        "connectionStatusLabel": "Подключение: {{status}}",
-        "bindingStatus": {
-            "bound": "Связан",
-            "unbound": "Не связан"
-        },
         "connectionStatus": {
             "connected": "Подключён",
             "connecting": "Подключение",
@@ -72,31 +64,25 @@
             "disconnected": "Отключён",
             "error": "Ошибка"
         },
-        "accountIdPrompt": "Введите новый ID учётной записи для этого канала",
-        "accountIdExists": "ID учётной записи {{accountId}} уже существует"
+        "accountIdExists": "ID учётной записи {{accountId}} уже существует",
+        "rescan": "Сканировать снова"
     },
     "dialog": {
         "updateTitle": "Обновить {{name}}",
         "configureTitle": "Настроить {{name}}",
-        "addTitle": "Добавить канал",
-        "existingDesc": "Обновите существующую конфигурацию",
-        "selectDesc": "Выберите тип канала для настройки",
+        "addTitle": "Добавить приложение",
+        "prerequisites": "Перед подключением",
         "qrCode": "QR-код",
         "token": "Токен",
         "scanQR": "Сканируйте этот QR-код с {{name}}",
-        "refreshCode": "Обновить код",
+        "wechatScanHint": "Отсканируйте этот QR-код в WeChat",
+        "whatsappScanHint": "В WhatsApp на телефоне откройте «Связанные устройства» → «Привязка устройства» и отсканируйте код.",
+        "refreshCode": "Обновить QR-код",
         "loadingConfig": "Загрузка конфигурации...",
-        "existingHint": "У вас уже есть конфигурация для этого канала",
-        "howToConnect": "Как подключить",
-        "viewDocs": "Просмотреть документацию",
-        "channelName": "Название канала",
-        "channelNamePlaceholder": "Мой {{name}}",
-        "enableChannel": "Включить канал",
-        "enableChannelDesc": "При выключении конфигурация сохраняется, но канал остаётся отключённым",
+        "viewDocs": "Инструкция",
         "credentialsVerified": "Учётные данные проверены",
         "validationFailed": "Ошибка проверки",
         "warnings": "Предупреждения",
-        "back": "Назад",
         "validating": "Проверка...",
         "validateConfig": "Проверить конфигурацию",
         "generatingQR": "Генерация QR...",
@@ -104,7 +90,6 @@
         "generateQRCode": "Сгенерировать QR-код",
         "updateAndReconnect": "Обновить и переподключить",
         "saveAndConnect": "Сохранить и подключить",
-        "envVar": "Переменная окружения: {{var}}",
         "dingtalkWorkspaceAuthTitle": "Авторизация рабочего пространства DingTalk",
         "dingtalkWorkspaceAuthDescription": "Бот подключён. При желании разрешите доступ к календарям, документам, задачам и другим функциям DingTalk.",
         "dingtalkWorkspaceAuthStarting": "Подготовка безопасной авторизации DingTalk…",
@@ -131,11 +116,10 @@
         "validationErrors": {
             "feishuAppIdRequired": "Укажите App ID.",
             "feishuAppSecretRequired": "Укажите App Secret.",
-            "feishuAppSecretReenter": "Введите App Secret ещё раз, чтобы обновить аккаунт. Сохранённый секрет скрыт, пока Gateway запущен.",
-            "feishuAppSecretEqualsAppId": "App Secret совпадает с App ID. Скопируйте App Secret в консоли разработчика Feishu → Credentials & Basic Info.",
-            "feishuRejected": "Feishu отклонил учётные данные: {{error}}. Проверьте App ID / App Secret в консоли разработчика.",
-            "feishuConnectionError": "Не удалось связаться с Feishu для проверки учётных данных: {{error}}"
-        }
+            "feishuAppSecretEqualsAppId": "App Secret совпадает с App ID. Скопируйте App Secret в консоли разработчика Feishu → Credentials & Basic Info."
+        },
+        "rescanTitle": "Повторное подключение к {{name}}",
+        "appGuide": "Инструкция по подключению {{name}}"
     },
     "health": {
         "state": {
@@ -173,28 +157,24 @@
     },
     "meta": {
         "telegram": {
+            "name": "Telegram",
             "description": "Подключите Telegram через токен бота от @BotFather",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/TjiGwxsMWi7hpDkDAQBc0ydMnEf#MEkKdqXP1orZU2x4SrFcdUHgnl1",
             "fields": {
                 "botToken": {
                     "label": "Токен бота",
-                    "placeholder": "123456:ABC-DEF..."
+                    "placeholder": "123456:ABC-DEF...",
+                    "description": "Отправьте /newbot боту @BotFather, чтобы получить токен."
                 },
                 "allowedUsers": {
                     "label": "ID разрешённых пользователей",
                     "placeholder": "напр., 123456789, 987654321",
-                    "description": "Разделённый запятой список ID пользователей, которым разрешено использовать бота. Требуется для безопасности."
+                    "description": "Напишите @userinfobot, чтобы узнать свой ID. Несколько ID разделяйте запятыми."
                 }
-            },
-            "instructions": [
-                "Откройте Telegram и найдите @BotFather",
-                "Отправьте /newbot и следуйте инструкциям",
-                "Скопируйте токен бота",
-                "Вставьте токен ниже",
-                "Получите свой ID пользователя от @userinfobot и вставьте ниже"
-            ]
+            }
         },
         "discord": {
+            "name": "Discord",
             "description": "Подключите Discord через токен бота из Developer Portal",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/BkOywJYCAiYRN9k4KTTceKPMnxg#QS6LdxnA2oNtfcxtFc8cgabnnNd",
             "fields": {
@@ -205,45 +185,31 @@
                 "guildId": {
                     "label": "ID сервера",
                     "placeholder": "напр., 123456789012345678",
-                    "description": "Ограничьте бота определённым сервером. Правый клик по серверу → Копировать ID сервера."
+                    "description": "Скопируйте ID из контекстного меню сервера."
                 },
                 "channelId": {
                     "label": "ID канала (опционально)",
                     "placeholder": "напр., 123456789012345678",
-                    "description": "Ограничьте бота определённым каналом. Правый клик по каналу → Копировать ID канала."
+                    "description": "Скопируйте ID из меню канала. Бот будет отвечать только в нём."
                 }
             },
-            "instructions": [
-                "Перейдите в Discord Developer Portal → Приложения → Новое приложение",
-                "В разделе Бот: Добавить бота, затем скопируйте токен бота",
-                "Включите Message Content Intent + Server Members Intent в Бот → Privileged Gateway Intents",
-                "В OAuth2 → URL Generator: выберите \"bot\" + \"applications.commands\", добавьте права на сообщения",
-                "Пригласите бота на сервер через сгенерированный URL",
-                "Вставьте токен бота ниже"
-            ]
+            "prerequisites": "Включите Message Content Intent и Server Members Intent и пригласите бота на сервер."
         },
         "whatsapp": {
-            "description": "Подключите WhatsApp сканированием QR-кода (номер телефона не требуется)",
+            "name": "WhatsApp",
+            "description": "Отправляйте задачи ClawX и получайте результаты в WhatsApp.",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/ES7fwUfH8iGl8FkHYfFcyWB3n4d#doxcnUElomBZLi0NnKLUzn6zLbd",
-            "instructions": [
-                "Откройте WhatsApp на телефоне",
-                "Перейдите в Настройки > Связанные устройства > Подключить устройство",
-                "Сканируйте QR-код, показанный ниже",
-                "Система автоматически определит ваш номер телефона"
-            ]
+            "setupHint": "Отсканируйте код в WhatsApp на телефоне."
         },
         "wechat": {
+            "name": "WeChat",
             "description": "Подключите личный WeChat через официальный плагин OpenClaw от Tencent, сканированием QR-кода",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GHYZwuPCriF0gWkXwkFcJ9zon3b",
-            "instructions": [
-                "Нажмите \"Сгенерировать QR-код\" для установки и включения официального плагина WeChat внутри OpenClaw",
-                "Сканируйте QR-код ниже через WeChat и подтвердите подключение на телефоне",
-                "После успешного связывания новый чат WeChat ClawBot автоматически появится в WeChat",
-                "Вы можете повторить QR-процедуру позже, чтобы добавить другую учётную запись WeChat или переподключить существующую"
-            ]
+            "setupHint": "При первом создании QR-кода установится и включится официальный плагин WeChat."
         },
         "dingtalk": {
-            "description": "Подключите DingTalk через официальный коннектор OpenClaw (чат Stream). Календарь, документы и другие офисные навыки используют встроенный dws CLI.",
+            "name": "DingTalk",
+            "description": "Подключите бота DingTalk для общения и рабочих задач.",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/Y5eNwiSiZidkLskrwtJc1rUln0b#doxcnDgA78n43DbkiQjI1OqUA7b",
             "fields": {
                 "clientId": {
@@ -255,15 +221,11 @@
                     "placeholder": "Секрет вашего приложения"
                 }
             },
-            "instructions": [
-                "ClawX устанавливает официальный коннектор DingTalk и сохраняет существующий идентификатор канала dingtalk",
-                "Создайте внутреннее приложение DingTalk и включите режим Stream",
-                "Заполните Client ID (AppKey) и Client Secret (AppSecret)",
-                "Чат работает сразу; календарь, документы и задачи требуют авторизацию DingTalk workspace (dws)"
-            ]
+            "prerequisites": "Включите режим Stream для внутреннего приложения. Для календаря и документов нужна отдельная авторизация."
         },
         "feishu": {
-            "description": "Подключите бота Feishu/Lark через WebSocket",
+            "name": "Feishu / Lark",
+            "description": "Подключите бота Feishu или Lark.",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/GKn8wOvHnibpPNkNkPzcAvGlnzK#GdHUdp9t9oqyegxwV8ScLvVGn1c",
             "fields": {
                 "appId": {
@@ -275,15 +237,11 @@
                     "placeholder": "Секрет вашего приложения"
                 }
             },
-            "instructions": [
-                "Прочитайте документацию, затем перейдите на Feishu Open Platform",
-                "Создайте новое приложение",
-                "Получите App ID и App Secret",
-                "Настройте подписку на события"
-            ]
+            "prerequisites": "Включите бота в консоли разработчика Feishu или Lark."
         },
         "wecom": {
-            "description": "Подключите бота WeCom через плагин",
+            "name": "WeCom",
+            "description": "Подключите бота WeCom.",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/JTGnwoV0RixKPtkr4w7c7gpAnDc",
             "fields": {
                 "botId": {
@@ -295,13 +253,10 @@
                     "placeholder": "Секрет вашего WeCom бота"
                 }
             },
-            "instructions": [
-                "Создайте приложение в WeCom Admin Console для получения информации о конфигурации",
-                "Убедитесь, что конфигурация сервера получения сообщений включена",
-                "Введите ваш Bot ID (или Corp ID) и Secret для установления соединения"
-            ]
+            "prerequisites": "Включите приём сообщений в консоли администратора WeCom."
         },
         "qqbot": {
+            "name": "QQ Bot",
             "description": "Подключите канал QQ Bot",
             "docsUrl": "https://icnnp7d0dymg.feishu.cn/wiki/KPIJwlyiGiupMrkiS9ice39Zn2c",
             "fields": {
@@ -313,13 +268,7 @@
                     "label": "Client Secret",
                     "placeholder": "Ваш QQ Bot Client Secret"
                 }
-            },
-            "instructions": [
-                "Зарегистрируйте приложение на QQ Bot Open Platform",
-                "Получите App ID и Client Secret",
-                "Заполните ваши учётные данные ниже"
-            ]
+            }
         }
-    },
-    "viewDocs": "Просмотреть документацию"
+    }
 }

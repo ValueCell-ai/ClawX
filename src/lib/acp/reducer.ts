@@ -527,7 +527,7 @@ function appendToolContentChunk(
   });
 }
 
-function appendThoughtChunk(state: AcpTimelineSnapshot, update: UpdateRecord): AcpTimelineSnapshot {
+function appendThoughtChunk(state: AcpTimelineSnapshot, update: UpdateRecord, options: ApplyUpdateOptions): AcpTimelineSnapshot {
   const content = update.content as ContentBlock | undefined;
   if (!content) return state;
   const messageId = getMessageId(state, update, 'assistant');
@@ -539,6 +539,7 @@ function appendThoughtChunk(state: AcpTimelineSnapshot, update: UpdateRecord): A
     kind: 'thought',
     id,
     messageId,
+    historical: !!options.historical,
     parts: [...parts, contentBlockToRenderPart(content, {
       role: 'assistant',
       messageId: `thought:${messageId}`,
@@ -652,7 +653,7 @@ export function applyAcpSessionUpdate(
     case 'agent_message_chunk':
       return appendMessageChunk(snapshot, 'assistant', update);
     case 'agent_thought_chunk':
-      return appendThoughtChunk(snapshot, update);
+      return appendThoughtChunk(snapshot, update, options);
     case 'tool_call':
     case 'tool_call_update':
       return upsertToolCall(snapshot, update, options);

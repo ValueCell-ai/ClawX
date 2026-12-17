@@ -2,38 +2,29 @@
   "title": "Настройки",
   "subtitle": "Настройте ваш опыт работы с ClawX",
   "appearance": {
-    "title": "Общие",
+    "title": "Внешний вид и запуск",
     "description": "Настройте внешний вид",
     "theme": "Тема",
     "light": "Светлая",
     "dark": "Тёмная",
     "system": "Системная",
     "language": "Язык",
+    "replyDisplay": {
+      "title": "Отображение ответов",
+      "description": "Содержимое до последнего вызова инструмента сворачивается эвристически; интересующая вас информация тоже может быть скрыта.",
+      "concise": "Кратко",
+      "detailed": "Подробно"
+    },
     "menuLanguageUpdated": "Язык меню обновлён",
-    "launchAtStartup": "Запуск при старте системы",
+    "launchAtStartup": "Запускать ClawX при входе",
     "launchAtStartupDesc": "Автоматически запускать ClawX при входе в систему"
   },
   "aiProviders": {
-    "title": "AI-провайдеры",
-    "description": "Настройте провайдеров AI-моделей и API-ключи",
+    "description": "Управляйте провайдерами и доступными моделями для текстовых диалогов.",
     "overview": {
-      "title": "Учётные записи провайдеров",
-      "description": "Сводка об учётных записях провайдеров и моделях.",
-      "noModelSelected": "Модель не выбрана",
-      "multiAccountReady": "Готов к нескольким аккаунтам",
-      "singletonVendor": "Одноаккаунтный провайдер"
+      "noModelSelected": "Модель не выбрана"
     },
-    "authModes": {
-      "apiKey": "API-ключ",
-      "oauthDevice": "OAuth Устройство",
-      "oauthBrowser": "OAuth Браузер",
-      "local": "Локальный"
-    },
-    "sections": {
-      "model": "Настройки модели",
-      "fallback": "Настройки резервного переключения"
-    },
-    "add": "Добавить провайдера",
+    "add": "Добавить сервис",
     "custom": "Свой",
     "notRequired": "Не требуется",
     "empty": {
@@ -42,55 +33,53 @@
       "cta": "Добавить первого провайдера"
     },
     "dialog": {
-      "title": "Добавить AI-провайдера",
-      "desc": "Настройте нового провайдера AI-моделей",
+      "title": "Добавить сервис моделей",
       "displayName": "Отображаемое имя",
       "apiKey": "API-ключ",
-      "apiKeyConfigured": "API-ключ уже сохранён для этого провайдера.",
-      "apiKeyMissing": "API-ключ ещё не сохранён для этого провайдера.",
+      "apiKeyRequired": "Введите ключ API.",
+      "baseUrlRequired": "Введите базовый URL.",
+      "baseUrlInvalid": "Введите действительный URL, начинающийся с http:// или https://.",
+      "modelIdSingle": "Введите только один ID модели.",
+      "apiKeyMissing": "API-ключ ещё не сохранён.",
       "apiKeyStored": "Ваш API-ключ хранится локально на вашем компьютере.",
       "replaceApiKey": "Заменить API-ключ",
-      "replaceApiKeyHelp": "Оставьте это поле пустым, чтобы сохранить текущий API-ключ.",
+      "replaceApiKeyHelp": "Оставьте пустым, чтобы сохранить текущий API-ключ",
       "baseUrl": "Базовый URL",
       "modelId": "ID модели",
-      "modelIdEditDisabled": "ID модели нельзя изменить после создания. Чтобы использовать другой ID, удалите этого провайдера и добавьте его снова.",
-      "codePlanPreset": "Пресет Code Plan",
+      "configuredModels": "Настроенные модели",
+      "singleModelHint": "Укажите один ID модели.",
+      "connectionPreset": "Предустановка подключения",
+      "generalApiPreset": "Основной API",
       "codePlanMode": "Code Plan",
-      "useCodePlanPreset": "Использовать пресет Ark Code Plan",
-      "codePlanPresetDesc": "Code Plan использует {{baseUrl}} и модель {{modelId}}. Не используйте общий API endpoint для трафика Code Plan.",
       "codePlanDoc": "Документация Code Plan",
       "protocol": "Протокол",
       "advancedConfig": "Расширенная конфигурация",
       "userAgent": "User-Agent",
-      "userAgentPlaceholder": "ClawX/1.0",
-      "fallbackModels": "Резервные модели",
+      "userAgentPlaceholder": "Оставьте пустым для значения по умолчанию",
+      "fallbackScope": "Резервные модели можно настроить только для сервиса, предоставляющего модель чата OpenClaw по умолчанию.",
       "fallbackProviders": "Резервные провайдеры",
       "fallbackModelIds": "ID резервных моделей",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
       "fallbackModelIdsHelp": "Один ID модели на строку. Эти модели используют текущую конфигурацию провайдера перед переходом к другим провайдерам.",
       "noFallbackOptions": "Сначала добавьте другого провайдера, чтобы использовать его как резервный.",
       "cancel": "Отмена",
-      "change": "Изменить провайдера",
-      "add": "Добавить провайдера",
+      "add": "Добавить сервис",
       "save": "Сохранить",
+      "serviceList": "Сервисы моделей",
+      "customService": "Пользовательский сервис",
       "customDoc": "Документация",
-      "validate": "Проверить",
-      "failed": "Ошибка"
+      "close": "Закрыть",
+      "showKey": "Показать API-ключ",
+      "hideKey": "Скрыть API-ключ"
     },
     "card": {
-      "default": "По умолчанию",
-      "configured": "Настроен",
       "noKey": "API-ключ не задан",
-      "none": "Нет",
-      "fallbacks_one": "Резервный: {{names}}",
-      "fallbacks_other": "Резервные ({{count}}): {{names}}",
-      "setDefault": "Установить по умолчанию",
-      "editKey": "Редактировать API-ключ",
+      "editKey": "Изменить настройки",
       "delete": "Удалить провайдера"
     },
     "protocols": {
       "openai": "Совместимый с OpenAI",
-      "openaiCompletions": "OpenAI Completions",
+      "openaiCompletions": "OpenAI Chat Completions",
       "openaiResponses": "OpenAI Responses",
       "anthropic": "Совместимый с Anthropic"
     },
@@ -99,7 +88,6 @@
       "failedAdd": "Не удалось добавить провайдера",
       "deleted": "Провайдер удалён",
       "failedDelete": "Не удалось удалить провайдера",
-      "defaultUpdated": "Провайдер по умолчанию обновлён",
       "failedDefault": "Не удалось установить провайдер по умолчанию",
       "updated": "Провайдер обновлён",
       "failedUpdate": "Не удалось обновить провайдера",
@@ -109,26 +97,18 @@
       "zaiConflict": "Нельзя добавить оба провайдера Z.AI (Global) и Z.AI (CN)."
     },
     "oauth": {
+      "method": "Способ аутентификации",
       "loginMode": "Вход через OAuth",
       "apikeyMode": "API-ключ",
-      "loginPrompt": "Этот провайдер требует входа через браузер.",
       "loginButton": "Войти через браузер",
       "getApiKey": "Получить API-ключ",
-      "waiting": "Ожидание...",
       "openLoginPage": "Открыть страницу входа",
-      "waitingApproval": "Ожидание подтверждения в браузере...",
-      "cancel": "Отмена",
+      "waitingApproval": "Ожидаем подтверждения…",
       "codeCopied": "Код скопирован в буфер обмена",
       "authFailed": "Ошибка аутентификации",
-      "browserFlowUnavailable": "OAuth через браузер ещё не настроен для этого провайдера.",
       "tryAgain": "Попробовать снова",
-      "approveLogin": "Подтвердить вход",
-      "step1": "Скопируйте код авторизации ниже.",
-      "step2": "Откройте страницу входа в браузере.",
-      "step3": "Вставьте код для подтверждения доступа.",
-      "requestingCode": "Запрос кода безопасного входа...",
-      "completeBrowserLogin": "Завершите вход в браузере",
-      "manualCallbackHelp": "Откройте страницу авторизации, завершите вход и вставьте URL обратного вызова или код.",
+      "enterDeviceCode": "Введите этот код на странице входа.",
+      "requestingCode": "Запрашиваем код авторизации…",
       "openAuthorizationPage": "Открыть страницу авторизации",
       "callbackPlaceholder": "Вставьте URL обратного вызова или код",
       "submitCode": "Отправить код",
@@ -145,40 +125,28 @@
     }
   },
   "gateway": {
-    "title": "Шлюз",
-    "description": "Настройки шлюза OpenClaw",
+    "title": "Статус локальной службы",
     "status": "Статус",
     "port": "Порт",
-    "logs": "Журналы",
     "appLogs": "Журналы приложения",
     "openFolder": "Открыть папку",
-    "autoStart": "Автозапуск шлюза",
-    "autoStartDesc": "Запускать шлюз при старте ClawX",
-    "proxyTitle": "Прокси",
-    "proxyDesc": "Направлять трафик Electron и шлюза через локальный прокси-клиент.",
-    "proxyServer": "Прокси-сервер",
-    "proxyServerHelp": "Прокси по умолчанию для всех запросов. Значения вида хост:порт по умолчанию используют HTTP.",
+    "autoStart": "Запускать вместе с ClawX",
+    "proxyTitle": "Сетевой прокси",
+    "proxyDesc": "Настройте сетевой прокси для ClawX и локальной службы.",
+    "proxyScopeDefault": "По умолчанию",
+    "proxySave": "Сохранить настройки прокси",
+    "proxyFieldsHint": "Пустые строки наследуют значение по умолчанию; host:port без схемы считается HTTP.",
     "proxyHttpServer": "HTTP-прокси",
-    "proxyHttpServerHelp": "Расширенная настройка для HTTP-запросов. Оставьте пустым, чтобы использовать прокси-сервер.",
     "proxyHttpsServer": "HTTPS-прокси",
-    "proxyHttpsServerHelp": "Расширенная настройка для HTTPS-запросов. Оставьте пустым, чтобы использовать прокси-сервер.",
     "proxyAllServer": "ALL_PROXY / SOCKS",
-    "proxyAllServerHelp": "Расширенный резерв для SOCKS-клиентов и протоколов (например, Telegram). Оставьте пустым, чтобы использовать прокси-сервер.",
-    "showAdvancedProxy": "Показать расширенные поля прокси",
-    "hideAdvancedProxy": "Скрыть расширенные поля прокси",
     "proxyBypass": "Правила обхода",
     "proxyBypassHelp": "Разделённые точкой с запятой, запятой или новой строкой хосты, которые должны подключаться напрямую.",
-    "proxyRestartNote": "Сохранение переприменяет сетевые настройки Electron и немедленно перезапускает шлюз. Обычные перезапуски шлюза сохраняют значения прокси Telegram-канала при отключённом прокси; сохраните при отключённом прокси, чтобы очистить их.",
     "proxySaved": "Настройки прокси сохранены",
     "proxySaveFailed": "Не удалось сохранить настройки прокси"
   },
   "updates": {
     "title": "Обновления",
-    "description": "Поддерживайте ClawX в актуальном состоянии",
-    "autoCheck": "Автопроверка обновлений",
-    "autoCheckDesc": "Проверять обновления при запуске",
-    "autoDownload": "Уведомления об обновлениях",
-    "autoDownloadDesc": "Показывать уведомление при наличии новой версии; загружать только после вашего выбора",
+    "autoCheck": "Проверять обновления при запуске",
     "status": {
       "checking": "Проверка обновлений...",
       "downloading": "Загрузка обновления...",
@@ -187,7 +155,9 @@
       "autoInstalling": "Перезапуск для установки обновления через {{seconds}}с...",
       "failed": "Ошибка проверки обновлений",
       "latest": "У вас последняя версия",
-      "check": "Проверить обновления"
+      "check": "Проверить обновления",
+      "devUnavailable": "Обновления внутри приложения недоступны в сборках для разработки.",
+      "progress": "Загружено {{percent}}%"
     },
     "action": {
       "checking": "Проверка...",
@@ -208,40 +178,37 @@
       "downloadedTitle": "Обновление ClawX готово",
       "downloadedDescription": "Версия v{{version}} загружена. Перезапустите приложение для установки.",
       "unknownVersion": "новая"
-    },
-    "help": "ClawX автоматически проверяет обновления и показывает уведомление перед загрузкой или установкой."
+    }
   },
   "advanced": {
-    "title": "Дополнительные",
-    "description": "Опции для продвинутых пользователей",
     "devMode": "Режим разработчика",
-    "devModeDesc": "Показывать инструменты и ярлыки разработчика",
-    "telemetry": "Анонимные данные об использовании",
-    "telemetryDesc": "Разрешить предоставление анонимных базовых данных об использовании для улучшения ClawX"
+    "telemetry": "Сбор анонимных данных об использовании",
+    "telemetryDesc": "Предоставлять анонимные базовые данные об использовании для улучшения ClawX",
+    "privacy": "Конфиденциальность",
+    "openclawService": "Служба OpenClaw",
+    "clawxConfig": "Конфигурация ClawX"
   },
   "developer": {
-    "title": "Разработчик",
+    "title": "Инструменты разработчика",
     "description": "Расширенные опции для разработчиков",
-    "console": "Консоль OpenClaw",
+    "console": "Консоль",
     "consoleDesc": "Доступ к нативному интерфейсу управления OpenClaw",
-    "openConsole": "Открыть консоль разработчика",
+    "openConsole": "Открыть",
     "consoleNote": "Открывает Control UI с токеном шлюза",
     "gatewayToken": "Токен шлюза",
     "gatewayTokenDesc": "Вставьте это в настройки Control UI при запросе",
-    "compactionReserve": "Нижняя граница резерва сжатия",
-    "compactionReserveDesc": "Используется 25% явно заданного окна контекста или 50 000 токенов, если оно не задано.",
-    "compactionReserveUnavailable": "Применённый резерв недоступен",
     "tokenUnavailable": "Токен недоступен",
     "tokenCopied": "Токен шлюза скопирован",
-    "cli": "CLI OpenClaw",
+    "cli": "Расположение CLI",
     "cliDesc": "Скопируйте команду для запуска OpenClaw без изменения PATH.",
     "cliPowershell": "Команда PowerShell.",
     "cmdUnavailable": "Команда недоступна",
     "cmdCopied": "CLI-команда скопирована",
-    "doctor": "OpenClaw Doctor",
+    "doctor": "Диагностика и самовосстановление",
     "doctorDesc": "Запустите `openclaw doctor` и просмотрите вывод диагностики.",
     "runDoctor": "Запустить Doctor",
     "runDoctorFix": "Запустить исправление Doctor",
+    "doctorMoreActions": "Дополнительные действия диагностики",
     "doctorSucceeded": "OpenClaw doctor завершён",
     "doctorFailed": "OpenClaw doctor сообщил о проблемах",
     "doctorRunFailed": "Не удалось запустить OpenClaw doctor",
@@ -261,27 +228,20 @@
     "doctorStdout": "Стандартный вывод",
     "doctorStderr": "Стандартная ошибка",
     "doctorOutputEmpty": "(пусто)",
-    "telemetryViewer": "Просмотр телеметрии",
-    "telemetryViewerDesc": "Локальная телеметрия UX/производительности, последние 200 записей.",
-    "telemetryAggregated": "Топ событий",
-    "telemetryTotal": "Всего",
-    "telemetryErrors": "Ошибки",
-    "telemetrySlow": "Медленные (>=800мс)",
-    "telemetryEmpty": "Телеметрия ещё не собрана",
-    "telemetryCopied": "Телеметрия скопирована",
-    "telemetryCleared": "Телеметрия очищена",
+    "appLogsDesc": "Журналы работы ClawX и локальной службы OpenClaw",
     "installCmd": "Установить команду \"openclaw\"",
     "installCmdDesc": "Устанавливает ~/.local/bin/openclaw (без прав администратора)",
     "installTitle": "Установить команду OpenClaw",
     "installMessage": "Установить команду \"openclaw\"?",
-    "installDetail": "Это создаст ~/.local/bin/openclaw. Убедитесь, что ~/.local/bin в PATH, если хотите запускать глобально."
+    "installDetail": "Это создаст ~/.local/bin/openclaw. Убедитесь, что ~/.local/bin в PATH, если хотите запускать глобально.",
+    "consoleUnavailable": "Не удалось открыть консоль OpenClaw"
   },
   "support": {
-    "title": "Поддержка"
+    "title": "Помощь и обратная связь"
   },
   "issueReport": {
     "actionTitle": "Экспорт отчёта о проблеме",
-    "actionDescription": "Создать диагностический ZIP на рабочем столе для устранения неполадок и поддержки.",
+    "actionDescription": "Сохранить диагностический ZIP на рабочем столе.",
     "open": "Проверить и экспортировать",
     "dialogTitle": "Экспорт отчёта о проблеме",
     "dialogDescription": "Проверьте состав архива и при необходимости выберите разговоры. ZIP будет сохранён на рабочем столе.",
@@ -320,9 +280,6 @@
     "revealFailed": "Не удалось показать отчёт о проблеме в папке"
   },
   "about": {
-    "title": "О приложении",
-    "appName": "ClawX",
-    "tagline": "Графический AI-ассистент",
     "basedOn": "На базе OpenClaw",
     "version": "Версия {{version}}",
     "docs": "Веб-сайт",
@@ -331,7 +288,6 @@
   },
   "asr": {
     "title": "Распознавание речи",
-    "description": "Настройте провайдера распознавания речи для голосового ввода в редакторе сообщений. Поддерживаются конечные точки, совместимые с протоколами OpenAI Audio Transcriptions или Chat Completions.",
     "protocol": {
       "label": "Тип API",
       "transcriptions": "OpenAI Audio Transcriptions",
@@ -368,5 +324,45 @@
       "modelRequired": "Укажите название модели.",
       "request": "Не удалось сохранить. Попробуйте ещё раз."
     }
+  },
+  "navigation": {
+    "label": "Категории настроек",
+    "openAdvanced": "Открыть дополнительные настройки",
+    "general": {
+      "title": "Общие",
+      "description": "Настройте внешний вид, язык и запуск приложения."
+    },
+    "models": {
+      "title": "Модели ИИ",
+      "description": "Управляйте моделями чата, речи и изображений, просматривайте использование."
+    },
+    "channels": {
+      "title": "Управление через мессенджеры",
+      "description": "Общайтесь с ClawX через мессенджеры, поручайте задачи и получайте результаты."
+    },
+    "computer-use": {
+      "title": "Управление компьютером",
+      "description": "Разрешите помощникам просматривать экран и управлять компьютером. Настройте системные разрешения.",
+      "developerHint": "Управление компьютером — экспериментальная функция. Включите режим разработчика в разделе «Дополнительно», затем вернитесь сюда. Системные разрешения предоставляются отдельно."
+    },
+    "advanced": {
+      "title": "Дополнительно",
+      "description": "Управляйте локальной службой, сетью и инструментами разработчика."
+    },
+    "about": {
+      "title": "О приложении и помощь",
+      "description": "Проверьте версию и обновления, получите помощь или сообщите о проблеме."
+    }
+  },
+  "modelManagement": {
+    "loading": "Загрузка настроек…",
+    "editService": "Изменить сервис моделей",
+    "editServiceHint": "Настройте подключение и учётные данные.",
+    "configure": "Настроить",
+    "notConfigured": "Модель не настроена",
+    "configured": "Настройки сохранены",
+    "needsConfiguration": "Требуется настройка",
+    "voiceDescription": "Настройте сервис и модель для преобразования речи в текст в поле ввода.",
+    "imageDescription": "Настройте сервис и модель для генерации изображений."
   }
 }

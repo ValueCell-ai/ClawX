@@ -11,7 +11,16 @@ function stableStringify(value: unknown): string {
   return `{${entries.join(',')}}`;
 }
 
-async function installCronSkillMocks(electronApp: ElectronApplication) {
+const createSkill = {
+  name: 'create-skill',
+  description: 'Create and refine reusable skills.',
+  source: 'workspace',
+  sourceLabel: 'Workspace',
+  manifestPath: '/tmp/clawx-main-agent/skill/create-skill/SKILL.md',
+  baseDir: '/tmp/clawx-main-agent/skill/create-skill',
+};
+
+async function installCronSkillMocks(electronApp: ElectronApplication, skills: unknown[] = [createSkill]) {
   await installIpcMocks(electronApp, {
     gatewayStatus: { state: 'running', port: 18789, pid: 12345, gatewayReady: true },
     gatewayRpc: {},
@@ -66,14 +75,7 @@ async function installCronSkillMocks(electronApp: ElectronApplication) {
           ok: true,
           json: {
             success: true,
-            skills: [{
-              name: 'create-skill',
-              description: 'Create and refine reusable skills.',
-              source: 'workspace',
-              sourceLabel: 'Workspace',
-              manifestPath: '/tmp/clawx-main-agent/skill/create-skill/SKILL.md',
-              baseDir: '/tmp/clawx-main-agent/skill/create-skill',
-            }],
+            skills,
           },
         },
       },
@@ -90,21 +92,86 @@ test.describe('cron skill picker', () => {
     await page.getByTestId('cron-new-task-button').click();
     await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
 
+    const padding = await page.getByTestId('cron-configuration-panel').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+    });
+    expect(new Set(padding).size).toBe(1);
+
     const message = page.locator('#message');
+    await page.getByTestId('cron-skill-button').click();
+    await page.getByTestId('cron-message-input-slash-create-skill').click();
+    await expect(page.getByTestId('cron-skill-token')).toHaveText('/create-skill');
+    await message.fill('');
+
+    // The inline slash menu anchors to the message field (like the chat composer),
+    // not to the caret — it spans the field's width instead of the old 384px dropdown.
+    await message.pressSequentially('/');
+    const slashMenu = page.getByTestId('cron-message-input-slash-menu');
+    await expect(slashMenu).toBeVisible();
+    await expect(slashMenu.getByTestId('cron-message-input-slash-command-status')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(slashMenu).toHaveCount(0);
+
     await message.click();
     await message.fill('Draft a new helper');
+    await expect(message).toBeFocused();
 
+    // The skill button opens the same menu without modifying the draft.
     await page.getByTestId('cron-skill-button').click();
-    const skillOption = page.getByTestId('cron-skill-option-create-skill');
+    await expect(slashMenu).toBeVisible();
+    const skillOption = page.getByTestId('cron-message-input-slash-create-skill');
     await expect(skillOption).toBeVisible();
+    await expect(skillOption).toContainText('Create and refine reusable skills.');
+    // Same inline composer menu as chat: options carry no source badge.
+    await expect(page.getByTestId('cron-message-input-slash-create-skill-source')).toHaveCount(0);
     await skillOption.click();
 
-    await expect(message).toHaveValue(/\/create-skill {2}/);
+    await expect(message).toHaveText(/\/create-skill {2}/);
 
     const token = page.getByTestId('cron-skill-token');
     await expect(token).toHaveText('/create-skill');
     // The cron dialog renders skill tokens as non-interactive spans (no preview).
     await expect(token).toHaveJSProperty('tagName', 'SPAN');
+  });
+
+  test('scrolls the skill menu with the wheel inside the modal dialog', async ({ electronApp, page }) => {
+    // Enough skills to overflow the menu's viewport in any window height.
+    const skills = Array.from({ length: 30 }, (_, index) => ({
+      ...createSkill,
+      name: `skill-${String(index).padStart(2, '0')}`,
+      description: `Scheduled helper ${index} with a description long enough to keep the row height stable.`,
+      manifestPath: `/tmp/clawx-main-agent/skill/skill-${index}/SKILL.md`,
+      baseDir: `/tmp/clawx-main-agent/skill/skill-${index}`,
+    }));
+    await installCronSkillMocks(electronApp, skills);
+    await completeSetup(page);
+
+    await page.getByTestId('sidebar-nav-cron').click();
+    await page.getByTestId('cron-new-task-button').click();
+    await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
+    await page.getByTestId('cron-skill-button').click();
+
+    const slashMenu = page.getByTestId('cron-message-input-slash-menu');
+    await expect(slashMenu).toBeVisible();
+    // The menu portals into the dialog: its scroll lock cancels wheel events
+    // outside the dialog subtree, which made a body portal unscrollable.
+    expect(await slashMenu.evaluate((el) => !!el.closest('[data-testid="cron-task-dialog"]'))).toBe(true);
+
+    const list = slashMenu.getByRole('listbox');
+    await expect(list.getByRole('option')).toHaveCount(skills.length);
+    await list.hover();
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.mouse.wheel(0, 240);
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    const scrollBeforeHover = await list.evaluate(el => el.scrollTop);
+    const box = await list.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height - 2);
+    await page.waitForTimeout(200);
+    expect(await list.evaluate(el => el.scrollTop)).toBe(scrollBeforeHover);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeLessThan(150);
   });
 
   test('grows the message field with its content instead of scrolling at three rows', async ({
@@ -122,72 +189,40 @@ test.describe('cron skill picker', () => {
     const heightOf = () => message.evaluate((el) => el.clientHeight);
 
     await message.click();
+    // The editor fills the left column's remaining height.
     const emptyHeight = await heightOf();
-    expect(emptyHeight).toBeGreaterThanOrEqual(60);
+    expect(emptyHeight).toBeGreaterThan(0);
 
-    await message.fill(Array.from({ length: 6 }, (_, index) => `line ${index}`).join('\n'));
-    await expect.poll(heightOf).toBeGreaterThan(emptyHeight);
+    // Content no longer resizes the field; it scrolls inside instead.
+    await message.fill(Array.from({ length: 20 }, (_, index) => `line ${index}`).join('\n'));
+    await expect.poll(heightOf).toBe(emptyHeight);
 
-    // Long content stops growing at the cap and scrolls internally from there.
     await message.fill(Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n'));
-    await expect.poll(heightOf).toBeLessThanOrEqual(200);
     expect(await message.evaluate((el) => el.scrollHeight)).toBeGreaterThan(await heightOf());
   });
 
-  test('keeps the highlight overlay scroll-synced so the message stays editable after inserting a skill', async ({
-    electronApp,
-    page,
-  }) => {
+  test('keeps long messages editable around atomic skill tokens', async ({ electronApp, page }) => {
     await installCronSkillMocks(electronApp);
     await completeSetup(page);
-
     await page.getByTestId('sidebar-nav-cron').click();
     await page.getByTestId('cron-new-task-button').click();
-    await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
-
     const message = page.locator('#message');
-    await message.click();
     await message.fill(Array.from({ length: 40 }, (_, index) => `line ${index}`).join('\n'));
-
+    await message.press('ControlOrMeta+End');
     await page.getByTestId('cron-skill-button').click();
-    const skillOption = page.getByTestId('cron-skill-option-create-skill');
-    await expect(skillOption).toBeVisible();
-    await skillOption.click();
-
-    const overlay = page.getByTestId('cron-message-highlight');
-    await expect(overlay).toBeAttached();
-    await expect(message).toHaveValue(/\/create-skill {2}$/);
-
-    const scrollOffsets = async () => ({
-      textarea: await message.evaluate((el) => el.scrollTop),
-      overlay: await overlay.evaluate((el) => el.scrollTop),
-    });
-
-    // Inserting at the end scrolls the caret into view; the overlay must follow,
-    // otherwise the only visible copy of the text stays frozen at the top.
-    await expect.poll(async () => (await scrollOffsets()).textarea).toBeGreaterThan(0);
-    await expect
-      .poll(async () => {
-        const { textarea, overlay: overlayTop } = await scrollOffsets();
-        return Math.abs(textarea - overlayTop);
-      })
-      .toBeLessThanOrEqual(1);
-
-    // Typing after the token keeps editing the value and keeps the overlay aligned.
+    await expect(page.getByTestId('cron-message-input-slash-menu')).toBeVisible();
+    await page.getByTestId('cron-message-input-slash-create-skill').click();
+    await expect(page.getByTestId('cron-skill-token')).toBeVisible();
     await page.keyboard.type('after token');
-    await expect(message).toHaveValue(/\/create-skill {2}after token$/);
-    await expect(overlay).toContainText('after token');
-    await expect
-      .poll(async () => {
-        const { textarea, overlay: overlayTop } = await scrollOffsets();
-        return Math.abs(textarea - overlayTop);
-      })
-      .toBeLessThanOrEqual(1);
-
-    // Scrolling the field back up moves the rendered text with it.
-    await message.evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    await expect.poll(async () => (await scrollOffsets()).overlay).toBe(0);
+    await expect(message).toContainText('/create-skill  after token');
+    // The programmatic menu inserts at the caret: the typed message survives
+    // (it used to replace the whole text node that held it).
+    await expect(message).toContainText('line 39');
+    expect(await message.evaluate(el => el.scrollHeight)).toBeGreaterThan(await message.evaluate(el => el.clientHeight));
+    await expect(page.getByTestId('cron-message-highlight')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('next line');
+    await expect(message).toContainText('next line');
+    await expect(page.getByTestId('cron-task-dialog')).toBeVisible();
   });
 });

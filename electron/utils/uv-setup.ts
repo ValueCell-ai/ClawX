@@ -1,5 +1,7 @@
 import { app } from 'electron';
-import { execSync, spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
+import { promisify } from 'util';
+import type { HostSuccess } from '@shared/host-api/contract';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { getUvMirrorEnv } from './uv-env';
@@ -29,79 +31,36 @@ function getBundledUvPath(): string {
  * pick up a system-wide uv that may be a different (possibly broken) version.
  * In dev we fall through to the system PATH for convenience.
  */
-function resolveUvBin(): { bin: string; source: 'bundled' | 'path' | 'bundled-fallback' } {
+async function resolveUvBin(): Promise<string> {
   const bundled = getBundledUvPath();
+  if (app.isPackaged && existsSync(bundled)) return bundled;
 
-  if (app.isPackaged) {
-    if (existsSync(bundled)) {
-      return { bin: bundled, source: 'bundled' };
-    }
-    logger.warn(`Bundled uv binary not found at ${bundled}, falling back to system PATH`);
-  }
-
-  // Dev mode or missing bundled binary — check system PATH
-  const found = findUvInPathSync();
-  if (found) return { bin: 'uv', source: 'path' };
-
-  if (existsSync(bundled)) {
-    return { bin: bundled, source: 'bundled-fallback' };
-  }
-
-  return { bin: 'uv', source: 'path' };
-}
-
-function findUvInPathSync(): boolean {
   try {
-    const cmd = process.platform === 'win32' ? 'where.exe uv' : 'which uv';
-    execSync(cmd, { stdio: 'ignore', timeout: 5000, windowsHide: true });
-    return true;
+    await promisify(execFile)(process.platform === 'win32' ? 'where.exe' : 'which', ['uv'], {
+      timeout: 5000,
+      windowsHide: true,
+    });
+    return 'uv';
   } catch {
-    return false;
+    if (existsSync(bundled)) return bundled;
+    throw new Error(`uv not found on PATH or at ${bundled}`);
   }
 }
 
-/**
- * Check if uv is available (either bundled or in system PATH)
- */
-export async function checkUvInstalled(): Promise<boolean> {
-  const { bin, source } = resolveUvBin();
-  if (source === 'bundled' || source === 'bundled-fallback') {
-    return existsSync(bin);
-  }
-  return findUvInPathSync();
-}
-
-/**
- * "Install" uv - now just verifies that uv is available somewhere.
- * Kept for API compatibility with frontend.
- */
-export async function installUv(): Promise<void> {
-  const isAvailable = await checkUvInstalled();
-  if (!isAvailable) {
-    const bin = getBundledUvPath();
-    throw new Error(`uv not found in system PATH and bundled binary missing at ${bin}`);
-  }
-  logger.info('uv is available and ready to use');
-}
-
-/**
- * Check if a managed Python 3.12 is ready and accessible
- */
-export async function isPythonReady(): Promise<boolean> {
-  const { bin: uvBin } = resolveUvBin();
+function isPythonReady(uvBin: string): Promise<boolean> {
   const useShell = needsWinShell(uvBin);
-
-  return new Promise<boolean>((resolve) => {
-    try {
-      const child = spawn(useShell ? quoteForCmd(uvBin) : uvBin, ['python', 'find', '3.12'], {
-        shell: useShell,
-        windowsHide: true,
-      });
-      child.on('close', (code) => resolve(code === 0));
-      child.on('error', () => resolve(false));
-    } catch {
-      resolve(false);
-    }
+  return new Promise((resolve, reject) => {
+    const child = spawn(useShell ? quoteForCmd(uvBin) : uvBin, ['python', 'find', '3.12'], {
+      shell: useShell,
+      windowsHide: true,
+      stdio: 'ignore',
+      timeout: 15_000,
+    });
+    child.on('close', (code, signal) => {
+      if (signal) reject(new Error(`Python check interrupted by ${signal}`));
+      else resolve(code === 0);
+    });
+    child.on('error', reject);
   });
 }
 
@@ -122,6 +81,7 @@ async function runPythonInstall(
     const child = spawn(useShell ? quoteForCmd(uvBin) : uvBin, ['python', 'install', '3.12'], {
       shell: useShell,
       env,
+      timeout: 5 * 60_000,
       windowsHide: true,
     });
 
@@ -173,14 +133,13 @@ async function runPythonInstall(
  * Tries with mirror env first (for CN region), then retries without mirror
  * if the first attempt fails, to rule out mirror-specific issues.
  */
-export async function setupManagedPython(): Promise<void> {
-  const { bin: uvBin, source } = resolveUvBin();
+async function installPython(uvBin: string): Promise<void> {
   const uvEnv = await getUvMirrorEnv();
   const hasMirror = Object.keys(uvEnv).length > 0;
 
   logger.info(
     `Setting up managed Python 3.12 ` +
-    `(uv=${uvBin}, source=${source}, arch=${process.arch}, mirror=${hasMirror})`
+    `(uv=${uvBin}, arch=${process.arch}, mirror=${hasMirror})`
   );
 
   const baseEnv: Record<string, string | undefined> = { ...process.env };
@@ -204,25 +163,40 @@ export async function setupManagedPython(): Promise<void> {
       throw firstError;
     }
   }
+}
 
-  // After installation, verify and log the Python path
-  const verifyShell = needsWinShell(uvBin);
+async function preparePython(): Promise<HostSuccess> {
   try {
-    const findPath = await new Promise<string>((resolve) => {
-      const child = spawn(verifyShell ? quoteForCmd(uvBin) : uvBin, ['python', 'find', '3.12'], {
-        shell: verifyShell,
-        env: { ...process.env, ...uvEnv },
-        windowsHide: true,
-      });
-      let output = '';
-      child.stdout?.on('data', (data) => { output += data; });
-      child.on('close', () => resolve(output.trim()));
-    });
-
-    if (findPath) {
-      logger.info(`Managed Python 3.12 installed at: ${findPath}`);
+    const uvBin = await resolveUvBin();
+    if (!(await isPythonReady(uvBin))) {
+      await installPython(uvBin);
+      if (!(await isPythonReady(uvBin))) {
+        throw new Error('uv could not find Python 3.12 after installation');
+      }
     }
-  } catch (err) {
-    logger.warn('Could not determine Python path after install:', err);
+    return { success: true };
+  } catch (error) {
+    logger.error('Python preparation failed:', error);
+    return { success: false, error: String(error) };
   }
+}
+
+let pending: Promise<HostSuccess> | undefined;
+let lastResult: HostSuccess | null = null;
+
+// A Gateway startup and a manual retry may overlap. Only share active work,
+// so a later startup can repair an environment that has since been removed.
+export function ensureManagedPython(): Promise<HostSuccess> {
+  pending ??= preparePython().then((result) => {
+    lastResult = result;
+    pending = undefined;
+    return result;
+  });
+  return pending;
+}
+
+// Observing the current attempt never starts a download. Null means that no
+// Gateway startup or explicit preparation has run in this process yet.
+export async function getPythonSetupStatus(): Promise<HostSuccess | null> {
+  return pending ?? lastResult;
 }

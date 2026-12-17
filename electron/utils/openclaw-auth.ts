@@ -1838,7 +1838,7 @@ export function buildProviderEnvVars(providers: Array<{ type: string; apiKey: st
 export async function setOpenClawDefaultModel(
   provider: string,
   modelOverride?: string,
-  fallbackModels: string[] = []
+  fallbackModels?: string[]
 ): Promise<void> {
   await mutateOpenClawConfig((config) => {
     ensureMoonshotKimiWebSearchCnBaseUrl(config, provider);
@@ -1850,14 +1850,18 @@ export async function setOpenClawDefaultModel(
     }
 
     const modelId = extractModelId(provider, model);
-    const fallbackModelIds = extractFallbackModelIds(provider, fallbackModels);
 
     // Set the default model for the agents
     const agents = (config.agents || {}) as Record<string, unknown>;
     const defaults = (agents.defaults || {}) as Record<string, unknown>;
+    const priorModel = defaults.model;
+    const priorFallbacks = isPlainRecord(priorModel) && Array.isArray(priorModel.fallbacks) ? priorModel.fallbacks.filter((ref): ref is string => typeof ref === 'string') : [];
+    const effectiveFallbacks = fallbackModels ?? priorFallbacks;
+    const fallbackModelIds = extractFallbackModelIds(provider, effectiveFallbacks);
     defaults.model = {
+      ...(isPlainRecord(priorModel) ? priorModel : {}),
       primary: model,
-      fallbacks: fallbackModels,
+      fallbacks: effectiveFallbacks,
     };
     agents.defaults = defaults;
     config.agents = agents;
@@ -1880,8 +1884,9 @@ export async function setOpenClawDefaultModel(
     } else if (provider === 'openai-codex') {
       // Legacy runtime key: OpenClaw Codex hooks only apply to canonical `openai`.
       const oauthModel = model.replace(/^openai-codex\//, 'openai/');
-      const oauthFallbacks = fallbackModels.map((fallback) => fallback.replace(/^openai-codex\//, 'openai/'));
+      const oauthFallbacks = effectiveFallbacks.map((fallback) => fallback.replace(/^openai-codex\//, 'openai/'));
       defaults.model = {
+        ...(isPlainRecord(priorModel) ? priorModel : {}),
         primary: oauthModel,
         fallbacks: oauthFallbacks,
       };
@@ -1926,7 +1931,13 @@ export async function setOpenClawDefaultModel(
   });
 }
 
+export interface ServiceFallbackEdit {
+  previous: string[];
+  next: string[];
+}
+
 interface RuntimeProviderConfigOverride {
+  fallbackEdit?: ServiceFallbackEdit;
   baseUrl?: string;
   api?: string;
   apiKeyEnv?: string;
@@ -2511,6 +2522,27 @@ export async function syncProviderConfigToOpenClaw(
   await mutateOpenClawConfig((config) => {
     ensureMoonshotKimiWebSearchCnBaseUrl(config, provider);
 
+    const edit = override.fallbackEdit;
+    if (edit) {
+      // Recheck ownership inside the config transaction. A stored ClawX account
+      // preference can be stale or absent when OpenClaw was configured externally.
+      const agents = isPlainRecord(config.agents) ? config.agents : undefined;
+      const defaults = isPlainRecord(agents?.defaults) ? agents.defaults : undefined;
+      const model = defaults?.model;
+      const primary = isPlainRecord(model) ? model.primary : model;
+      if (!defaults || typeof primary !== 'string' || !primary.trim().startsWith(`${provider}/`)) {
+        throw new Error('FALLBACK_SCOPE_CHANGED');
+      }
+      // The service editor owns only the references it previously saved. Keep
+      // native entries that have no representation in this account's settings.
+      const existing = isPlainRecord(model) && Array.isArray(model.fallbacks) ? model.fallbacks : [];
+      const unmanaged = existing.filter(ref => !edit.previous.includes(ref) && !edit.next.includes(ref));
+      defaults.model = {
+        ...(isPlainRecord(model) ? model : { primary }),
+        fallbacks: [...edit.next, ...unmanaged],
+      };
+    }
+
     if (override.baseUrl && override.api) {
       assertValidApiProtocol(override.api, provider);
       upsertOpenClawProviderEntry(config, provider, {
@@ -2518,7 +2550,8 @@ export async function syncProviderConfigToOpenClaw(
         api: override.api,
         apiKeyEnv: override.apiKeyEnv,
         headers: override.headers,
-        modelIds: modelId ? [modelId] : [],
+        authHeader: override.authHeader,
+        modelIds: [...(modelId ? [modelId] : []), ...extractFallbackModelIds(provider, edit?.next ?? [])],
         mergeExistingModels: true,
         inferRuntimeModelInputs: true,
       });
@@ -2703,7 +2736,7 @@ export async function setOpenClawDefaultModelWithOverride(
   provider: string,
   modelOverride: string | undefined,
   override: RuntimeProviderConfigOverride,
-  fallbackModels: string[] = []
+  fallbackModels?: string[]
 ): Promise<void> {
   await mutateOpenClawConfig((config) => {
     ensureMoonshotKimiWebSearchCnBaseUrl(config, provider);
@@ -2715,13 +2748,17 @@ export async function setOpenClawDefaultModelWithOverride(
     }
 
     const modelId = extractModelId(provider, model);
-    const fallbackModelIds = extractFallbackModelIds(provider, fallbackModels);
 
     const agents = (config.agents || {}) as Record<string, unknown>;
     const defaults = (agents.defaults || {}) as Record<string, unknown>;
+    const priorModel = defaults.model;
+    const priorFallbacks = isPlainRecord(priorModel) && Array.isArray(priorModel.fallbacks) ? priorModel.fallbacks.filter((ref): ref is string => typeof ref === 'string') : [];
+    const effectiveFallbacks = fallbackModels ?? priorFallbacks;
+    const fallbackModelIds = extractFallbackModelIds(provider, effectiveFallbacks);
     defaults.model = {
+      ...(isPlainRecord(priorModel) ? priorModel : {}),
       primary: model,
-      fallbacks: fallbackModels,
+      fallbacks: effectiveFallbacks,
     };
     agents.defaults = defaults;
     config.agents = agents;

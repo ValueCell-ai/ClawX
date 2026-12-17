@@ -1,16 +1,24 @@
 # ClawX開発ガイド
 
-このドキュメントは、READMEの「開発」セクションの詳細版です。
+インストーラーでの導入は[はじめに](../../README.ja-JP.md#はじめに)をご覧ください。ここではソースから開発環境を準備します。
 
 ### 前提条件
 
-- **Node.js**：24.16.0 以上（Node 24 LTS）または 26.1.0 以上（Node 26 推奨）。Node 22 / 23 / 25 は非対応
-- **パッケージマネージャー**：pnpm 9以上（npmも対応）
-- **Linux（Ubuntu/Debian）**：Electronを実行する前に必要なシステムライブラリをインストールしてください。
+- ClawX とローカル Gateway には Node.js `>=24.16.0 <25 || >=26.1.0` を使います。
+- [package.json](../../package.json) の `packageManager` で指定されたバージョンの pnpm を使ってください。
+- Linux デスクトップ環境での動作確認は限定的です。Ubuntu または Debian では、Electron の起動前に以下をインストールします。
   ```bash
   sudo apt-get install -y libnss3 libgtk-3-0 libxss1 libxtst6 libatspi2.0-0 libnotify4 xdg-utils
   ```
   Ubuntu 24.04以降では一部のパッケージに`t64`サフィックスが付きます。上記コマンドを実行すると、`apt`が適切なバリアントを自動選択します。
+
+### ソースからの起動
+
+`pnpm-workspace.yaml` で Electron のインストールスクリプトを許可し、デスクトップランタイムを準備します。既存の環境で `Electron failed to install correctly` が表示された場合は、`pnpm rebuild electron` を実行してから `pnpm dev` を再試行してください。
+
+開発時のファイル監視では、生成された `build/`、`release/`、`dist-electron/`、`artifacts/`、`playwright-report/` を除外し、特に Windows でランタイムのビルド成果物がコンパイルを遅くすることを防ぎます。ソースとリンクされた拡張機能のホットリロードは引き続き利用できます。
+
+`pnpm dev` では画面の翻訳変更をレンダラーでホット更新し、Electron や Gateway を再起動しません。ネイティブメニューの翻訳は独立しており、変更時にはメインプロセスが再ビルドされる場合があります。
 
 ### プロジェクト構成
 
@@ -44,7 +52,7 @@ ClawX/
 
 ```bash
 # 開発
-pnpm run init             # 依存関係をインストールし、同梱バイナリ（uv、agent-browser）をダウンロード
+pnpm run init             # 依存関係、uv、agent-browser、対応環境の操作用ドライバーを準備
 pnpm dev                  # ホットリロードで起動（不足時は同梱スキルを自動準備）
 
 # 品質
@@ -64,7 +72,7 @@ pnpm run comms:compare    # リプレイ指標をベースラインの閾値と�
 # ビルドとパッケージ
 pnpm run build:vite       # フロントエンドのみをビルド
 pnpm build                # パッケージアセットを含む本番ビルド
-pnpm package              # 現在のプラットフォーム向けにパッケージ化（同梱スキルを含む）
+pnpm package              # UI、OpenClaw、プラグイン、スキルを準備
 pnpm package:mac          # macOS向けにパッケージ化
 pnpm package:win          # Windows向けにパッケージ化
 pnpm package:linux        # Linux向けにパッケージ化
@@ -116,11 +124,15 @@ Playwright Electronスイートは`dist/`と`dist-electron/`からパッケー�
 
 今後のElectronフローは`tests/e2e/`に追加し、`tests/e2e/fixtures/electron.ts`の共有fixtureを再利用してください。固定の書き込みパス、ポート、ネイティブキーチェーン、その他の外部共有状態を避けてテストを並列安全に保ちます。分離できない場合は`E2E_EXCLUSIVE_TAG`を使用してください。
 
+### Windows の署名とリリース
+
+Windows 安定版では SSL.com eSigner を使用し、更新メタデータの生成前にアプリ、NSIS アンインストーラー、インストーラーに署名します。Windows の alpha 版と beta 版は署名を省略します。詳しくは [Windows の署名と候補版の検証](../../harness/reference/windows-production-signing.md) と [リリース手順](../../harness/reference/windows-production-signing.md#publish-a-release) を参照してください。テストには **Windows Build Test** を使ってください。**Release** は手動実行でも OSS 上の本番の更新フィードを上書きすることがあります。
+
 ### 技術スタック
 
 | レイヤー | 技術 |
 |---------|------|
-| ランタイム | Electron 40+ |
+| ランタイム | Electron 41 + OpenClaw |
 | UIフレームワーク | React 19 + TypeScript |
 | スタイリング | Tailwind CSS + shadcn/ui |
 | 状態管理 | Zustand |

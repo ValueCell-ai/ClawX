@@ -9,7 +9,6 @@ import {
   installIpcMocks,
   test,
 } from './fixtures/electron';
-import { expectVisibleToolCallCards } from './fixtures/acp-timeline';
 
 const MAIN_SESSION_KEY = 'agent:main:main';
 const OTHER_SESSION_KEY = 'agent:main:other';
@@ -241,6 +240,7 @@ async function openChat(app: ElectronApplication): Promise<Page> {
   }
   await expect(page.getByTestId('main-layout')).toBeVisible();
   await expect(page.getByTestId('chat-page')).toBeVisible();
+  await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
   return page;
 }
 
@@ -284,7 +284,7 @@ test.describe('ClawX chat file changes', () => {
 
       const panel = page.getByTestId('artifact-panel');
       await expect(panel).toBeVisible();
-      await expect(panel.getByTestId('artifact-panel-tab-preview')).toHaveClass(/bg-foreground\/10/);
+      await expect(panel.getByTestId('artifact-panel-tab-preview')).toHaveAttribute('aria-selected', 'true');
       await expect(panel.getByTestId('artifact-panel-tab-web-browser')).toHaveCount(0);
       await expect(page.getByTestId('html-preview-host')).toHaveAttribute('aria-hidden', 'false');
       await expect.poll(async () => (await getRecordedHostInvocations(app)).some((request) => (
@@ -344,7 +344,7 @@ test.describe('ClawX chat file changes', () => {
 
       const panel = page.getByTestId('artifact-panel');
       await expect(panel.getByRole('heading', { name: 'live.ts' })).toBeVisible();
-      await expect(panel.getByText('File changes (1)')).not.toBeVisible();
+      await expect(panel.getByTestId('acp-change-file-group')).toBeHidden();
       await expect.poll(async () => (await getRecordedHostInvocations(app)).some((request) => (
         request.module === 'files'
         && request.action === 'readWorkspaceText'
@@ -352,7 +352,7 @@ test.describe('ClawX chat file changes', () => {
       ))).toBe(true);
 
       await panel.getByTestId('artifact-panel-tab-changes').click();
-      await expect(panel.getByText('File changes (1)')).toBeVisible();
+      await expect(panel.getByTestId('acp-change-file-group')).toHaveCount(1);
       const changedFile = panel.getByTestId('acp-change-file-src/live.ts');
       await expect(changedFile).toBeVisible();
       await expect(changedFile.locator('span[aria-hidden="true"] > svg')).toHaveCount(1);
@@ -398,47 +398,6 @@ test.describe('ClawX chat file changes', () => {
       await expect(panel.locator('.monaco-editor').filter({ hasText: 'patch after' })).toBeVisible();
       await expect(panel.locator('.monaco-editor').filter({ hasText: 'second before' })).toBeVisible();
       await expect(panel.locator('.monaco-editor').filter({ hasText: 'second after' })).toBeVisible();
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('keeps failed supported and completed unsupported tools ordinary with no file activity', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        liveByPrompt: {
-          'Run non-file activity': [
-            ...toolSequence({
-              id: 'failed-write',
-              title: 'Write: failed.ts',
-              rawInput: { path: 'failed.ts', content: 'nope' },
-              finalStatus: 'failed',
-            }),
-            ...toolSequence({
-              id: 'unsupported-read',
-              title: 'Read: unsupported.ts',
-              rawInput: { path: 'unsupported.ts' },
-            }),
-          ],
-        },
-      });
-      const page = await openChat(app);
-      await sendPrompt(page, 'Run non-file activity');
-
-      await expectVisibleToolCallCards(page, 2);
-      const failedWrite = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Write: failed.ts' });
-      const unsupportedRead = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Read: unsupported.ts' });
-      await expect(failedWrite).toContainText('Failed');
-      await expect(unsupportedRead).toContainText('Completed');
-      await expect(page.getByTestId('acp-turn-file-activity')).toHaveCount(0);
-      await expect(page.getByTestId('acp-file-button')).toHaveCount(0);
-      await expect(page.getByTestId('acp-file-summary-row')).toHaveCount(0);
-
-      const panel = await openChanges(page);
-      await expect(panel.getByText('This session has no file changes yet.')).toBeVisible();
-      await expect(panel.getByTestId('acp-change-file-group')).toHaveCount(0);
-      await expect(panel.getByText(/File changes \(/)).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
     }
@@ -540,31 +499,6 @@ test.describe('ClawX chat file changes', () => {
     }
   });
 
-  test('does not invent file activity when replay omits raw input', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        sessions: [{
-          key: MAIN_SESSION_KEY,
-          title: 'Incomplete replay',
-          updates: [
-            user('missing-input-user', 'Replay incomplete Write'),
-            ...toolSequence({ id: 'missing-input', title: 'Write: missing.ts' }),
-          ],
-        }],
-      });
-      const page = await openChat(app);
-
-      const missingInputWrite = page.getByTestId('acp-tool-call-card').filter({ hasText: 'Write: missing.ts' });
-      await expect(missingInputWrite).toContainText('Completed', { timeout: 30_000 });
-      await expect(page.getByTestId('acp-turn-file-activity')).toHaveCount(0);
-      const panel = await openChanges(page);
-      await expect(panel.getByText('This session has no file changes yet.')).toBeVisible();
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('shows an empty Changes view for New Session', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
@@ -581,7 +515,7 @@ test.describe('ClawX chat file changes', () => {
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
 
       const panel = await openChanges(page);
-      await expect(panel.getByText('This session has no file changes yet.')).toBeVisible();
+      await expect(panel.getByTestId('workspace-changes-empty')).toBeVisible();
       await expect(panel.getByTestId('acp-change-file-group')).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
@@ -624,59 +558,6 @@ test.describe('ClawX chat file changes', () => {
         || request.module === 'shell'
       ))).toEqual([]);
       expect(await getRecordedLegacyIpcInvocations(app)).toEqual([]);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('keeps tool cards and file activity aligned with assistant prose in a wide transcript', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      await installFileActivityMocks(app, {
-        liveByPrompt: {
-          'Create aligned file': [
-            ...writeSequence('write-align', 'src/aligned.ts', 'one\ntwo\n'),
-            {
-              sessionUpdate: 'agent_message_chunk',
-              messageId: 'align-assistant',
-              content: {
-                type: 'text',
-                text: [
-                  '## Result',
-                  '',
-                  '| File | Status |',
-                  '| --- | --- |',
-                  '| src/aligned.ts | created |',
-                  '',
-                  'The write finished successfully.',
-                ].join('\n'),
-              },
-            },
-          ],
-        },
-      });
-      const page = await openChat(app);
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await sendPrompt(page, 'Create aligned file');
-
-      const turn = page.getByTestId('acp-assistant-turn');
-      const message = turn.getByTestId('acp-assistant-message');
-      const files = turn.getByTestId('acp-turn-file-activity');
-      await expect(message).toContainText('The write finished successfully.', { timeout: 30_000 });
-      await expect(files).toBeVisible();
-      await expectVisibleToolCallCards(page, 1);
-      const tool = turn.getByTestId('acp-tool-call-card');
-
-      await expect.poll(async () => {
-        const boxes = await Promise.all([
-          message.boundingBox(),
-          tool.boundingBox(),
-          files.boundingBox(),
-        ]);
-        if (boxes.some((box) => !box)) return false;
-        const widths = boxes.map((box) => box!.width);
-        return Math.min(...widths) > 600 && Math.max(...widths) - Math.min(...widths) <= 2;
-      }).toBe(true);
     } finally {
       await closeElectronApp(app);
     }

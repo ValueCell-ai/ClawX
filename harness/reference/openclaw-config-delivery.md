@@ -1,6 +1,6 @@
 # OpenClaw Config Delivery
 
-ClawX bundles OpenClaw 2026.7.1-2. OpenClaw owns the field-level decision between a no-op snapshot update, hot application, subsystem restart, and in-process Gateway restart.
+ClawX bundles OpenClaw 2026.10.10. OpenClaw owns the field-level decision between a no-op snapshot update, hot application, subsystem restart, and in-process Gateway restart.
 
 Provider, Agent, Channel, skill, proxy, image-generation, and plugin-install helpers express config changes as mutators. One Main-owned coordinator owns selection of the authoritative baseline and the commit:
 
@@ -11,6 +11,16 @@ Provider, Agent, Channel, skill, proxy, image-generation, and plugin-install hel
 5. If Gateway is stopped or starting, apply the same mutator to `resolveOpenClawConfigPath()` under the shared config lock and do not start the Gateway.
 
 This is not a write-then-notify design. No provider, Agent, Channel, skill, proxy, image-generation, or plugin-install helper may write the active config independently. The coordinator prevents a locally read stale snapshot from overwriting concurrent Gateway or CLI config changes.
+
+Agent deletion is a specialized coordinator operation. A running Gateway rejects
+Agent removals through config.set, so ClawX validates the live roster and calls
+`agents.delete({ agentId, deleteFiles: false })` instead. Native retirement drains
+the Agent and prunes runtime references. ClawX then cleans owned legacy channel
+accounts from a fresh snapshot, removes its runtime directory, and removes only
+a managed, non-shared workspace. External workspaces are retained. Native RPC
+failures never fall through to file mutation or local deletion. The existing
+offline mutation is allowed only while Gateway is stopped or in error; lifecycle
+transitions must complete before deletion can proceed.
 
 Gateway WebSocket tracing must redact the complete serialized `raw` payload for `config.set`, `config.patch`, and `config.apply`; key-based structural redaction cannot inspect secrets embedded inside that string.
 

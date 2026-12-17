@@ -1,25 +1,24 @@
 {
-    "gatewayNotRunning": "网关未运行",
-    "gatewayRequired": "OpenClaw 网关需要运行才能使用聊天。它将自动启动，或者您可以从设置中启动。",
     "welcome": {
         "title": "ClawX 聊天",
-        "subtitle": "我能为你做些什么？",
-        "askQuestions": "处理任务",
-        "askQuestionsDesc": "处理面向任务的请求",
-        "creativeTasks": "持续执行",
-        "creativeTasksDesc": "持续推进多步骤工作",
-        "brainstorming": "多智能体并行"
+        "subtitle": "今天想完成什么？",
+        "skills": {
+            "docx": "文档处理",
+            "xlsx": "表格分析",
+            "pptx": "演示文稿",
+            "pdf": "PDF 工具",
+            "computer-use": "电脑操作",
+            "skill-creator": "创建技能"
+        },
+        "skillUnavailable": "请前往技能页启用或安装此技能",
+        "skillsFailed": "技能加载失败，请打开技能菜单重试"
     },
     "noLogs": "（暂无日志）",
     "scrollToLatest": "回到底部",
     "newSession": "新会话",
     "toolbar": {
-        "refresh": "刷新聊天",
         "currentAgent": "{{agent}}",
         "workspace": "工作空间"
-    },
-    "generatedFiles": {
-        "openFolder": "打开文件夹"
     },
     "fileActivity": {
         "created": "已创建",
@@ -42,12 +41,11 @@
         "openWithFailed": "无法使用所选应用打开文件",
         "revealFailed": "无法在文件夹中显示文件"
     },
-    "runError": {
-        "title": "模型调用失败"
-    },
     "acp": {
         "thought": "思考",
         "tool": "工具",
+        "toolInput": "输入",
+        "toolOutput": "输出",
         "toolName": {
             "updatePlan": "更新计划",
             "webFetch": "读取网页",
@@ -59,13 +57,34 @@
             "read": "读取",
             "write": "写入",
             "spawnSubagent": "派出子智能体",
-            "memorySearch": "查询记忆"
+            "memorySearch": "查询记忆",
+            "editFile": "编辑文件",
+            "applyPatch": "应用补丁",
+            "manageProcess": "管理进程",
+            "remoteCode": "执行远程代码",
+            "manageCredentials": "管理凭据",
+            "webSearch": "搜索网页",
+            "xSearch": "搜索 X 帖子",
+            "memoryRead": "读取记忆",
+            "editPersonalInstructions": "编辑个人指令",
+            "waitSubagents": "等待子智能体",
+            "awaitFollowUp": "等待后续结果",
+            "manageBackgroundTasks": "管理后台任务",
+            "manageSkills": "管理技能",
+            "searchSkills": "搜索技能",
+            "loadSkill": "加载技能",
+            "waitExecution": "等待执行结果",
+            "searchTools": "搜索工具",
+            "describeTool": "查看工具说明",
+            "dispatchTool": "调用工具",
+            "manageAutomations": "管理定时任务"
         },
         "expandTool": "展开工具结果",
         "collapseTool": "折叠工具结果",
         "expandToolGroup": "展开工具调用",
         "collapseToolGroup": "折叠工具调用",
-        "toolGroupSummary": "{{count}} 个工具调用",
+        "toolGroupActionSeparator": "、",
+        "toolGroupMoreActions": "{{actions}} 等",
         "permission": "权限",
         "plan": "计划",
         "running": "进行中",
@@ -96,9 +115,9 @@
         "loadFailed": "会话加载失败",
         "promptFailed": "发送提示失败",
         "tokenDanceRecovery": {
-            "top_up_balance": "TokenDance 账户余额不足。请充值后重试此请求。",
-            "reauthorize_api_key": "TokenDance 密钥已失效。请打开模型设置并重新授权 TokenDance。",
-            "api_key_quota": "TokenDance 密钥已达到周期额度。请等待额度刷新，或重新授权 TokenDance。"
+            "top_up_balance": "TokenDance 账户余额不足，请充值后重试此请求",
+            "reauthorize_api_key": "TokenDance 密钥已失效，请打开模型设置并重新授权 TokenDance",
+            "api_key_quota": "TokenDance 密钥已达到周期额度，请等待额度刷新，或重新授权 TokenDance"
         },
         "unsupportedContent": "不支持的内容",
         "dismiss": "关闭",
@@ -111,6 +130,7 @@
         "copied": "已复制",
         "turnDuration": "用时 {{duration}}",
         "turnElapsed": "已处理 {{duration}}",
+        "viewTurnProcess": "查看过程",
         "compaction": {
             "inProgress": "正在压缩上下文",
             "completed": "已压缩历史上下文",
@@ -126,28 +146,28 @@
             "preview": "预览 {{name}}",
             "openFailed": "无法打开附件"
         },
-        "gatewayReconnectTimeout": "等待对话连接恢复超时，请稍后重试。"
+        "gatewayReconnectTimeout": "等待对话连接恢复超时，请稍后重试"
     },
     "artifactPanel": {
         "tabs": {
-            "changes": "变更",
+            "changes": "本次改动",
             "preview": "预览",
             "browser": "工作空间"
         },
         "actions": {
-            "back": "返回列表"
+            "maximize": "最大化工作空间面板",
+            "restore": "还原工作空间面板"
         },
         "changes": {
-            "heading": "文件变更（{{count}} 个）",
-            "empty": "此会话尚无文件变更。",
-            "selectFileHint": "请点击对话中的文件卡片，或「查看文件变更」打开 diff。",
+            "heading": "本次改动（{{count}}）",
+            "empty": "本次对话暂无文件改动",
             "changeRecord": "变更 {{number}}",
-            "diffUnavailable": "此变更无法显示差异。"
+            "diffUnavailable": "此变更无法显示差异",
+            "emptyHint": "本次对话创建、修改或删除的文件会显示在这里"
         },
         "preview": {
             "emptyTitle": "尚未选择文件",
-            "emptyHint": "请先点击对话里的文件卡片，侧栏会选中该文件后在此预览。",
-            "fullscreenLabel": "全屏文件预览"
+            "emptyHint": "选择工作空间中的文件，或点击对话里的文件卡片，即可在此预览"
         }
     },
     "filePreview": {
@@ -162,8 +182,6 @@
             "openInFinder": "在文件管理器中显示",
             "openDirectly": "直接打开",
             "close": "关闭",
-            "enterFullscreen": "全屏预览",
-            "exitFullscreen": "退出全屏",
             "openHtmlExternally": "在系统浏览器中打开 HTML",
             "retry": "重试"
         },
@@ -174,17 +192,17 @@
         "errors": {
             "outsideSandbox": "路径越界，已拒绝访问",
             "outsideSandboxTitle": "无法读取此文件",
-            "outsideSandboxHint": "ClawX 无法读取这个路径。文件可能已被移动、删除，或当前账户没有访问权限。可在文件管理器中查看。",
+            "outsideSandboxHint": "ClawX 无法读取这个路径，文件可能已被移动、删除，或当前账户没有访问权限；可在文件管理器中查看",
             "readOnlyRoot": "该文件位于只读位置（如内置技能），无法修改",
             "tooLarge": "文件过大（{{size}}），已禁用预览",
             "binary": "二进制文件不支持文本预览",
             "notFound": "文件不存在",
             "loadFailed": "加载失败：{{error}}",
             "noPreview": "该文件没有预览",
-            "unsupportedFormatTitle": "此文件格式暂不支持内置预览",
-            "unsupportedFormatHint": "当前仅支持文本/Markdown 等可直接读取的文件进行内置预览。请在文件管理器中打开该文件。",
+            "unsupportedFormatTitle": "暂不支持预览此文件",
+            "unsupportedFormatHint": "可在文件管理器中打开",
             "largeBinaryOpenTitle": "该文件较大，暂不支持内置预览",
-            "largeBinaryOpenHint": "当前文件为 {{size}}，ClawX 不提供内置预览。你可以确认后直接使用系统默认应用打开。",
+            "largeBinaryOpenHint": "当前文件为 {{size}}，ClawX 不提供内置预览；你可以确认后直接使用系统默认应用打开",
             "openInFinderFailed": "无法在文件管理器中显示",
             "openFailed": "打开失败：{{error}}",
             "htmlLoadFailed": "无法加载 HTML 预览",
@@ -196,19 +214,12 @@
         "confirmOpen": {
             "title": "打开文件",
             "message": "确认直接打开「{{fileName}}」？",
-            "detail": "该文件将使用系统默认应用打开。",
+            "detail": "该文件将使用系统默认应用打开",
             "size": "文件大小：{{size}}",
             "cancel": "取消"
         },
         "pdf": {
-            "loadFailed": "PDF 加载失败：{{error}}",
-            "prev": "上一页",
-            "next": "下一页",
-            "zoomIn": "放大",
-            "zoomOut": "缩小",
-            "zoomReset": "适配宽度",
-            "pageInputAria": "当前页",
-            "singlePageHint": "使用工具栏在 {{total}} 页之间切换"
+            "loadFailed": "PDF 加载失败：{{error}}"
         },
         "docx": {
             "loadFailed": "Word 文档加载失败"
@@ -232,42 +243,62 @@
     "workspace": {
         "title": "工作空间",
         "defaultLabel": "默认工作空间",
-        "header": "Agent：{{agent}} · 目录：{{directory}}",
-        "freshBadge": "本轮新增",
-        "pickFile": "从左侧选择一个文件预览",
         "empty": "工作空间为空或无法访问",
-        "truncated": "目录过大，已截断显示前 5000 个节点",
         "unavailable": {
             "title": "工作空间不可用",
-            "description": "此文件夹可能已被移动或删除。请选择一个现有文件夹以继续：{{path}}",
+            "description": "此文件夹可能已被移动或删除，请选择一个现有文件夹以继续：{{path}}",
             "boundDescription": "此对话的工作空间可能已被移动或删除，当前无法访问：{{path}}",
             "chooseAction": "选择工作空间"
         },
         "actions": {
             "refresh": "刷新",
             "openRootInFinder": "在文件管理器中显示根目录"
-        }
+        },
+        "search": "搜索文件",
+        "clearSearch": "清空文件搜索",
+        "showHidden": "显示隐藏文件",
+        "collapseAll": "收起全部目录",
+        "browseFiles": "浏览文件",
+        "fileActions": "文件操作",
+        "copyPath": "复制路径",
+        "pathCopied": "已复制路径",
+        "copyFailed": "复制路径失败",
+        "resizeFiles": "调整文件列表宽度",
+        "resizePanel": "调整工作空间面板宽度",
+        "noResults": "没有匹配的文件",
+        "noFiles": "此目录下没有可见文件",
+        "searchLimited": "部分文件未加载，搜索仅覆盖已加载目录",
+        "searchScope": "搜索范围：已加载目录"
     },
     "imageGeneration": {
         "generating": "图片生成中，请稍候…",
-        "previewUnavailable": "图片生成已完成，但无法加载预览。",
-        "generatedReady": "生成的图片已准备好。",
-        "generatedReadyWithMissing": "生成的图片已准备好，但有部分图片无法加载。"
+        "previewUnavailable": "图片生成已完成，但无法加载预览",
+        "generatedReady": "生成的图片已准备好",
+        "generatedReadyWithMissing": "生成的图片已准备好，但有部分图片无法加载"
     },
     "composer": {
         "attachFiles": "添加文件",
         "pickSkill": "选择技能",
+        "pickCommandOrSkill": "选择命令或技能",
+        "commands": {
+            "title": "OpenClaw 命令",
+            "status": "查看会话状态",
+            "compact": "压缩会话历史",
+            "context": "查看上下文用量",
+            "help": "查看使用帮助",
+            "commands": "列出可用命令",
+            "subagents": "查看和管理子智能体"
+        },
         "skillButton": "技能",
-        "skillPickerTitle": "{{agent}} 的快捷技能",
         "skillSearchPlaceholder": "搜索技能",
         "skillLoading": "正在加载技能...",
         "skillEmpty": "未找到匹配的技能",
-        "pickAgent": "选择 Agent",
         "thinkingStrength": "思考强度",
         "thinkingDefault": "默认",
+        "thinkingRestoreDefault": "恢复默认",
         "thinkingDefaultLevel": "默认（{{level}}）",
         "thinkingAdjusted": "{{level}}（由模型调整）",
-        "thinkingFailed": "无法更改思考强度。{{error}}",
+        "thinkingFailed": "无法更改思考强度：{{error}}",
         "thinkingLevels": {
             "off": "关闭",
             "on": "开启",
@@ -281,24 +312,22 @@
             "ultra": "Ultra"
         },
         "pickModel": "选择模型",
-        "modelPickerTitle": "选择当前会话的模型",
+        "modelPickerTitle": "选择当前任务的模型",
         "modelReadFailed": "无法读取此会话的模型：{{error}}",
         "modelSwitchFailed": "模型切换失败：{{error}}",
-        "clearTarget": "清除目标 Agent",
         "targetChip": "@{{agent}}",
-        "agentPickerTitle": "将下一条消息直接发送给其他 Agent",
-        "gatewayDisconnectedPlaceholder": "网关未连接...",
+        "gatewayDisconnectedPlaceholder": "正在连接本地服务…",
         "send": "发送",
         "sendFailed": "发送失败",
         "retrySend": "重试发送",
-        "retryDestinationChanged": "请回到原来的目标会话和工作区（{{workspace}}）后重试。你也可以在这里选中并复制原文。",
+        "retryDestinationChanged": "请回到原来的目标会话和工作区（{{workspace}}）后重试；你也可以在这里选中并复制原文",
         "discardFailedPrompt": "移除这条失败消息",
         "stop": "停止",
         "thinking": "思考中…",
         "subagentsWorking": "子智能体工作中…",
         "gatewayConnected": "已连接",
         "gatewayStarting": "启动中",
-        "gatewayStatus": "网关{{state}}",
+        "gatewayStatus": "{{state}}",
         "retryFailedAttachments": "重试失败的附件",
         "workspacePrefix": "{{workspace}}",
         "workspacePickerTitle": "选择工作空间文件夹",
@@ -306,62 +335,73 @@
         "workspacePickerFailed": "无法打开工作空间选择器",
         "defaultWorkspaceOption": "默认工作空间",
         "chooseOtherWorkspaceOption": "选择其他目录…",
-        "folderDropUnsupported": "无法添加此文件夹。请重新拖入，或在消息中粘贴文件夹路径。",
+        "folderDropUnsupported": "无法添加此文件夹，请重新拖入，或在消息中粘贴文件夹路径",
         "folderAttachment": "文件夹",
         "skillPreviewTooltip": "预览 SKILL.md",
-        "skillPreviewNotFound": "找不到该技能。请打开技能列表以刷新。",
-        "contextUsage": "已使用 {{percentage}} 上下文：{{used}} / {{total}} 个 token",
+        "skillPreviewNotFound": "找不到该技能，请打开技能列表以刷新",
+        "contextUsage": "已使用 {{percentage}} 上下文：{{used}} / {{total}} 个 Token",
         "voiceInput": "语音输入",
         "voiceStop": "停止录音",
-        "voiceNotConfigured": "语音转写尚未配置，请前往「模型」页设置。",
+        "voiceNotConfigured": "语音转写尚未配置，请前往「模型」页设置",
         "microphonePermission": {
             "title": "需要麦克风权限",
-            "denied": "麦克风访问已被拒绝。请在系统隐私设置中允许访问，以使用语音输入。",
-            "restricted": "麦克风访问受到管理员或设备策略限制。请联系管理员；仅修改隐私设置可能无法恢复访问。",
+            "denied": "麦克风访问已被拒绝，请在系统隐私设置中允许访问，以使用语音输入",
+            "restricted": "麦克风访问受到管理员或设备策略限制，请联系管理员；仅修改隐私设置可能无法恢复访问",
             "openSettings": "打开系统设置",
             "close": "关闭",
-            "openFailed": "无法打开系统设置。请手动打开麦克风隐私设置。"
+            "openFailed": "无法打开系统设置，请手动打开麦克风隐私设置"
         },
         "voiceError": {
-            "MIC_UNAVAILABLE": "麦克风不可用，请检查系统权限。",
-            "TOO_SHORT": "未捕获到语音。",
-            "NOT_CONFIGURED": "尚未配置语音转写。",
-            "AUTH": "API 密钥无效或权限不足。",
-            "RATE_LIMITED": "请求过于频繁，请稍后再试。",
-            "SERVER": "语音服务暂时不可用。",
-            "REQUEST": "语音请求失败。",
-            "NETWORK": "无法连接语音服务，请检查网络或 Base URL。",
-            "EMPTY_RESULT": "未识别到语音内容。",
-            "INVALID_INPUT": "录音文件无效。"
-        }
+            "MIC_UNAVAILABLE": "麦克风不可用，请检查系统权限",
+            "TOO_SHORT": "未捕获到语音",
+            "NOT_CONFIGURED": "尚未配置语音转写",
+            "AUTH": "API 密钥无效或权限不足",
+            "RATE_LIMITED": "请求过于频繁，请稍后再试",
+            "SERVER": "语音服务暂时不可用",
+            "REQUEST": "语音请求失败",
+            "NETWORK": "无法连接语音服务，请检查网络或 Base URL",
+            "EMPTY_RESULT": "未识别到语音内容",
+            "INVALID_INPUT": "录音文件无效"
+        },
+        "placeholder": "描述你的任务，或添加文件开始…",
+        "executionAgent": "选择 Agent：{{agent}}",
+        "executionAgentTitle": "选择 Agent",
+        "agentDefaultModel": "默认模型："
     },
     "sessionList": {
-        "title": "会话列表",
+        "title": "最近任务",
+        "channelFrom": "来自 {{channel}}",
+        "assignedAgent": "交给助手 {{agent}}",
         "collapseAll": "一键折叠",
         "expandAll": "一键展开",
         "loadMore": "加载更多",
         "aiReplying": "AI 正在回复",
         "unreadReply": "未读回复",
-        "subagent": "子 Agent",
         "loadMoreForWorkspace": "在 {{workspace}} 中再加载 {{count}} 个会话",
         "workspaceToggle": "展开或折叠工作空间 {{workspace}}",
         "renameWorkspace": "重命名工作空间 {{workspace}}",
         "workspaceUnavailableBadge": "不可用",
         "deleteWorkspace": "删除不可用的工作空间 {{workspace}}",
         "deleteWorkspaceTitle": "删除不可用的工作空间？",
-        "deleteWorkspaceConfirm": "永久删除“{{workspace}}”及其中的全部 {{count}} 个会话？此操作无法撤销。",
+        "deleteWorkspaceConfirm": "永久删除“{{workspace}}”及其中的全部 {{count}} 个会话？此操作无法撤销",
         "deleteWorkspaceConfirmAction": "删除工作空间和会话",
-        "deleteWorkspacePartialFailure": "有 {{count}} 个会话无法删除，已保留在该工作空间中。",
-        "deleteWorkspaceCleanupFailed": "会话已删除，但无法清理保存的工作空间记录。",
+        "deleteWorkspacePartialFailure": "有 {{count}} 个会话无法删除，已保留在该工作空间中",
+        "deleteWorkspaceCleanupFailed": "会话已删除，但无法清理保存的工作空间记录",
         "workspaceName": "工作空间名称",
         "saveWorkspaceRename": "保存工作空间名称",
-        "cancelWorkspaceRename": "取消重命名工作空间"
-    },
-    "historyBuckets": {
-        "today": "今天",
-        "withinWeek": "一周内",
-        "withinMonth": "一月内",
-        "older": "更早"
+        "cancelWorkspaceRename": "取消重命名工作空间",
+        "search": "搜索全部任务",
+        "searchPlaceholder": "标题、助手或工作空间",
+        "closeSearch": "关闭搜索",
+        "results": "搜索结果：{{count}}",
+        "noResults": "没有找到匹配的任务",
+        "emptyHint": "开始一个新任务，它会出现在这里",
+        "pinned": "置顶",
+        "pin": "置顶任务",
+        "unpin": "取消置顶",
+        "pinFailed": "无法保存置顶，请重试",
+        "taskActions": "「{{title}}」的操作",
+        "lastRunFailed": "上次执行未完成"
     },
     "questionDirectory": {
         "title": "问题目录",

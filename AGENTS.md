@@ -1,5 +1,19 @@
 # AGENTS.md
 
+## UI design contract (required)
+
+- Before designing, implementing or reviewing any UI change, read and follow [DESIGN.md](DESIGN.md). It is the canonical project-wide visual contract for typography, layout, surfaces and shared interaction patterns.
+- Choose text styles by their documented role and reuse existing tokens and shared components. Do not invent a per-page/component size scale, shrink important text to make a layout compact, or copy an existing inconsistency as a new standard.
+- Select list, card, surface, color, radius, button and badge patterns by their documented purpose in DESIGN.md; reuse shared primitives and their variants. Similar content and actions must have consistent treatment across pages, without forcing different interaction purposes into the same layout.
+- Review affected UI in context against the contract, including interaction states, light/dark themes, narrow windows and longer localized text as relevant. Record purposeful exceptions in the change description; do not treat a matching token or a screenshot alone as proof of compliance.
+- When a design rule changes, update DESIGN.md and the affected shared implementation together, and remove superseded guidance from comments and specs. AGENTS.md and Harness rules link to the contract rather than maintaining competing visual values.
+
+## Documentation
+
+- Keep each README a short product introduction. Update affected translations when the product positioning, core capabilities, installation, first run or essential precautions change. Keep implementation notes, UI change logs and version history out of the README.
+- Update the relevant guide in `docs/<locale>/` for user workflows and developer instructions. Keep durable runtime and compatibility details in `harness/reference/`, design guidance in [DESIGN.md](DESIGN.md) and release-specific changes in release notes. Prefer links over duplicate explanations.
+- Follow the [documentation sync rule](harness/specs/rules/docs-sync.md) in the same PR. Test behavior and document structure where useful. Avoid assertions on exact README wording or translations.
+
 ## Windows signing and releases
 
 For signing, packaging or publishing questions, read the [Windows signing and
@@ -29,11 +43,11 @@ ClawX is a cross-platform **Electron desktop app** (React 19 + Vite + TypeScript
 
 ### Quick reference
 
-Standard dev commands are in `package.json` scripts and `README.md`. Key ones:
+Standard dev commands are in `package.json` scripts and the [development guide](docs/en-US/development.md). Key ones:
 
 | Task | Command |
 |------|---------|
-| Install deps + download uv | `pnpm run init` |
+| Install dependencies and prepare bundled tools | `pnpm run init` |
 | Dev server (Vite + Electron) | `pnpm dev` |
 | Lint (ESLint, auto-fix) | `pnpm run lint` |
 | Type check | `pnpm run typecheck` |
@@ -55,23 +69,33 @@ Standard dev commands are in `package.json` scripts and `README.md`. Key ones:
 - **E2E parallel isolation**: Functional Electron specs run concurrently with `CLAWX_E2E_WORKERS=2` by default. Keep tests parallel-safe and test-scoped; apply `E2E_EXCLUSIVE_TAG` from `tests/e2e/parallel-policy.ts` to tests that use the real clipboard or other OS-global state, and `E2E_PERFORMANCE_TAG` to host performance profiles. Extend `tests/unit/e2e-parallel-policy.test.ts` for recognizable new global APIs.
 - **`pnpm run lint` race condition**: If `pnpm run uv:download` was recently run, ESLint may fail with `ENOENT: no such file or directory, scandir '/workspace/temp_uv_extract'` because the temp directory was created and removed during download. Simply re-run lint after the download script finishes.
 - **Build scripts warning**: `pnpm install` may warn about ignored build scripts for `@discordjs/opus` and `koffi`. These are optional messaging-channel dependencies and the warnings are safe to ignore.
-- **`pnpm run init`**: This is a convenience script that runs `pnpm install` followed by `pnpm run uv:download`. Either run `pnpm run init` or run the two steps separately.
+- **`pnpm run init`**: Installs dependencies and prepares uv, agent-browser and the computer-use driver on supported platforms.
 - **Gateway startup**: When running `pnpm dev`, the OpenClaw Gateway process starts automatically on port 18789. It takes ~10-30 seconds to become ready. Gateway readiness is not required for UI development—the app functions without it (shows "connecting" state).
-- **No database**: The app uses `electron-store` (JSON files) and OS keychain. No database setup is needed.
-- **AI Provider keys**: Actual AI chat requires at least one provider API key configured via Settings > AI Providers. The app is fully navigable and testable without keys.
-- **Token usage history implementation**: Dashboard token usage history is not parsed from console logs. It reads OpenClaw session transcript `.jsonl` files under the local OpenClaw config directory, scans both configured agents and any runtime agent directories found on disk, and treats normal, `.deleted.jsonl`, and `.jsonl.reset.*` transcripts as valid history sources. It extracts assistant/tool usage records with `message.usage` and aggregates fields such as input/output/cache/total tokens and cost from those structured records. Note: "Delete conversation" in the sidebar is a hard delete — the Main process unlinks `<id>.jsonl` plus any leftover `<id>.deleted.jsonl` and `<id>.jsonl.reset.*` siblings, *and* OpenClaw's trajectory artefacts (`<id>.trajectory.jsonl` flight recorder + `<id>.trajectory-path.json` pointer); when the pointer references a runtime file outside the agent's `sessions/` folder (the `OPENCLAW_TRAJECTORY_DIR` override), that off-disk file is unlinked too. Deleted conversations stop contributing to this chart — use a fresh session if you want history retained.
-- **Models page aggregation**: The 7-day/30-day filters are relative rolling windows, not calendar-month buckets. When grouped by time, the chart should keep all day buckets in the selected window; only model grouping is intentionally capped to the top entries.
+- **Local storage**: No separate database server is required. The app uses `electron-store`, OS credential storage and OpenClaw’s local SQLite databases.
+- **Model access**: Configure a working model under AI Models before sending a chat message. Authentication depends on the provider. The rest of the app can be explored without a model.
+- **Token usage history**: Read structured `message.usage` records from [local session storage](harness/reference/openclaw-upgrade-repairs.md#sqlite-consumers). See the [usage reader](electron/utils/token-usage.ts) for SQLite and legacy JSONL handling. Deleting a conversation permanently removes its local history and affects usage totals. Preserve [legacy transcript and trajectory cleanup](electron/utils/session-files.ts) when changing deletion.
+- **Models page aggregation** follows the [model-management rule](harness/specs/rules/models-configuration-experience.md).
 - **OpenClaw Doctor in UI**: In Settings > Advanced > Developer, the app exposes both `Run Doctor` (`openclaw doctor --json`) and `Run Doctor Fix` (`openclaw doctor --fix --yes --non-interactive`) through the host-api. Renderer code should call the host route, not spawn CLI processes directly.
-- **UI change validation**: Any user-visible UI change should include or update an Electron E2E spec in the same PR so the interaction is covered by Playwright.
-- **i18n & styling conventions**: New user-facing features must (1) route all text through `react-i18next` with full locale coverage (`en` / `zh` / `ja` / `ru` under `shared/i18n/locales/<lang>/<ns>.json`) — never hardcode display strings, and (2) use the design tokens and substitution rules documented in `src/styles/globals.css` (surfaces `bg-surface-modal` / `bg-surface-input`, selected state `bg-black/5 dark:bg-white/10`, status colours `text-X-700 dark:text-X-400`, page H1/H2 `font-serif font-normal tracking-tight`, etc.) — see the *Component conventions* block in `globals.css` for the full substitution table.
+- **UI change validation**: Choose the lowest layer that can reproduce the regression. Review visual and copy changes in context using [DESIGN.md](DESIGN.md). Cover rendering branches, locale variants, validation, state transitions and timers in unit or component tests. Check existing coverage before adding a case.
+- **Electron E2E**: Reserve Playwright for workflows that depend on the real desktop or browser, such as navigation across screens, focus and dismissal, wheel scrolling, native integration and actions remaining reachable in a narrow window. Extend a representative flow and add locale, theme or platform variants only for distinct risks. Assert observable outcomes. Avoid pinning classes, CSS values, pixel positions or animation durations. Measure geometry or native styles only when needed to verify behavior such as dragging, clipping or hit testing.
+- **Integration boundaries**: Test Main services and persistence with isolated fixtures and assert actual effects, including what remains unchanged on failure. A mocked IPC or Gateway response only verifies the caller. Use an isolated real Gateway smoke test when the claim depends on OpenClaw itself.
+- **i18n & styling conventions**: New user-facing features must route all text through `react-i18next` with full locale coverage (`en` / `zh` / `ja` / `ru` under `shared/i18n/locales/<lang>/<ns>.json`) — never hardcode display strings. Follow DESIGN.md for visual roles and rules, copy and punctuation conventions (enforced by `tests/unit/i18n-locale-parity.test.ts`), `tailwind.config.js` for token definitions, and the *Component conventions* block in `src/styles/globals.css` for implementation substitutions.
 - **Renderer/Main API boundary (important)**:
   - Renderer must use `src/lib/host-api.ts` and `src/lib/api-client.ts` as the single entry for backend calls.
   - Do not add new direct `window.electron.ipcRenderer.invoke(...)` calls in pages/components; expose them through host-api/api-client instead.
   - Do not call Gateway HTTP endpoints directly from renderer (`fetch('http://127.0.0.1:18789/...')` etc.). Use Main-process proxy channels (`hostapi:fetch`, `gateway:httpProxy`) to avoid CORS/env drift.
   - Transport policy is Main-owned and fixed as `WS -> HTTP -> IPC fallback`; renderer should not implement protocol switching UI/business logic.
 - **Comms-change checklist**: If your change touches communication paths (gateway events, runtime send/receive, delivery, or fallback), run `pnpm run comms:replay` and `pnpm run comms:compare` before pushing.
-- **Doc sync rule**: After any functional or architecture change, review `README.md`, `README.zh-CN.md`, and `README.ja-JP.md` for required updates; if behavior/flows/interfaces changed, update docs in the same PR/commit.
 - **Spec-driven harness rule**: AI Coding tasks that touch backend communication must start from a task spec under `harness/specs/tasks/` and reference `gateway-backend-communication` when the change involves renderer/Main/host-api/api-client/Gateway/OpenClaw runtime paths. Run `pnpm harness validate --spec <task-spec>` before implementation review, and `pnpm harness run --spec <task-spec>` or `--dry-run` when checking the selected validation flow.
 - **Spec/rule growth rule**: When adding a new feature, user-visible OpenClaw scenario, or recurring AI Coding constraint, add or update the relevant harness scenario spec and rule spec in the same PR so future AI work can validate the behavior instead of relying on tribal knowledge.
 - **Harness CI/local parity**: Run `pnpm run harness:ci` to exercise the same baseline harness checks used by GitHub Actions. Real task specs should be validated without `--no-diff`; `--no-diff` is only for structural checks of checked-in examples.
 - **Harness reference docs**: Keep durable, non-executable architecture and compatibility details under `harness/reference/`. Link them from the relevant scenario, rule, and task specs, but do not pass reference documents to `harness validate` or `harness run`.
+
+## Dropdowns, selects, and floating UI
+
+- Use the shared Radix wrappers in `src/components/ui/`: `dropdown-menu.tsx` for action/radio menus, `select.tsx` (`Select` / `SelectItem`, `value` / `onValueChange`) for single-value form choices, and `popover.tsx` for rich interactive panels such as searchable skill lists and time pickers.
+- Do not add hand-written native `<select>` popups, conditional `{open && <div>}` dropdown panels, document-level outside-click/Escape listeners, or direct Radix imports in product pages. Hidden form controls owned by Radix are allowed. Let the shared Radix layer own presence, focus, keyboard navigation, dismissal, portals and collision handling.
+- All dropdown/popover/select surfaces use `clawx-floating-surface` and the shared motion rules in `globals.css`: 140ms opacity/scale entrance, 90ms exit, transform origin from the relevant Radix CSS variable, and no animation under `prefers-reduced-motion: reduce`. Keep Content mounted through closing; do not conditionally remove it or duplicate animation timing in page code. Closed surfaces must not accept pointer input. The installed Radix Select needs its closing phase preserved by the shared Select adapter; finish on the CSS animation-end event (or immediately with no/reduced animation), never with page-specific timers.
+- Preserve compact option density (`clawx-menu-item`) and four-pixel gaps (`clawx-menu-list`), with a light primary background and trailing primary dot for selection. Preserve raw skill names/descriptions and localized labels. Constrain popup dimensions to the available viewport, including inside dialogs and narrow windows.
+- Validate opening and closing animation, reduced motion, keyboard/pointer selection, Escape/outside dismissal and focus return in Electron Playwright tests when changing this layer; cover empty/disabled values in component tests as well. Use combobox/listbox/menu semantics rather than native `selectOption()` assumptions in tests.
+- When adding or upgrading a Radix primitive, keep its shared DismissableLayer and FocusScope dependencies compatible with the installed Dialog/DropdownMenu primitives so nested layers share dismissal and focus ownership.

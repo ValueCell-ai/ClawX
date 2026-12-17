@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { createSessionLabelHydration } from '@/stores/chat/session-label-hydration';
+
+const {
   beginSessionLabelHydration,
   clearSessionLabelHydrationTracking,
   finishSessionLabelHydration,
   getSessionLabelHydrationVersion,
   isSessionLabelHydrationVersionCurrent,
-} from '@/stores/chat/session-label-hydration';
+} = createSessionLabelHydration();
 
 describe('session label hydration tracking', () => {
+  it('does not share pending or completed requests with a recreated store', () => {
+    const original = createSessionLabelHydration();
+    const replacement = createSessionLabelHydration();
+    for (const status of ['pending', 'labeled'] as const) {
+      const session = { key: `agent:main:session-${status}`, updatedAt: 1001, workspacePath: '/project' };
+      const { key } = session;
+      const version = original.getSessionLabelHydrationVersion(session, {});
+      expect(original.beginSessionLabelHydration(key, version)).toBe(true);
+      if (status === 'labeled') original.finishSessionLabelHydration(key, version, status);
+      expect(original.getSessionLabelHydrationCandidate(session, {}, {})).toBeNull();
+      expect(replacement.getSessionLabelHydrationCandidate(session, {}, {})).toEqual({ sessionKey: key, version });
+      expect(replacement.beginSessionLabelHydration(key, version)).toBe(true);
+      original.clearSessionLabelHydrationTracking(key);
+      expect(replacement.isSessionLabelHydrationVersionCurrent(key, version)).toBe(true);
+    }
+  });
+
   it('advances the incarnation when an identical session key is deleted and recreated', () => {
     const session = { key: 'agent:main:recreated', updatedAt: 1_700_000_000_000 };
     const oldVersion = getSessionLabelHydrationVersion(session, {});

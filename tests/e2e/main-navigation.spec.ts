@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import type { ElectronApplication } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -13,7 +14,7 @@ async function readNativeMenuLabels(app: ElectronApplication) {
     return {
       topLevel: menu?.items.map((item) => item.label) ?? [],
       file: fileMenu?.label,
-      newChat: fileMenu?.submenu?.items.find((item) => item.id === 'new-chat' || item.label === 'New Chat' || item.label === '新对话')?.label,
+      newChat: fileMenu?.submenu?.items.find((item) => item.id === 'new-chat' || item.label === 'New task' || item.label === '新任务')?.label,
     };
   });
 }
@@ -67,6 +68,68 @@ async function openUsableChat(app: ElectronApplication) {
 }
 
 test.describe('ClawX main navigation without setup flow', () => {
+  test('supports keyboard navigation and sidebar resizing', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+
+    try {
+      const page = await getStableWindow(app);
+      const sidebar = page.getByTestId('sidebar');
+      const brand = page.getByTestId('sidebar-brand');
+      const wordmark = page.getByTestId('sidebar-wordmark');
+      const toggle = page.getByTestId('sidebar-collapse-toggle');
+      await page.setViewportSize({ width: 900, height: 800 });
+      await page.getByTestId('sidebar-new-chat').click();
+      await page.getByTestId('sidebar-search-toggle').click();
+      const search = page.getByTestId('sidebar-task-search');
+      await expect(search).toBeFocused();
+      await search.press('Escape');
+
+      // Hidden overflow must not let the resize handle shift the rail content.
+      await sidebar.evaluate(element => { element.scrollLeft = 100; });
+      await expect.poll(() => sidebar.evaluate(element => element.scrollLeft)).toBe(0);
+      await expect(brand).toHaveAccessibleName('ClawX');
+      const expandedWidth = await sidebar.evaluate(element => element.clientWidth);
+      await expect(wordmark).toBeVisible();
+      // A visible mask container can still be blank if its shipped asset fails
+      // to load. Check the actual asset in the Electron renderer too.
+      expect(await wordmark.evaluate(async element => {
+        const source = getComputedStyle(element).maskImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+        if (!source) return false;
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        return image.naturalWidth > 0 && image.naturalHeight > 0;
+      })).toBe(true);
+      await expect(toggle).toHaveAccessibleName('Collapse sidebar');
+      // Keyboard users can still find the expansion control when the logo
+      // visually replaces the icon in the collapsed rail.
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(toggle).toHaveAccessibleName('Expand sidebar');
+      await expect(brand).toHaveCount(0);
+      await expect(page.getByTestId('sidebar-collapsed-logo')).toBeAttached();
+      await expect.poll(() => sidebar.evaluate(element => element.clientWidth)).toBeLessThan(expandedWidth);
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect.poll(() => sidebar.evaluate(element => element.clientWidth)).toBe(expandedWidth);
+      await expect(wordmark).toBeVisible();
+      await expect(page).toHaveURL(/#\/$/);
+      await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeGreaterThanOrEqual(220);
+      const railBefore = await sidebar.boundingBox();
+      const handle = await page.getByTestId('sidebar-resize-handle').boundingBox();
+      await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + 100);
+      await page.mouse.down();
+      await page.mouse.move(railBefore!.x + railBefore!.width + 40, handle!.y + 100);
+      await page.mouse.up();
+      await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeCloseTo(railBefore!.width + 40, 0);
+      await expect.poll(() => sidebar.evaluate(element => element.scrollLeft)).toBe(0);
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
   test('keeps reload menu commands without application accelerators', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
@@ -96,32 +159,6 @@ test.describe('ClawX main navigation without setup flow', () => {
     }
   });
 
-  test('navigates between core pages with setup bypassed', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      const page = await getStableWindow(app);
-
-      await expect(page.getByTestId('main-layout')).toBeVisible();
-      await expect(page.getByTestId('chat-page')).toBeVisible();
-      await expect(page.getByTestId('main-content')).toBeVisible();
-      await expect(page.getByTestId('sidebar-resize-handle')).toBeVisible();
-      await expect(page.getByTestId('main-content')).toHaveCSS('border-top-left-radius', '16px');
-
-      await page.getByTestId('sidebar-nav-models').click();
-      await expect(page.getByTestId('models-page')).toBeVisible();
-      await expect(page.getByTestId('models-page-title')).toBeVisible();
-
-      await page.getByTestId('sidebar-nav-agents').click();
-      await expect(page.getByTestId('agents-page')).toBeVisible();
-
-      await page.getByTestId('sidebar-nav-channels').click();
-      await expect(page.getByTestId('channels-page')).toBeVisible();
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('native New Chat menu opens the same chat route as the sidebar action', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
@@ -129,7 +166,7 @@ test.describe('ClawX main navigation without setup flow', () => {
       const page = await getStableWindow(app);
       await expect(page.getByTestId('chat-page')).toBeVisible();
 
-      await page.getByTestId('sidebar-nav-models').click();
+      await navigateToSection(page, 'models');
       await expect(page.getByTestId('models-page')).toBeVisible();
 
       await app.evaluate(({ BrowserWindow, Menu }) => {
@@ -169,7 +206,7 @@ test.describe('ClawX main navigation without setup flow', () => {
 
       await expect(page.getByTestId('chat-page')).toBeVisible();
       await expect(page).toHaveURL(/#\/$/);
-      await expect(composer).toHaveValue('');
+      await expect(composer).toHaveText('');
       expect(await page.evaluate(() => window.open('about:blank') === null)).toBe(true);
       expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((win) => win.id))).toEqual([mainWindowId]);
 
@@ -180,10 +217,10 @@ test.describe('ClawX main navigation without setup flow', () => {
       });
       await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((win) => win.id))).toEqual([mainWindowId]);
       await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.id)).toBe(mainWindowId);
-      await expect(composer).toHaveValue('Draft before recovering a blank window');
+      await expect(composer).toHaveText('Draft before recovering a blank window');
       await composer.click();
       await pressNativeNewChatShortcut(app);
-      await expect(composer).toHaveValue('');
+      await expect(composer).toHaveText('');
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
       expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((win) => win.id))).toEqual([mainWindowId]);
       await page.getByTestId('sidebar-nav-models').click();
@@ -212,7 +249,7 @@ test.describe('ClawX main navigation without setup flow', () => {
 
       await expect(page.getByTestId('chat-page')).toBeVisible();
       await expect(page).toHaveURL(/#\/$/);
-      await expect(composer).toHaveValue('');
+      await expect(composer).toHaveText('');
       expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     } finally {
       await closeElectronApp(app);
@@ -232,7 +269,7 @@ test.describe('ClawX main navigation without setup flow', () => {
       await expect(page.getByText('菜单语言已更新')).toBeVisible();
       await expect.poll(() => readNativeMenuLabels(app)).toMatchObject({
         file: '文件',
-        newChat: '新对话',
+        newChat: '新任务',
       });
     } finally {
       await closeElectronApp(app);

@@ -35,23 +35,6 @@ describe('hostApi facade', () => {
     await expect(hostApi.settings.getAll()).rejects.toThrow('disk failed');
   });
 
-  it('reads the applied compaction reserve through the typed OpenClaw route', async () => {
-    hostInvoke.mockResolvedValueOnce({
-      id: 'req',
-      ok: true,
-      data: { reserveTokensFloor: 68_000 },
-    });
-    const { hostApi } = await import('@/lib/host-api');
-
-    await expect(hostApi.openclaw.getCompactionReserve()).resolves.toEqual({
-      reserveTokensFloor: 68_000,
-    });
-    expect(hostInvoke).toHaveBeenCalledWith(expect.objectContaining({
-      module: 'openclaw',
-      action: 'getCompactionReserve',
-    }));
-  });
-
   it('calls settings.setMany and reset through hostInvoke', async () => {
     hostInvoke
       .mockResolvedValueOnce({ id: 'req-1', ok: true, data: { success: true } })
@@ -113,10 +96,13 @@ describe('hostApi facade', () => {
     }));
   });
 
-  it('routes uv installer setup through hostInvoke', async () => {
+  it('distinguishes observing Python preparation from requesting it', async () => {
+    hostInvoke.mockResolvedValueOnce({ id: 'req', ok: true, data: null });
     hostInvoke.mockResolvedValueOnce({ id: 'req', ok: true, data: { success: true } });
     const { hostApi } = await import('@/lib/host-api');
 
+    await expect(hostApi.uv.status()).resolves.toBeNull();
+    expect(hostInvoke).toHaveBeenCalledWith(expect.objectContaining({ module: 'uv', action: 'status' }));
     await expect(hostApi.uv.installAll()).resolves.toEqual({ success: true });
     expect(hostInvoke).toHaveBeenCalledWith(expect.objectContaining({
       module: 'uv',
@@ -299,15 +285,16 @@ describe('hostApi facade', () => {
     const { hostApi } = await import('@/lib/host-api');
 
     await expect(hostApi.providers.requestOAuth({
-      ['provider']: 'openai',
+      provider: 'openai',
       accountId: 'openai',
       label: 'OpenAI',
+      modelId: 'example-model',
     })).resolves.toEqual({ success: true });
     await expect(hostApi.providers.cancelOAuth()).resolves.toEqual({ success: true });
     expect(hostInvoke).toHaveBeenNthCalledWith(1, expect.objectContaining({
       module: 'providers',
       action: 'requestOAuth',
-      payload: { ['provider']: 'openai', accountId: 'openai', label: 'OpenAI' },
+      payload: { provider: 'openai', accountId: 'openai', label: 'OpenAI', modelId: 'example-model' },
     }));
     expect(hostInvoke).toHaveBeenNthCalledWith(2, expect.objectContaining({
       module: 'providers',

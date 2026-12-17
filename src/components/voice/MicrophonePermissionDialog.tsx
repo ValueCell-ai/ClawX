@@ -34,17 +34,19 @@ export function MicrophonePermissionDialog({ access, onClose }: {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent
-        className="w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border bg-surface-modal p-6 shadow-lg"
+        className="flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col overflow-hidden rounded-lg border bg-surface-modal shadow-lg"
         data-testid="microphone-permission-dialog"
       >
-        <DialogTitle className="text-lg font-semibold">{t('composer.microphonePermission.title')}</DialogTitle>
-        <DialogDescription className="mt-2 text-sm text-muted-foreground">
-          {t(`composer.microphonePermission.${access.status === 'restricted' ? 'restricted' : 'denied'}`)}
-        </DialogDescription>
-        {failed && <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">{t('composer.microphonePermission.openFailed')}</p>}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={close}>{t('composer.microphonePermission.close')}</Button>
-          {access.canOpenSettings && <Button disabled={opening} onClick={() => void openSettings()}>{t('composer.microphonePermission.openSettings')}</Button>}
+        <div className="clawx-scroll-fade min-h-0 overflow-y-auto p-6">
+          <DialogTitle className="text-lg font-semibold">{t('composer.microphonePermission.title')}</DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground">
+            {t(`composer.microphonePermission.${access.status === 'restricted' ? 'restricted' : 'denied'}`)}
+          </DialogDescription>
+          {failed && <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">{t('composer.microphonePermission.openFailed')}</p>}
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={close}>{t('composer.microphonePermission.close')}</Button>
+            {access.canOpenSettings && <Button disabled={opening} onClick={() => void openSettings()}>{t('composer.microphonePermission.openSettings')}</Button>}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

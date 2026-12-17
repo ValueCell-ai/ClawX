@@ -5,6 +5,7 @@ import {
   collectPastedFileNames,
   getElectronFilePath,
   inferExpandedFolderDropRoot,
+  orderClipboardPathsForPaste,
 } from '@/lib/collect-dropped-files';
 
 function makeFile(
@@ -219,5 +220,14 @@ describe('clipboard paste path matching', () => {
   it('compares Windows names without case and keeps macOS case', () => {
     expect(clipboardPathsMatchPaste(['C:\\Users\\me\\Chippo'], ['chippo'], 'win32')).toBe(true);
     expect(clipboardPathsMatchPaste(['/Users/me/Chippo'], ['chippo'], 'darwin')).toBe(false);
+  });
+
+  it('keeps pasted-item order when the OS returns matching paths in a different order', () => {
+    expect(orderClipboardPathsForPaste(
+      ['C:\\Users\\me\\b.txt', 'C:\\Users\\me\\A.txt'],
+      ['a.txt', 'b.txt'],
+      'win32',
+    )).toEqual(['C:\\Users\\me\\A.txt', 'C:\\Users\\me\\b.txt']);
+    expect(orderClipboardPathsForPaste(['/tmp/a.txt'], ['a.txt', 'b.txt'], 'darwin')).toBeNull();
   });
 });

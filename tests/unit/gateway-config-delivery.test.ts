@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  deleteOpenClawAgent,
   mutateOpenClawConfig,
   readOpenClawConfigSnapshot,
   registerOpenClawConfigCoordinator,
@@ -99,6 +100,83 @@ describe('OpenClaw config delivery coordinator', () => {
     }
     vi.restoreAllMocks();
     await rm(testDir, { recursive: true, force: true });
+  });
+
+  it('routes agent deletion through the native RPC without deleting arbitrary workspace files', async () => {
+    const manager = createGatewayManager();
+    const current = { agents: { entries: { main: {}, research: { workspace: '/user/project' } } } };
+    manager.rpc.mockImplementation(async (method: string) => {
+      if (method === 'config.get') return { config: current };
+      if (method === 'agents.delete') return { ok: true, agentId: 'research' };
+      throw new Error(`Unexpected RPC: ${method}`);
+    });
+    registerOpenClawConfigCoordinator(manager);
+    const offline = vi.fn();
+    const result = await deleteOpenClawAgent('research', config => config.agents, offline);
+    expect(result).toEqual({ source: 'gateway', prepared: current.agents });
+    expect(manager.rpc).toHaveBeenCalledWith('agents.delete', { agentId: 'research', deleteFiles: false }, 60_000);
+    expect(manager.rpc.mock.calls.map(([method]) => method)).toEqual(['config.get', 'agents.delete']);
+    expect(offline).not.toHaveBeenCalled();
+    expect(manager.restart).not.toHaveBeenCalled();
+  });
+
+  it('validates protected owners before sending a native deletion', async () => {
+    const manager = createGatewayManager();
+    manager.rpc.mockResolvedValue({ config: { agents: {} } });
+    registerOpenClawConfigCoordinator(manager);
+    const offline = vi.fn();
+    await expect(deleteOpenClawAgent('research', () => { throw new Error('protected owner'); }, offline)).rejects.toThrow('protected owner');
+    expect(manager.rpc).toHaveBeenCalledTimes(1);
+    expect(offline).not.toHaveBeenCalled();
+  });
+
+  it.each(['Gateway service restart', 'RPC timeout: agents.delete', 'shared store owner'])('never replays failed native deletion into the config file: %s', async (message) => {
+    await writeFile(configPath, '{ retained: true }');
+    const manager = createGatewayManager();
+    manager.rpc.mockImplementation(async (method: string) => {
+      if (method === 'config.get') return { config: {} };
+      manager.getStatus.mockReturnValue({ state: 'stopped' });
+      throw new Error(message);
+    });
+    registerOpenClawConfigCoordinator(manager);
+    const offline = vi.fn();
+    await expect(deleteOpenClawAgent('research', () => ({}), offline)).rejects.toThrow(message);
+    expect(offline).not.toHaveBeenCalled();
+    expect(await readFile(configPath, 'utf8')).toBe('{ retained: true }');
+  });
+
+  it.each(['starting', 'reconnecting', 'stopping'])('does not delete files while Gateway is %s', async (state) => {
+    const manager = createGatewayManager();
+    manager.getStatus.mockReturnValue({ state });
+    registerOpenClawConfigCoordinator(manager);
+    const offline = vi.fn();
+    await expect(deleteOpenClawAgent('research', () => ({}), offline)).rejects.toThrow('changing state');
+    expect(manager.rpc).not.toHaveBeenCalled();
+    expect(offline).not.toHaveBeenCalled();
+  });
+
+  it('uses the coordinated file path when Gateway is stopped', async () => {
+    await writeFile(configPath, '{ keep: true, agents: { entries: { main: {}, research: {} } } }');
+    const manager = createGatewayManager('stopped');
+    registerOpenClawConfigCoordinator(manager);
+    await expect(deleteOpenClawAgent('research', () => { throw new Error('must not use RPC preflight'); }, config => {
+      delete (config.agents as { entries: Record<string, unknown> }).entries.research;
+    })).resolves.toEqual({ source: 'offline' });
+    expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual({ keep: true, agents: { entries: { main: {} } } });
+    expect(manager.rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses to convert an offline deletion into config.set when Gateway starts', async () => {
+    await writeFile(configPath, '{ keep: true }');
+    const manager = createGatewayManager('stopped');
+    manager.rpc.mockResolvedValue({ config: { keep: true }, hash: 'hash-1' });
+    registerOpenClawConfigCoordinator(manager);
+    await expect(deleteOpenClawAgent('research', () => ({}), config => {
+      config.keep = false;
+      manager.getStatus.mockReturnValue({ state: 'running' });
+    })).rejects.toThrow('changing state');
+    expect(await readFile(configPath, 'utf8')).toBe('{ keep: true }');
+    expect(manager.rpc.mock.calls.some(([method]) => method === 'config.set')).toBe(false);
   });
 
   it('mutates the running Gateway snapshot and commits it with its base hash', async () => {

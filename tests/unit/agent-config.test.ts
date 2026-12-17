@@ -61,6 +61,52 @@ describe('agent config lifecycle', () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
+  it('keeps existing native fallback policies unchanged when listing or renaming assistants', async () => {
+    const config = { agents: {
+      defaults: { model: { primary: 'a/main', fallbacks: ['legacy-alias', 'missing/backup'], extra: true } },
+      entries: {
+        main: { name: 'Main' },
+        other: { name: 'Other', model: { primary: 'b/main', fallbacks: [], custom: 'keep' } },
+        inherited: { model: { fallbacks: ['unknown/model'] } },
+      },
+    } };
+    await writeOpenClawJson(config);
+    const { listAgentsSnapshot, updateAgentName } = await import('@electron/utils/agent-config');
+    await listAgentsSnapshot();
+    expect(await readOpenClawJson()).toEqual(config);
+    await updateAgentName('other', 'Renamed');
+    expect((await readOpenClawJson()).agents).toMatchObject({
+      defaults: config.agents.defaults,
+      entries: {
+        main: config.agents.entries.main,
+        other: { name: 'Renamed', model: config.agents.entries.other.model },
+        inherited: config.agents.entries.inherited,
+      },
+    });
+  });
+
+  it.each([{ fallbacks: [] }, { fallbacks: ['legacy-alias', 'missing/backup'] }])('preserves an existing assistant fallback chain $fallbacks when changing its default model', async ({ fallbacks }) => {
+    await writeOpenClawJson({ agents: {
+      defaults: { model: { primary: 'a/main', fallbacks: ['a/backup'] } },
+      entries: { main: { model: { primary: 'b/main', fallbacks, custom: 'keep' } } },
+    } });
+    const { updateAgentModel } = await import('@electron/utils/agent-config');
+    await updateAgentModel('main', 'b/new');
+    expect((await readOpenClawJson()).agents).toMatchObject({
+      defaults: { model: { primary: 'a/main', fallbacks: ['a/backup'] } },
+      entries: { main: { model: { primary: 'b/new', fallbacks, custom: 'keep' } } },
+    });
+  });
+
+  it('keeps an explicitly selected strict assistant model strict when changing it', async () => {
+    await writeOpenClawJson({ agents: { defaults: { model: { primary: 'a/main', fallbacks: ['a/backup'] } }, entries: { main: { model: { primary: 'b/main' } } } } });
+    const { updateAgentModel } = await import('@electron/utils/agent-config');
+    await updateAgentModel('main', 'b/new');
+    expect((await readOpenClawJson()).agents).toMatchObject({ entries: { main: { model: { primary: 'b/new' } } } });
+    const agents = (await readOpenClawJson()).agents as { entries: { main: { model: Record<string, unknown> } } };
+    expect(agents.entries.main.model).not.toHaveProperty('fallbacks');
+  });
+
   it.each([
     { label: 'implicit first agent', list: [{ id: 'main' }, { id: 'coder' }], defaults: {}, owner: 'main' },
     { label: 'marked main', list: [{ id: 'coder' }, { id: 'main', default: true }], defaults: {}, owner: 'main' },
@@ -536,6 +582,79 @@ describe('agent config lifecycle', () => {
     });
     expect(snapshot.agents[0].name).toBe('Coordinator Main');
     expect(await readOpenClawJson()).toEqual({ localOnly: true });
+  });
+
+  it('deletes a live agent natively and cleans owned accounts against the fresh runtime config', async () => {
+    const researchRuntime = join(testHome, '.openclaw', 'agents', 'research');
+    const externalWorkspace = join(testHome, 'user-project');
+    await mkdir(researchRuntime, { recursive: true });
+    await mkdir(externalWorkspace, { recursive: true });
+    await writeFile(join(researchRuntime, 'keep-until-confirmed'), 'state');
+    await writeOpenClawJson({ localSnapshotMustNotBeWritten: true });
+    let current: Record<string, unknown> = {
+      agents: { entries: { main: {}, research: { workspace: externalWorkspace } } },
+      talk: { agentId: 'research' },
+      channels: { telegram: { enabled: true, accounts: { main: { botToken: 'keep' }, research: { botToken: 'remove' } } } },
+      bindings: [{ agentId: 'research', match: { channel: 'telegram', accountId: 'research' } }],
+    };
+    const manager = {
+      getStatus: vi.fn(() => ({ state: 'running' as const })),
+      rpc: vi.fn(async (method: string, params: unknown) => {
+        if (method === 'config.get') return { config: structuredClone(current), hash: 'current' };
+        if (method === 'agents.delete') {
+          expect(params).toEqual({ agentId: 'research', deleteFiles: false });
+          await expect(access(researchRuntime)).resolves.toBeUndefined();
+          (current.agents as { entries: Record<string, unknown> }).entries = { main: {} };
+          delete current.talk;
+          current.bindings = [];
+          return { ok: true, agentId: 'research' };
+        }
+        if (method === 'config.set') {
+          const next = JSON.parse((params as { raw: string }).raw) as Record<string, unknown>;
+          expect(next).not.toHaveProperty('agents.entries.research');
+          expect(next).not.toHaveProperty('talk');
+          current = next;
+          return { ok: true };
+        }
+        throw new Error(`Unexpected RPC: ${method}`);
+      }),
+    };
+    const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+    registerOpenClawConfigCoordinator(manager);
+    const { deleteAgentConfig, removeAgentWorkspaceDirectory } = await import('@electron/utils/agent-config');
+    const { snapshot, removedEntry } = await deleteAgentConfig('research');
+    expect(snapshot.agents.map(agent => agent.id)).toEqual(['main']);
+    expect(current).not.toHaveProperty('channels.telegram.accounts.research');
+    expect(current).toHaveProperty('channels.telegram.accounts.main.botToken', 'keep');
+    await expect(access(researchRuntime)).rejects.toThrow();
+    await expect(removeAgentWorkspaceDirectory(removedEntry)).resolves.toBeNull();
+    await expect(access(externalWorkspace)).resolves.toBeUndefined();
+    expect(await readOpenClawJson()).toEqual({ localSnapshotMustNotBeWritten: true });
+  });
+
+  it('preserves agent state and workspace if native deletion fails after disconnecting', async () => {
+    const config = { agents: { entries: { main: {}, research: {} } } };
+    await writeOpenClawJson(config);
+    const runtime = join(testHome, '.openclaw', 'agents', 'research');
+    const workspace = join(testHome, '.openclaw', 'workspace-research');
+    await mkdir(runtime, { recursive: true });
+    await mkdir(workspace, { recursive: true });
+    const manager = {
+      getStatus: vi.fn(() => ({ state: 'running' as 'running' | 'stopped' })),
+      rpc: vi.fn(async (method: string) => {
+        if (method === 'config.get') return { config };
+        manager.getStatus.mockReturnValue({ state: 'stopped' });
+        throw new Error('Gateway service restart');
+      }),
+    };
+    const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+    registerOpenClawConfigCoordinator(manager);
+    const { deleteAgentConfig } = await import('@electron/utils/agent-config');
+    await expect(deleteAgentConfig('research')).rejects.toThrow('Gateway service restart');
+    await expect(access(runtime)).resolves.toBeUndefined();
+    await expect(access(workspace)).resolves.toBeUndefined();
+    expect(await readOpenClawJson()).toEqual(config);
+    expect(manager.rpc.mock.calls.map(([method]) => method)).toEqual(['config.get', 'agents.delete']);
   });
 
   it('rejects invalid model ref formats when updating agent model', async () => {
@@ -1092,6 +1211,37 @@ describe('agent config lifecycle', () => {
     expect(agentIds).not.toContain('1');
   });
 
+  it('creates an explicit-model assistant without materializing or changing existing model settings', async () => {
+    const defaults = { model: { primary: 'openai/old-model', fallbacks: ['openai/backup'] } };
+    const oldEntries = [
+      { id: 'main', name: 'Main', default: true },
+      { id: 'specialist', name: 'Specialist', model: { primary: 'openai/special', fallbacks: [], customField: 'keep' } },
+    ];
+    await writeOpenClawJson({ agents: { defaults, list: oldEntries } });
+    const { createAgent, listAgentsSnapshot } = await import('@electron/utils/agent-config');
+    await createAgent('Research', { modelRef: 'openai/new-model' });
+    const config = await readOpenClawJson();
+    const saved = config.agents as { defaults: { model: unknown }; entries: Record<string, { model?: unknown }> };
+    expect(saved.defaults.model).toEqual(defaults.model);
+    expect(saved.entries.main).toMatchObject({ name: 'Main' });
+    expect(saved.entries.main).not.toHaveProperty('model');
+    expect(saved.entries.specialist).toMatchObject({ name: 'Specialist', model: oldEntries[1].model });
+    expect(saved.entries.research.model).toEqual({ primary: 'openai/new-model', fallbacks: ['openai/backup'] });
+    const before = await readFile(join(testHome, '.openclaw', 'openclaw.json'), 'utf8');
+    await listAgentsSnapshot();
+    expect(await readFile(join(testHome, '.openclaw', 'openclaw.json'), 'utf8')).toBe(before);
+  });
+
+  it('rejects an invalid creation model before writing config or provisioning files', async () => {
+    await writeOpenClawJson({ agents: { defaults: { model: 'openai/old-model' } } });
+    const before = await readFile(join(testHome, '.openclaw', 'openclaw.json'), 'utf8');
+    const { createAgent } = await import('@electron/utils/agent-config');
+    await expect(createAgent('Research', { modelRef: 'invalid' })).rejects.toThrow('provider/model');
+    await expect(createAgent('Research', { modelRef: '' })).rejects.toThrow('provider/model');
+    expect(await readFile(join(testHome, '.openclaw', 'openclaw.json'), 'utf8')).toBe(before);
+    await expect(access(join(testHome, '.openclaw', 'workspace-research'))).rejects.toThrow();
+  });
+
   it('seeds a default ClawX IDENTITY.md for newly created agent workspaces', async () => {
     await writeOpenClawJson({
       agents: {
@@ -1105,6 +1255,89 @@ describe('agent config lifecycle', () => {
 
     await expect(readFile(join(testHome, '.openclaw', 'workspace-research', 'IDENTITY.md'), 'utf8')).resolves.toContain('ClawX');
   });
+
+  it('seeds native work style while copying other initial rules without copying memory', async () => {
+    await writeOpenClawJson({ agents: { list: [{ id: 'main', name: 'Main', default: true }] } });
+    const mainWorkspace = join(testHome, '.openclaw', 'workspace');
+    await mkdir(mainWorkspace, { recursive: true });
+    await writeFile(join(mainWorkspace, 'SOUL.md'), 'Original personality');
+    await writeFile(join(mainWorkspace, 'AGENTS.md'), 'Shared operating rules');
+    await writeFile(join(mainWorkspace, 'MEMORY.md'), 'Private accumulated memories');
+    const { createAgent } = await import('@electron/utils/agent-config');
+
+    await createAgent('Research', { inheritWorkspace: true, instructions: 'Use primary sources.\n\nKeep uncertainty explicit.' });
+    const workspace = join(testHome, '.openclaw', 'workspace-research');
+    await expect(readFile(join(workspace, 'SOUL.md'), 'utf8')).resolves.toBe('Use primary sources.\n\nKeep uncertainty explicit.\n');
+    await expect(readFile(join(workspace, 'AGENTS.md'), 'utf8')).resolves.toBe('Shared operating rules');
+    await expect(access(join(workspace, 'MEMORY.md'))).rejects.toThrow();
+    await expect(readFile(join(mainWorkspace, 'SOUL.md'), 'utf8')).resolves.toBe('Original personality');
+  });
+
+  it('rejects conflicting instructions before changing the roster', async () => {
+    await writeOpenClawJson({ agents: { list: [{ id: 'main', name: 'Main', default: true }] } });
+    const before = await readOpenClawJson();
+    const workspace = join(testHome, '.openclaw', 'workspace-research');
+    await mkdir(workspace, { recursive: true });
+    await writeFile(join(workspace, 'SOUL.md'), 'Preserve existing file');
+    const { createAgent } = await import('@electron/utils/agent-config');
+    await expect(createAgent('Research', { instructions: 'Replacement' })).rejects.toThrow('SOUL.md already exists');
+    await expect(readFile(join(workspace, 'SOUL.md'), 'utf8')).resolves.toBe('Preserve existing file');
+    expect(await readOpenClawJson()).toEqual(before);
+    await expect(access(join(testHome, '.openclaw', 'agents', 'research'))).rejects.toThrow();
+  });
+
+  it.each(['confirmed', 'rejected', 'changed', 'bound'] as const)(
+    'uses native deletion for a live provisioning rollback and only cleans up after confirmation (%s)',
+    async (outcome) => {
+      const workspace = join(testHome, '.openclaw', 'workspace-research');
+      const runtime = join(testHome, '.openclaw', 'agents', 'research');
+      await writeOpenClawJson({ localOnly: true });
+      let config: {
+        agents: { entries: Record<string, { name?: string; workspace?: string; agentDir?: string }> };
+        bindings?: { agentId: string }[];
+      } = { agents: { entries: { main: {} } } };
+      const rpc = vi.fn(async (method: string, params: unknown) => {
+        if (method === 'config.get') return { config: structuredClone(config), hash: 'live' };
+        if (method === 'config.set') {
+          config = JSON.parse((params as { raw: string }).raw);
+          config.agents.entries.research.workspace = workspace;
+          config.agents.entries.research.agentDir = join(runtime, 'agent');
+          // Another writer creates the file after the preflight check.
+          await mkdir(workspace, { recursive: true });
+          await writeFile(join(workspace, 'SOUL.md'), 'Keep me');
+          if (outcome === 'changed') config.agents.entries.research.name = 'Owned elsewhere';
+          if (outcome === 'bound') config.bindings = [{ agentId: 'research' }];
+          return { ok: true };
+        }
+        if (method === 'agents.delete') {
+          expect(params).toEqual({ agentId: 'research', deleteFiles: false });
+          await expect(access(runtime)).resolves.toBeUndefined();
+          if (outcome === 'rejected') throw new Error('Deletion rejected');
+          delete config.agents.entries.research;
+          return { ok: true, agentId: 'research' };
+        }
+        throw new Error(`Unexpected RPC method: ${method}`);
+      });
+      const { registerOpenClawConfigCoordinator } = await import('@electron/gateway/config-delivery');
+      registerOpenClawConfigCoordinator({ getStatus: () => ({ state: 'running' }), rpc });
+      const { createAgent } = await import('@electron/utils/agent-config');
+      await expect(createAgent('Research', { instructions: 'Test' })).rejects.toThrow(
+        outcome === 'confirmed' ? /EEXIST/ : /roll back/,
+      );
+      expect(rpc.mock.calls.map(([method]) => method)).toEqual([
+        'config.get', 'config.set', 'config.get', ...(['changed', 'bound'].includes(outcome) ? [] : ['agents.delete']),
+      ]);
+      if (outcome === 'confirmed') {
+        expect(Object.keys(config.agents.entries)).toEqual(['main']);
+        await expect(access(runtime)).rejects.toThrow();
+      } else {
+        expect(config.agents.entries.research).toBeDefined();
+        await expect(access(runtime)).resolves.toBeUndefined();
+      }
+      expect(await readFile(join(workspace, 'SOUL.md'), 'utf8')).toBe('Keep me');
+      expect(await readOpenClawJson()).toEqual({ localOnly: true });
+    },
+  );
 
   it('rolls back a committed agent entry when filesystem provisioning fails', async () => {
     await writeOpenClawJson({

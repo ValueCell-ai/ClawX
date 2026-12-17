@@ -51,7 +51,7 @@ async function emitAcpSessionUpdates(app: ElectronApplication, updates: AcpSessi
 }
 
 test.describe('ClawX chat scroll-to-latest affordance', () => {
-  test('shows a jump button when reading older messages and returns to the latest message', async ({ launchElectronApp }) => {
+  test('offers a jump back to the latest message when reading history', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
     try {
@@ -111,16 +111,18 @@ test.describe('ClawX chat scroll-to-latest affordance', () => {
       }
 
       await expect(page.getByTestId('main-layout')).toBeVisible();
+      await page.getByTestId(`sidebar-session-${SESSION_KEY}`).click();
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
       await emitAcpSessionUpdates(app, seededUpdates);
       const latestMessage = page.getByText('Chat history message 36');
       const scrollContainer = page.getByTestId('chat-scroll-container');
+      const jumpButton = page.getByTestId('chat-scroll-to-latest');
       await expect(latestMessage).toBeInViewport({ timeout: 30_000 });
+      await expect(jumpButton).toBeHidden();
       await scrollContainer.hover();
       await page.mouse.wheel(0, -600);
       await expect(latestMessage).not.toBeInViewport();
 
-      const jumpButton = page.getByTestId('chat-scroll-to-latest');
       await expect(jumpButton).toBeVisible();
       await jumpButton.click();
 

@@ -2,7 +2,7 @@ import { create, type StoreApi } from 'zustand';
 import { hostApi, type SessionLabelSummary } from '@/lib/host-api';
 import {
   isAcpWorkingDirectoryTruncatedTitle,
-  isOpenClawSessionIdFallbackTitle,
+  isSyntheticSessionTitle,
   stripAcpWorkingDirectoryPrefix,
 } from '@shared/chat/session-title';
 import {
@@ -10,6 +10,7 @@ import {
   OPENCLAW_HEARTBEAT_POLL_SENTINEL,
 } from '@shared/chat/openclaw-internal';
 import { useGatewayStore } from './gateway';
+import { useSettingsStore } from './settings';
 import { useAcpChatSessionStore } from './acp-chat-session';
 import { pickStartupSessionFallback } from './chat/session-selection';
 import {
@@ -24,16 +25,7 @@ import {
   isOpenClawHeartbeatOnlySession,
   shouldRetainSessionInCatalog,
 } from './chat/session-key-utils';
-import {
-  LABEL_FETCH_RETRY_DELAYS_MS,
-  abandonSessionLabelHydration,
-  beginSessionLabelHydration,
-  clearSessionLabelHydrationTracking,
-  finishSessionLabelHydration,
-  getSessionLabelHydrationCandidate,
-  getSessionLabelHydrationVersion,
-  isSessionLabelHydrationVersionCurrent,
-} from './chat/session-label-hydration';
+import { createSessionLabelHydration, LABEL_FETCH_RETRY_DELAYS_MS } from './chat/session-label-hydration';
 import { useComposerDraftStore } from './composer-drafts';
 import { useSessionAttentionStore, type SessionAttentionTransition } from './session-attention';
 import {
@@ -46,6 +38,16 @@ import {
 export type { ChatSession } from './chat/types';
 
 type ChatSet = StoreApi<ChatState>['setState'];
+
+const {
+  abandonSessionLabelHydration,
+  beginSessionLabelHydration,
+  clearSessionLabelHydrationTracking,
+  finishSessionLabelHydration,
+  getSessionLabelHydrationCandidate,
+  getSessionLabelHydrationVersion,
+  isSessionLabelHydrationVersionCurrent,
+} = createSessionLabelHydration();
 
 let loadSessionsInFlight: Promise<void> | null = null;
 let lastLoadSessionsAt = 0;
@@ -132,17 +134,10 @@ function mergeSessionActivity(
   return next;
 }
 
-function isSyntheticSessionFallbackLabel(
-  session: ChatSession | undefined,
-  label: string | null | undefined,
-): boolean {
-  return Boolean(session && label && isOpenClawSessionIdFallbackTitle(label, session.sessionId));
-}
-
 function hasExplicitSessionLabel(session: ChatSession | undefined): boolean {
   return typeof session?.label === 'string'
     && Boolean(session.label.trim())
-    && !isSyntheticSessionFallbackLabel(session, session.label);
+    && !isSyntheticSessionTitle(session, session.label);
 }
 
 function cleanSessionLabelText(text: string): string {
@@ -201,11 +196,11 @@ function applySessionBackendLabels(set: ChatSet, sessions: ChatSession[]): void 
 
       const derivedTitle = session.derivedTitle || '';
       const derivedTitleUnavailable = isAcpWorkingDirectoryTruncatedTitle(derivedTitle)
-        || isSyntheticSessionFallbackLabel(session, derivedTitle);
+        || isSyntheticSessionTitle(session, derivedTitle);
       const label = derivedTitleUnavailable ? '' : toAutomaticSessionLabel(derivedTitle);
       if (!label && derivedTitleUnavailable) {
         const cachedLabel = nextLabels[session.key];
-        if (cachedLabel === '…' || isSyntheticSessionFallbackLabel(session, cachedLabel)) {
+        if (cachedLabel === '…' || isSyntheticSessionTitle(session, cachedLabel)) {
           if (nextLabels === state.sessionLabels) nextLabels = { ...state.sessionLabels };
           delete nextLabels[session.key];
         }
@@ -241,12 +236,10 @@ function getHeartbeatCachedLabelCleanup(
   const staleLabelKeys = new Set<string>();
 
   for (const session of sessions) {
-    if (!isOpenClawHeartbeatPollText(sessionLabels[session.key])) continue;
-    const heartbeatMarkedSession = {
-      ...session,
-      lastMessagePreview: OPENCLAW_HEARTBEAT_POLL_SENTINEL,
-    };
-    if (isOpenClawHeartbeatOnlySession(heartbeatMarkedSession) && !hasSubmittedPrompt(session.key)) hiddenSessionKeys.add(session.key);
+    const cachedLabel = sessionLabels[session.key];
+    if (!isOpenClawHeartbeatPollText(cachedLabel)) continue;
+    // A stale heartbeat label must not overwrite the preview of a real conversation.
+    if (isOpenClawHeartbeatOnlySession(session, cachedLabel) && !hasSubmittedPrompt(session.key)) hiddenSessionKeys.add(session.key);
     else staleLabelKeys.add(session.key);
   }
 
@@ -315,6 +308,15 @@ function ensureSessionEntry(
 
 function clearSessionEntryFromMap<T extends Record<string, unknown>>(entries: T, sessionKey: string): T {
   return Object.fromEntries(Object.entries(entries).filter(([key]) => key !== sessionKey)) as T;
+}
+
+function nextLocalDraftKey(prefix: string, sessions: ChatSession[]): string {
+  let timestamp = Date.now();
+  let key = `${prefix}:session-${timestamp}`;
+  while (sessions.some((session) => session.key === key)) {
+    key = `${prefix}:session-${++timestamp}`;
+  }
+  return key;
 }
 
 function hasSubmittedPrompt(key: string, composer = useComposerDraftStore.getState()): boolean {
@@ -453,7 +455,7 @@ function applySessionLabelSummaries(
 
       const labelText = toAutomaticSessionLabel(summary.firstUserText || '');
       const existingLabel = nextLabels[summary.sessionKey]?.trim();
-      const existingLabelIsFallback = isSyntheticSessionFallbackLabel(session, existingLabel);
+      const existingLabelIsFallback = isSyntheticSessionTitle(session, existingLabel);
       if (labelText && (!existingLabel || existingLabelIsFallback) && !hasExplicitSessionLabel(session)) {
         if (nextLabels === state.sessionLabels) nextLabels = { ...state.sessionLabels };
         nextLabels[summary.sessionKey] = labelText;
@@ -511,9 +513,12 @@ async function fetchChatSessionsList(): Promise<Record<string, unknown>> {
   });
 }
 
+const startupDraftKey = nextLocalDraftKey(DEFAULT_CANONICAL_PREFIX, []);
+localDraftSessionKeys.add(startupDraftKey);
+
 export const useChatStore = create<ChatState>((set, get) => ({
-  sessions: [],
-  currentSessionKey: DEFAULT_SESSION_KEY,
+  sessions: ensureSessionEntry([], startupDraftKey, { createdLocally: true }),
+  currentSessionKey: startupDraftKey,
   currentAgentId: 'main',
   sessionLabels: {},
   sessionLastActivity: {},
@@ -1246,12 +1251,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => buildSessionSwitchPatch(state, key, { createdLocally: true, workspacePath }));
   },
 
-  newSession: () => {
+  newSession: (options) => {
     const { currentSessionKey, sessions } = get();
-    const prefix = getCanonicalPrefixFromSessionKey(currentSessionKey)
-      ?? getCanonicalPrefixFromSessions(sessions)
-      ?? DEFAULT_CANONICAL_PREFIX;
-    const sessionKey = `${prefix}:session-${Date.now()}`;
+    const draft = options?.preserveDraft ? useComposerDraftStore.getState().drafts[currentSessionKey] : undefined;
+    const editorDraft = options?.preserveDraft ? useComposerDraftStore.getState().editorDrafts[currentSessionKey] : undefined;
+    const attachments = options?.preserveDraft ? useComposerDraftStore.getState().attachments[currentSessionKey] : undefined;
+    const prefix = options?.agentId
+      ? `agent:${options.agentId}`
+      : getCanonicalPrefixFromSessionKey(currentSessionKey)
+        ?? getCanonicalPrefixFromSessions(sessions)
+        ?? DEFAULT_CANONICAL_PREFIX;
+    const sessionKey = nextLocalDraftKey(prefix, sessions);
     localDraftSessionKeys.add(sessionKey);
     markLocalSessionCatalogMutation();
     set((state) => buildSessionSwitchPatch(
@@ -1259,6 +1269,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       sessionKey,
       { createdLocally: true },
     ));
+    if (draft) useComposerDraftStore.getState().setDraft(sessionKey, draft);
+    if (editorDraft) useComposerDraftStore.getState().setEditorDraft(sessionKey, editorDraft);
+    if (attachments?.length) useComposerDraftStore.getState().setAttachments(sessionKey, attachments);
   },
 
   acknowledgeAcpSessionCreated: (key, workspacePath, initialPrompt) => {
@@ -1308,6 +1321,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return { success: false, error: String(error) };
     }
 
+    void useSettingsStore.getState().removePinnedSessions([key]).catch((error) => console.warn('[pins] Cleanup failed:', error));
     clearSessionLabelHydrationTracking(key);
     localDraftSessionKeys.delete(key);
     useComposerDraftStore.getState().clearDraft(key);
@@ -1352,6 +1366,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     if (deletedKeys.length === 0) return { deletedKeys, failedKeys };
 
+    void useSettingsStore.getState().removePinnedSessions(deletedKeys).catch((error) => console.warn('[pins] Cleanup failed:', error));
     const deletedSet = new Set(deletedKeys);
     for (const key of deletedKeys) {
       clearSessionLabelHydrationTracking(key);
@@ -1400,14 +1415,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...Object.keys(state.sessionLabels),
       ...Object.keys(state.sessionLastActivity),
       ...Object.keys(composer.drafts),
+      ...Object.keys(composer.editorDrafts),
+      ...Object.keys(composer.attachments),
+      ...Object.keys(composer.modelRefs),
+      ...Object.keys(composer.thinkingLevels),
       ...Object.keys(composer.failedPrompts),
       ...Object.keys(composer.submissions),
       ...attentionKeys,
+      ...useSettingsStore.getState().pinnedSessionKeys,
       ...localDraftSessionKeys,
       ...pendingCatalogConfirmationSessionKeys,
       state.currentSessionKey,
     ].filter(belongsToAgent));
 
+    void useSettingsStore.getState().removePinnedSessions([...removedKeys]).catch((error) => console.warn('[pins] Cleanup failed:', error));
     for (const key of removedKeys) {
       clearSessionLabelHydrationTracking(key);
       localDraftSessionKeys.delete(key);

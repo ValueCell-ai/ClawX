@@ -118,6 +118,7 @@ async function openChat(app: ElectronApplication) {
     }
   }
   await expect(page.getByTestId('main-layout')).toBeVisible();
+  await page.getByTestId(`sidebar-session-${PROJECT_MANAGER_SESSION_KEY}`).click();
   return page;
 }
 
@@ -151,13 +152,16 @@ test.describe('ClawX ACP chat timeline', () => {
           toolCallId: 'read-file',
           title: 'Read file',
           status: 'completed',
+          rawInput: { path: 'src/pages/Chat/index.tsx' },
           content: [{ type: 'content', content: { type: 'text', text: 'Loaded src/pages/Chat/index.tsx' } }],
           locations: [],
         },
       ]);
       await expect(page.getByTestId('acp-thought-block')).toContainText('Need to inspect the current implementation first.');
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Read file');
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Loaded src/pages/Chat/index.tsx');
+      const tool = page.getByTestId('acp-tool-call-card');
+      await expect(tool).toContainText('Read file');
+      await expect(tool.getByTestId('acp-tool-input-pre')).toContainText('src/pages/Chat/index.tsx');
+      await expect(tool).toContainText('Loaded src/pages/Chat/index.tsx');
 
       await emitAcpPermissionRequest(app);
       await expect(page.getByTestId('acp-permission-card')).toContainText('Allow edit?');

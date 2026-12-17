@@ -16,6 +16,7 @@ import {
 
 type Theme = 'light' | 'dark' | 'system';
 type UpdateChannel = 'stable' | 'beta' | 'dev';
+type ChatReplyDisplayMode = 'concise' | 'detailed';
 
 interface SettingsState {
   // General
@@ -40,8 +41,10 @@ interface SettingsState {
   autoCheckUpdate: boolean;
 
   // UI State
+  chatReplyDisplayMode: ChatReplyDisplayMode;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
+  pinnedSessionKeys: string[];
   devModeUnlocked: boolean;
   chatWorkspacePath: string;
   recentWorkspacePaths: string[];
@@ -67,8 +70,11 @@ interface SettingsState {
   setProxyBypassRules: (value: string) => void;
   setUpdateChannel: (channel: UpdateChannel) => void;
   setAutoCheckUpdate: (value: boolean) => void;
+  setChatReplyDisplayMode: (mode: ChatReplyDisplayMode) => void;
   setSidebarCollapsed: (value: boolean) => void;
   setSidebarWidth: (value: number) => void;
+  toggleSessionPin: (key: string) => Promise<void>;
+  removePinnedSessions: (keys: readonly string[]) => Promise<void>;
   setDevModeUnlocked: (value: boolean) => void;
   setChatWorkspacePath: (workspacePath: string) => void;
   setWorkspaceLabel: (workspacePath: string, label: string) => void;
@@ -93,8 +99,10 @@ const defaultSettings = {
   proxyBypassRules: '<local>;localhost;127.0.0.1;::1',
   updateChannel: 'stable' as UpdateChannel,
   autoCheckUpdate: true,
+  chatReplyDisplayMode: 'concise' as ChatReplyDisplayMode,
   sidebarCollapsed: false,
   sidebarWidth: 280,
+  pinnedSessionKeys: [] as string[],
   devModeUnlocked: false,
   chatWorkspacePath: DEFAULT_WORKSPACE_CWD,
   recentWorkspacePaths: [DEFAULT_WORKSPACE_CWD],
@@ -104,28 +112,40 @@ const defaultSettings = {
 
 const clampSidebarWidth = (value: number) => Math.min(420, Math.max(220, Math.round(value)));
 
+// Serialize only pin writes so rapid pin/unpin actions cannot persist out of order.
+let pinWrites: Promise<unknown> = Promise.resolve();
+function savePins(keys: string[]): Promise<unknown> {
+  const write = pinWrites.catch(() => {}).then(() => hostApi.settings.set('pinnedSessionKeys', keys));
+  pinWrites = write;
+  return write;
+}
+
 export const useSettingsStore = create<SettingsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...defaultSettings,
 
       init: async () => {
         try {
+          const initialLanguage = get().language;
           const settings = await hostApi.settings.getAll();
-          const resolvedLanguage = settings.language
+          // A selection made on the welcome screen supersedes the startup snapshot.
+          const resolvedLanguage = settings.language && get().language === initialLanguage
             ? resolveSupportedLanguage(settings.language)
-            : undefined;
+            : get().language;
           set((state) => ({
             ...state,
             ...settings,
-            ...(resolvedLanguage ? { language: resolvedLanguage } : {}),
+            ...(Array.isArray(settings.pinnedSessionKeys)
+              ? { pinnedSessionKeys: [...new Set(settings.pinnedSessionKeys.filter((key): key is string => typeof key === 'string' && key.length > 0))] }
+              : { pinnedSessionKeys: state.pinnedSessionKeys }),
+            language: resolvedLanguage,
+            setupComplete: state.setupComplete || settings.setupComplete === true,
             ...(typeof settings.sidebarWidth === 'number'
               ? { sidebarWidth: clampSidebarWidth(settings.sidebarWidth) }
               : {}),
           }));
-          if (resolvedLanguage) {
-            i18n.changeLanguage(resolvedLanguage);
-          }
+          if (resolvedLanguage !== i18n.language) i18n.changeLanguage(resolvedLanguage);
         } catch {
           // Keep renderer-persisted settings as a fallback when the main
           // process store is not reachable.
@@ -171,6 +191,28 @@ export const useSettingsStore = create<SettingsState>()(
         void hostApi.settings.set('autoCheckUpdate', autoCheckUpdate).catch(() => { });
       },
 
+      toggleSessionPin: async (key) => {
+        if (!key.trim()) return;
+        const previous = useSettingsStore.getState().pinnedSessionKeys;
+        const next = previous.includes(key) ? previous.filter((value) => value !== key) : [key, ...previous];
+        set({ pinnedSessionKeys: next });
+        try {
+          await savePins(next);
+        } catch (error) {
+          // A later action owns its newer state and must never be rolled back here.
+          if (useSettingsStore.getState().pinnedSessionKeys === next) set({ pinnedSessionKeys: previous });
+          throw error;
+        }
+      },
+      removePinnedSessions: async (keys) => {
+        const removed = new Set(keys);
+        const previous = useSettingsStore.getState().pinnedSessionKeys;
+        const next = previous.filter((key) => !removed.has(key));
+        if (next.length === previous.length) return;
+        set({ pinnedSessionKeys: next });
+        await savePins(next);
+      },
+      setChatReplyDisplayMode: (chatReplyDisplayMode) => set({ chatReplyDisplayMode }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setSidebarWidth: (sidebarWidth) => set({ sidebarWidth: clampSidebarWidth(sidebarWidth) }),
       setDevModeUnlocked: (devModeUnlocked) => {
