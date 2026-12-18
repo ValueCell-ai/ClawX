@@ -32,11 +32,13 @@ Provider-level request settings are also preserved on rewrite. ClawX must not
 inject a default `timeoutSeconds` into provider entries; absent values remain
 absent and explicit values remain user-owned.
 
-For the exact GPT-6.2 Astra model on OpenAI-compatible routes, ClawX supplies Responses reasoning metadata during provider delivery and startup repair. Preserve explicit effort lists, deployment limits and subscription transports. Skip the legacy custom Astra Completions body default for this model.
+For the exact IDs `gpt-6.2-astra` and `gpt-6.3-astra` on OpenAI-compatible routes, ClawX supplies Responses reasoning metadata during provider delivery and startup repair. Preserve explicit effort lists, deployment limits and subscription transports. Skip the legacy Completions default for both models and remove any previously generated `none` or `low` body effort when applying this profile.
+
+For enterprise `qwen4-max` on Chat Completions and Responses, replace the legacy non-reasoning fallback with the model's [native effort levels](https://help.aliyun.com/zh/model-studio/qwen4-max). Respect explicit compatibility settings, effort lists and other providers. Map off to `none` and let the Gateway resolve Ultra to `xhigh`.
 
 Enterprise DeepSeek V4.1 Flash and its 1017 alias use the native DeepSeek Chat Completions toggle. Project capabilities onto existing model rows during delivery and repair. Other custom routes can declare the DeepSeek wire format explicitly. Preserve alternate protocols and explicit compatibility settings. Keep per-turn thinking choices out of provider defaults and per-account storage.
 
-One narrow compatibility default is ClawX-owned: an Astra model under a
+ClawX supplies a compatibility default for other Astra models. Each such model under a
 `custom-*` provider using `openai-completions` receives
 `agents.defaults.models["provider/model"].params.extra_body.reasoning_effort =
 "low"` when no reasoning effort is already configured. OpenClaw reads request

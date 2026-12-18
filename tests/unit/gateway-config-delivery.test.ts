@@ -129,8 +129,11 @@ describe('OpenClaw config delivery coordinator', () => {
     expect(killSpy).not.toHaveBeenCalled();
   });
 
-  it('repairs an equal legacy DeepSeek provider replacement on login and skips a redundant refresh commit', async () => {
-    const provider = { api: 'openai-completions', models: [{ id: 'deepseek-v4.1-flash', reasoning: false }] };
+  it('repairs legacy enterprise models on login and skips a redundant refresh commit', async () => {
+    const provider = {
+      api: 'openai-completions',
+      models: ['deepseek-v4.1-flash', 'qwen4-max', 'gpt-6.3-astra'].map(id => ({ id, reasoning: false })),
+    };
     const key = 'custom-enterpri';
     let raw = JSON.stringify({ models: { providers: { [key]: provider } } });
     const gateway = createGatewayManager();
@@ -148,6 +151,8 @@ describe('OpenClaw config delivery coordinator', () => {
       });
       expect(changed).toBe(shouldCommit);
       expect(replacement.models[0]).toMatchObject({ reasoning: true, compat: { thinkingFormat: 'deepseek' } });
+      expect(replacement.models[1]).toMatchObject({ reasoning: true, compat: { defaultThinkingLevel: 'high' } });
+      expect(replacement.models[2]).toMatchObject({ reasoning: true, api: 'openai-responses' });
       expect(JSON.parse(raw).models.providers[key]).toEqual(replacement);
     }
     expect(gateway.rpc.mock.calls.filter(([name]) => name === 'config.set')).toHaveLength(1);

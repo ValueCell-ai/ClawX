@@ -1882,14 +1882,17 @@ describe('syncProviderConfigToOpenClaw', () => {
     ]);
   });
 
-  it('delivers GPT-6.2 Astra as a Responses reasoning model and migrates an existing custom account', async () => {
-    const id = 'gpt-6.2-astra';
+  it.each([
+    ['gpt-6.2-astra', 'low'],
+    ['gpt-6.3-astra', 'low'],
+    ['gpt-6.3-astra', 'none'],
+  ])('migrates %s to Responses and clears legacy effort %s', async (id, effort) => {
     const ref = 'custom-example/' + id;
     await writeOpenClawJson({
       models: { providers: { 'custom-example': { api: 'openai-completions', models: [
         { id, reasoning: false, contextWindow: 200000 }, { id: 'other', reasoning: false },
       ] } } },
-      agents: { defaults: { models: { [ref]: { params: { extra_body: { reasoning_effort: 'low', keep: true } } } } } },
+      agents: { defaults: { models: { [ref]: { params: { extra_body: { reasoning_effort: effort, keep: true } } } } } },
     });
     const { sanitizeOpenClawConfig, syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
     await sanitizeOpenClawConfig();
@@ -1904,9 +1907,10 @@ describe('syncProviderConfigToOpenClaw', () => {
     expect(migrated.agents).toMatchObject({ defaults: { models: { [ref]: { params: { extra_body: { keep: true } } } } } });
     expect(migrated.agents).not.toHaveProperty(['defaults', 'models', ref, 'params', 'extra_body', 'reasoning_effort']);
     await syncProviderConfigToOpenClaw('custom-example', id, { api: 'openai-completions', baseUrl: 'https://example.com/v1' });
-    const updated = provider(await readOpenClawJson());
-    expect(updated.api).toBe('openai-completions');
-    expect(updated.models.find((m) => m.id === id)).toMatchObject(expected);
+    const updated = await readOpenClawJson();
+    expect(provider(updated).api).toBe('openai-completions');
+    expect(provider(updated).models.find((m) => m.id === id)).toMatchObject(expected);
+    expect(updated.agents).not.toHaveProperty(['defaults', 'models', ref, 'params', 'extra_body', 'reasoning_effort']);
   });
 
   it('repairs legacy enterprise DeepSeek rows and isolates the next login using the same provider key', async () => {

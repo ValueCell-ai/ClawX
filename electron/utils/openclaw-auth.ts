@@ -28,7 +28,7 @@ import {
   isOAuthProviderType,
   isOpenClawOAuthPluginProviderKey,
 } from './provider-keys';
-import { applyProviderModelCompatibility, isAstra62 } from '../shared/providers/model-compat';
+import { applyProviderModelCompatibility, isAstraResponsesModel } from '../shared/providers/model-compat';
 import { normalizePiAiModelCost, type PiAiModelCostRates } from '../shared/pi-ai-model-cost';
 import {
   mutateOpenClawConfig,
@@ -2012,7 +2012,7 @@ function ensureCustomAstraCompletionsReasoningEffort(
 ): boolean {
   if (!provider.startsWith('custom-') || api !== 'openai-completions') return false;
 
-  const astraModelIds = modelIds.filter((modelId) => /astra/i.test(modelId) && !isAstra62(modelId));
+  const astraModelIds = modelIds.filter((modelId) => /astra/i.test(modelId) && !isAstraResponsesModel(modelId));
   if (astraModelIds.length === 0) return false;
 
   const agents = isPlainRecord(config.agents) ? config.agents : {};
