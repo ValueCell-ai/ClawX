@@ -50,3 +50,8 @@ from both default and per-Agent model catalogs so generated runtime parameters
 do not leave stale models behind. When deletion empties an `agents.*.models`
 map, keep an explicit empty object in the `config.set` payload: OpenClaw treats
 this as a protected map and preserves its old entries when the field is omitted.
+
+The built-in `minimax-portal` and `minimax-portal-cn` catalogs declare the same
+`MiniMax-M4` capabilities: reasoning, text and image input, a 1,000,000-token
+context window and a 262,144-token maximum output. Keep these defaults scoped
+to the exact model ID in each catalog.
