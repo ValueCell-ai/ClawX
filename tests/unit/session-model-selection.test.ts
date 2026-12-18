@@ -111,10 +111,9 @@ describe('bundled OpenClaw session model selection', () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  it('offers Astra effort levels from the pinned Gateway for the configured 6.2 model ID', async () => {
+  it.each(['gpt-6.2-astra', 'gpt-6.3-astra'])('offers %s effort levels from the pinned Gateway', async (id) => {
     const { i: resolveProfile } = await import(runtime('session-utils-model-h78SGs03.mjs'));
-    const id = 'gpt-6.2-astra';
-    const provider = 'custom-example';
+    const provider = 'custom-enterpri';
     const entry = { api: 'openai-completions', models: [{ id, reasoning: false }] };
     applyProviderModelCompatibility(entry, provider);
     const [model] = entry.models;
@@ -124,6 +123,19 @@ describe('bundled OpenClaw session model selection', () => {
     expect(model).toMatchObject({ id, reasoning: true, api: 'openai-responses' });
     expect(profile.thinkingLevels.map(({ id }: { id: string }) => id)).toEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
   }, 30_000);
+
+  it('respects explicit Astra deployment capabilities and leaves other model IDs alone', () => {
+    const id = 'gpt-6.3-astra';
+    const limited = { id, api: 'openai-chatgpt-responses', compat: { supportedReasoningEfforts: ['low', 'high'] } };
+    const unchanged = [
+      { id, reasoning: false, compat: { supportsReasoningEffort: false } },
+      { id, api: 'anthropic-messages' },
+      { id: 'gpt-6.3-astra-preview' },
+    ];
+    const entry = { api: 'openai-completions', models: structuredClone([limited, ...unchanged]) };
+    applyProviderModelCompatibility(entry, 'custom-enterpri');
+    expect(entry.models).toEqual([{ ...limited, reasoning: true }, ...unchanged]);
+  });
 
   it('projects the pinned runtime profiles for reasoning and non-reasoning models', async () => {
     const { i: resolveProfile } = await import(runtime('session-utils-model-h78SGs03.mjs'));

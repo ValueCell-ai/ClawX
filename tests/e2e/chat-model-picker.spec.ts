@@ -14,15 +14,22 @@ test.describe('ClawX chat model picker', () => {
         const reviewerKey = 'agent:reviewer:primary';
         const sessionModels = new Map<string, string>([[reviewerKey, refs.betaModelRef]]);
         const sessionLevels = new Map<string, string>();
-        const profile = (modelRef?: string, selectedLevel?: string) => ({
-          levels: modelRef?.endsWith('/deepseek-v4.1-flash-1017')
-            ? ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(id => ({ id, label: id }))
-            : modelRef === refs.betaModelRef ? [{ id: 'high', label: 'on' }] : [
-            { id: 'off', label: 'off' }, { id: 'high', label: 'high' }, { id: 'adaptive', label: 'adaptive' },
-          ],
-          defaultLevel: modelRef === refs.betaModelRef ? 'high' : 'off',
-          selectedLevel,
-        });
+        const profile = (modelRef?: string, selectedLevel?: string) => {
+          const efforts = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+          const withLevels = (ids: string[], defaultLevel: string) => ({
+            levels: ids.map(id => ({ id, label: id })), defaultLevel, selectedLevel,
+          });
+          if (modelRef?.endsWith('/gpt-6.3-astra')) return withLevels(efforts, 'medium');
+          if (modelRef?.endsWith('/qwen4-max')) return withLevels(['off', 'low', 'high', 'xhigh', 'ultra'], 'high');
+          if (modelRef?.endsWith('/deepseek-v4.1-flash-1017')) return withLevels(['off', 'minimal', ...efforts], 'off');
+          return {
+            levels: modelRef === refs.betaModelRef ? [{ id: 'high', label: 'on' }] : [
+              { id: 'off', label: 'off' }, { id: 'high', label: 'high' }, { id: 'adaptive', label: 'adaptive' },
+            ],
+            defaultLevel: modelRef === refs.betaModelRef ? 'high' : 'off',
+            selectedLevel,
+          };
+        };
         let freshMainSession: 'missing' | 'created' | null = null;
         const hostRequests: Array<{ path: string; method: string; body: unknown }> = [];
         const now = new Date().toISOString();
@@ -185,7 +192,7 @@ test.describe('ClawX chat model picker', () => {
                 authMode: 'api_key',
                 baseUrl: 'http://127.0.0.1:1111/v1',
                 model: 'model-alpha',
-                metadata: { customModels: ['model-alpha', 'deepseek-v4.1-flash-1017'] },
+                metadata: { customModels: ['model-alpha', 'deepseek-v4.1-flash-1017', 'gpt-6.3-astra', 'qwen4-max'] },
                 enabled: true,
                 isDefault: true,
                 createdAt: now,
@@ -264,6 +271,7 @@ test.describe('ClawX chat model picker', () => {
         }).__prepareFreshMainSession = () => {
           freshMainSession = 'missing';
           sessionModels.delete('agent:main:main');
+          sessionLevels.delete('agent:main:main');
           hostRequests.length = 0;
         };
       }, { alphaModelRef, betaModelRef });
@@ -348,6 +356,22 @@ test.describe('ClawX chat model picker', () => {
       await expect(page.getByTestId('chat-model-picker-current-icon')).toHaveAttribute('data-model-icon', 'openai');
       const strength = page.getByRole('button', { name: 'Thinking strength' });
       const slider = page.getByRole('slider', { name: 'Thinking strength' });
+      await test.step('offers the three Qwen4-Max efforts and switches back to off', async () => {
+        await page.getByTestId('chat-model-picker-button').click();
+        await page.getByTestId('chat-model-picker-menu').getByRole('button', { name: 'qwen4-max Alpha' }).click();
+        await expect(strength).toHaveText(/High/);
+        await strength.click();
+        await expect(slider).toHaveAttribute('max', '4');
+        await slider.press('Home');
+        await expect(strength).toHaveText('Off');
+        for (const label of ['Low', 'High', 'Extra high', 'Ultra']) {
+          await slider.press('ArrowRight');
+          await expect(strength).toHaveText(label);
+        }
+        await slider.press('Home');
+        await expect(strength).toHaveText('Off');
+        await page.keyboard.press('Escape');
+      });
       await test.step('switches a DeepSeek Flash session from max to off', async () => {
         await page.getByTestId('chat-model-picker-button').click();
         await page.getByTestId('chat-model-picker-menu').getByRole('button', { name: 'deepseek-v4.1-flash-1017 Alpha' }).click();
@@ -518,8 +542,16 @@ test.describe('ClawX chat model picker', () => {
         await expect(page.getByTestId('sidebar-session-agent:main:main')).toHaveCount(0);
         await expect(picker).toHaveText(/model-alpha/);
         await picker.click();
-        await gptOption.click();
-        await expect(picker).toHaveText(/gpt-5.6/);
+        await page.getByTestId('chat-model-picker-menu').getByRole('button', { name: 'gpt-6.3-astra Alpha' }).click();
+        await expect(picker).toHaveText(/gpt-6.3-astra/);
+        await strength.click();
+        await expect(slider).toHaveAttribute('max', '5');
+        await expect(slider).toHaveAttribute('aria-valuetext', /Medium/);
+        await slider.press('End');
+        await expect(strength).toHaveText('Ultra');
+        await slider.press('ArrowLeft');
+        await expect(strength).toHaveText('Max');
+        await page.keyboard.press('Escape');
         expect((await startupRequests()).filter((request) => request.path === 'sessions:setModel')).toEqual([]);
 
         await page.getByTestId('chat-composer-input').fill('Use my selection for this first turn.');
@@ -531,10 +563,11 @@ test.describe('ClawX chat model picker', () => {
         expect(modelWrite).toBeGreaterThanOrEqual(0);
         expect(modelWrite).toBeLessThan(firstPrompt);
         expect(startup[modelWrite].body).toEqual({
-          sessionKey: 'agent:main:main', modelRef: 'openai/gpt-5.6', createIfMissing: true,
+          sessionKey: 'agent:main:main', modelRef: 'custom-alpha123/gpt-6.3-astra', thinkingLevel: 'max', createIfMissing: true,
         });
         await page.reload();
-        await expect(picker).toHaveText(/gpt-5.6/);
+        await expect(picker).toHaveText(/gpt-6.3-astra/);
+        await expect(strength).toHaveText('Max');
       });
 
     } finally {
