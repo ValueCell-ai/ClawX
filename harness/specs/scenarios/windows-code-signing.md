@@ -43,6 +43,9 @@ Exercise the seven-request x64 layout, reject an eighth request and verify
 the staged OpenClaw helpers after extension dependencies are copied again.
 Offline checks do not establish CA issuance, paid cloud signing, SmartScreen
 reputation or successful installation and update on a clean Windows machine.
+Test signed Windows Build Test dispatches on the default branch and reject
+other refs, including lookalike tags. Cover unsigned previews on development
+branches and keep the separate Release tag path working.
 Windows Build Test either builds one package or verifies an existing signed
 installer through install, uninstall and reinstall. Keep two-hop updates outside
 the workflow. See `harness/reference/windows-production-signing.md` for the signing

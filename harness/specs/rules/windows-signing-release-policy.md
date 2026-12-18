@@ -20,8 +20,10 @@ requiredProfiles:
 - Use SHA256 and timestamps. Check the final signed file's trust status,
   exact publisher identity, certificate fingerprint and timestamp before accepting it.
 - Prepare dependencies without eSigner credentials. Release and arbitrary-ref
-  manual packages require default-branch source. A non-publishing signing trial
-  may use the explicitly selected workflow commit before merging.
+  manual packages require default-branch source. Windows Build Test must
+  verify the checked-out SHA and require the exact default branch ref for
+  signed builds before dependency installation. Reject other refs without
+  falling back to an unsigned build. Keep alpha and beta previews available.
 - Check update SHA-512, sizes and blockmaps before uploading any Windows package.
   Require matching signing receipts for signed builds.
   Keep staged app/uninstaller reference checks distinct from installed-file checks.

@@ -8,7 +8,7 @@ on:
         required: false
         default: "dev"
       acceptance_mode:
-        description: 'Non-publishing build or installed lifecycle acceptance'
+        description: 'Build (signed only on the default branch) or installed lifecycle acceptance'
         type: choice
         options: [build, lifecycle]
         default: build
@@ -58,7 +58,9 @@ jobs:
 
       - name: Select Windows signing policy
         id: windows_policy
-        run: node scripts/windows-signing-policy.cjs
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/windows-signing-policy.cjs --require-default-branch
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -68,19 +70,19 @@ jobs:
         run: pnpm run package:win:prepare
 
       - name: Setup Java for Windows signing
-        if: steps.windows_policy.outputs.mode != 'unsigned'
+        if: steps.windows_policy.outputs.mode == 'signed'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup pinned Windows signing tool
-        if: steps.windows_policy.outputs.mode != 'unsigned'
+        if: steps.windows_policy.outputs.mode == 'signed'
         shell: pwsh
         run: ./scripts/setup-windows-signing.ps1
 
       - name: Build signed Windows package
-        if: steps.windows_policy.outputs.mode != 'unsigned'
+        if: steps.windows_policy.outputs.mode == 'signed'
         shell: bash
         env:
           CLAWX_WINDOWS_SIGNING: '1'
@@ -94,7 +96,7 @@ jobs:
           node scripts/run-electron-builder.mjs --win --publish never
 
       - name: Verify Windows signatures and update metadata
-        if: steps.windows_policy.outputs.mode != 'unsigned'
+        if: steps.windows_policy.outputs.mode == 'signed'
         shell: bash
         run: node scripts/verify-windows-signing.cjs
 
@@ -109,7 +111,7 @@ jobs:
           node scripts/verify-windows-signing.cjs --preview
 
       - name: Upload Windows signing evidence
-        if: always() && steps.windows_policy.outputs.mode != 'unsigned'
+        if: always() && steps.windows_policy.outputs.mode == 'signed'
         uses: actions/upload-artifact@v4
         with:
           name: windows-signing-evidence-${{ github.run_id }}-${{ github.run_attempt }}

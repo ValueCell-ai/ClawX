@@ -128,7 +128,7 @@ pnpm run init
 pnpm dev
 ```
 
-Windows 稳定版在生成更新元数据前使用 SSL.com eSigner 签署应用、NSIS 卸载器和安装器。Windows 的 alpha 和 beta 版跳过签名。详见 [Windows 签名与候选包验收](harness/reference/windows-production-signing.md) 和 [正式发版步骤](harness/reference/windows-production-signing.md#publish-a-release)。只做测试时请选择 **Windows Build Test**。手动运行 **Release** 也可能覆盖 OSS 上的线上更新源。
+Windows 稳定版在生成更新元数据前使用 SSL.com eSigner 签署应用、NSIS 卸载器和安装器。Windows 的 alpha 和 beta 版跳过签名。详见 [Windows 签名与候选包验收](harness/reference/windows-production-signing.md) 和 [正式发版步骤](harness/reference/windows-production-signing.md#publish-a-release)。测试签名包请在合并后从默认分支运行 **Windows Build Test**。开发分支仅可测试未签名的 alpha 和 beta 包。手动运行 **Release** 也可能覆盖 OSS 上的线上更新源。
 
 ### 首次启动
 

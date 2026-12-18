@@ -9,7 +9,8 @@ selected workflow at the target commit. For code changes, see the
 [release policy](harness/specs/rules/windows-signing-release-policy.md).
 
 - For a candidate without publication, use **Windows Build Test** in
-  `build` mode. CI reads `package.json`. Windows alpha and beta skip signing.
+  `build` mode. For signed builds select the default branch after merge.
+  Other branches can only build unsigned alpha or beta versions from `package.json`.
   Each stable x64 build currently uses seven eSigner requests. Check the
   [retry guide](harness/reference/windows-production-signing.md#signing-quota-and-retries)
   before rerunning a job. Use `lifecycle` to test an existing
