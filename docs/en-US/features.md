@@ -10,7 +10,7 @@ When the local service starts, ClawX uses the bundled `uv` to look for Python 3.
 
 ### Chat and workspaces
 
-ClawX shows your messages as typed. Replies stream in Markdown with tables, code highlighting, and KaTeX math (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`). Code preserves line breaks, wraps long lines, and can be copied once the reply finishes.
+ClawX shows your messages as typed. Replies stream in Markdown with tables, code highlighting, and KaTeX math (`\(…\)`, `\[…\]`, `$$…$$`). Single dollar signs stay visible, even when a line contains several prices. Code preserves line breaks, wraps long lines, and can be copied once the reply finishes.
 
 Skills inserted from the composer appear as `/skill-name` cards. Click a card to open the preview sidebar and read that skill's `SKILL.md`.
 

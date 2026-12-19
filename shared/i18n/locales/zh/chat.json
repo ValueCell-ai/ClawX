@@ -55,6 +55,7 @@
             "execCode": "执行代码",
             "listFiles": "列出文件",
             "read": "读取",
+            "viewImage": "查看图像",
             "write": "写入",
             "spawnSubagent": "派出子智能体",
             "memorySearch": "查询记忆",
@@ -74,8 +75,9 @@
             "searchSkills": "搜索技能",
             "loadSkill": "加载技能",
             "waitExecution": "等待执行结果",
-            "searchTools": "搜索工具",
+            "searchTools": "查找工具",
             "describeTool": "查看工具说明",
+            "toolCall": "工具调用",
             "dispatchTool": "调用工具",
             "manageAutomations": "管理定时任务"
         },

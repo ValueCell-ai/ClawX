@@ -55,6 +55,7 @@
             "execCode": "コードを実行",
             "listFiles": "ファイル一覧",
             "read": "読み取り",
+            "viewImage": "画像を表示",
             "write": "書き込み",
             "spawnSubagent": "サブエージェントを起動",
             "memorySearch": "メモリを検索",
@@ -76,6 +77,7 @@
             "waitExecution": "実行結果を待つ",
             "searchTools": "ツールを検索",
             "describeTool": "ツールの説明を表示",
+            "toolCall": "ツール呼び出し",
             "dispatchTool": "ツールを呼び出す",
             "manageAutomations": "定期タスクを管理"
         },

@@ -63,7 +63,7 @@ requiredTests:
   - pnpm run harness:ci
 acceptance:
   - ACP assistant and process Markdown uses Streamdown streaming mode, Markdown file preview uses static mode, and user messages plus tool output stay outside Streamdown.
-  - One module-scoped configuration enables code, math with single-dollar support, and CJK plugins without installing or configuring a Mermaid plugin.
+  - One module-scoped configuration enables code, math with single-dollar parsing disabled, and CJK plugins without installing or configuring a Mermaid plugin.
   - Raw HTML is rendered as literal text, links remain inert through BrowserLink, Markdown images retain isSafeAcpImageSource validation, only localized code copy is enabled, and table, Mermaid, code-download, and line-number controls stay disabled.
   - YAML and TOML frontmatter is recognized by the parser and shown as literal text in a default-expanded, collapsible metadata disclosure, without a custom splitter.
   - Only the open assistant segment's final Markdown part animates, using word-level fadeIn with duration 140 and stagger 0 plus a circle caret; completed blocks do not restart animation.

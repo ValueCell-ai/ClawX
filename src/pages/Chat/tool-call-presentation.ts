@@ -12,6 +12,7 @@ import {
   FileText,
   Globe,
   Hourglass,
+  ImageIcon,
   Info,
   KeyRound,
   LibraryBig,
@@ -29,6 +30,7 @@ import {
   SquareMousePointer,
   UserRoundPen,
   Workflow,
+  Wrench,
 } from 'lucide-react';
 import { basenameOf } from '@/lib/generated-files';
 import type { ToolCallItem } from '@/lib/acp/timeline-types';
@@ -43,6 +45,7 @@ const TOOL_PRESENTATIONS = {
   exec: { icon: MonitorPlay, iconName: 'monitor-play', labelKey: 'acp.toolName.execCommand' },
   ls: { icon: ListTree, iconName: 'list-tree', labelKey: 'acp.toolName.listFiles' },
   read: { icon: ScanText, iconName: 'scan-text', labelKey: 'acp.toolName.read' },
+  view_image: { icon: ImageIcon, iconName: 'image', labelKey: 'acp.toolName.viewImage' },
   write: { icon: Save, iconName: 'save', labelKey: 'acp.toolName.write' },
   sessions_spawn: { icon: Bot, iconName: 'bot', labelKey: 'acp.toolName.spawnSubagent' },
   memory_search: { icon: Database, iconName: 'database', labelKey: 'acp.toolName.memorySearch' },
@@ -64,6 +67,7 @@ const TOOL_PRESENTATIONS = {
   wait: { icon: Hourglass, iconName: 'hourglass', labelKey: 'acp.toolName.waitExecution' },
   tool_search: { icon: SearchCode, iconName: 'search-code', labelKey: 'acp.toolName.searchTools' },
   tool_describe: { icon: Info, iconName: 'info', labelKey: 'acp.toolName.describeTool' },
+  tool_call: { icon: Wrench, iconName: 'wrench', labelKey: 'acp.toolName.toolCall' },
   dispatch_action: { icon: Play, iconName: 'play', labelKey: 'acp.toolName.dispatchTool' },
   automations: { icon: CalendarClock, iconName: 'calendar-clock', labelKey: 'acp.toolName.manageAutomations' },
 } as const;

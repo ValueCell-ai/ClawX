@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AcpToolCallCard } from '@/pages/Chat/AcpToolCallCard';
 import { AcpToolCallsGroup } from '@/pages/Chat/AcpToolCallsGroup';
 import { AcpAttachmentPart } from '@/pages/Chat/AcpAttachmentPart';
+import { AcpRenderPart } from '@/pages/Chat/AcpMessageSegment';
 import { AcpTimeline, streamingMessageSegmentIds } from '@/pages/Chat/AcpTimeline';
 import { AcpTurnFileActivity } from '@/pages/Chat/AcpTurnFileActivity';
 import type { AcpTimelineSnapshot, AttachmentRenderPart, CompactionItem, ToolCallItem } from '@/lib/acp/timeline-types';
@@ -334,6 +335,21 @@ describe('ACP chat timeline components', () => {
     });
   });
 
+  it.each([true, false])('keeps dollar amounts and emphasis intact with streaming=%s', (isAnimating) => {
+    const text = [
+      '- 净利润 $44.0 亿，EPS $0.35',
+      '- 账上现金 **$898.6 亿**，净现金 $506 亿',
+      '- 资本开支 **$195.9 亿**，自由现金流 **-$99.6 亿**',
+    ].join('\n');
+    const { container } = render(<AcpRenderPart part={{ kind: 'markdown', text }} isAnimating={isAnimating} />);
+
+    expect(container.querySelector('.katex')).not.toBeInTheDocument();
+    expect(container).toHaveTextContent('净利润 $44.0 亿，EPS $0.35');
+    expect(container).toHaveTextContent('账上现金 $898.6 亿，净现金 $506 亿');
+    expect(Array.from(container.querySelectorAll('strong'), el => el.textContent))
+      .toEqual(['$898.6 亿', '$195.9 亿', '-$99.6 亿']);
+  });
+
   it('renders completed GFM and all supported math delimiters', () => {
     const state = snapshot({
       itemOrder: ['msg-a:0'],
@@ -349,7 +365,7 @@ describe('ACP chat timeline components', () => {
               '',
               '- [x] migrated',
               '',
-              '$x$ and \\(y\\)',
+              '$5 and $10 alongside $$x$$ and \\(y\\)',
               '',
               '$$',
               'z',
@@ -366,7 +382,9 @@ describe('ACP chat timeline components', () => {
 
     expect(container.querySelector('table')).toBeInTheDocument();
     expect(container.querySelector('input[type="checkbox"]')).toBeChecked();
-    expect(container.querySelectorAll('.katex')).toHaveLength(4);
+    expect(container).toHaveTextContent('$5 and $10 alongside');
+    expect(Array.from(container.querySelectorAll('.katex annotation'), el => el.textContent))
+      .toEqual(['x', 'y', 'z', 'w']);
     expect(container.querySelectorAll('.katex-display')).toHaveLength(2);
   });
 
@@ -1499,6 +1517,7 @@ describe('ACP chat timeline components', () => {
     ['ls: path: /workspace', undefined, 'List files: path: /workspace', 'list-tree'],
     ['ls', undefined, 'List files', 'list-tree'],
     ['read: path: package.json', undefined, 'Read: path: package.json', 'scan-text'],
+    ['view_image: path: preview.png', undefined, 'View image: path: preview.png', 'image'],
     ['write: path: report.md', undefined, 'Write: path: report.md', 'save'],
     ['sessions_spawn: task: Review', undefined, 'Spawn subagent: task: Review', 'bot'],
     ['memory_search: query: release plan', undefined, 'Search memory: query: release plan', 'database'],
@@ -1529,6 +1548,14 @@ describe('ACP chat timeline components', () => {
 
     expect(screen.getByTestId('acp-tool-call-card')).toHaveTextContent(label);
     expect(screen.getByTestId(`acp-tool-icon-${icon}`)).toBeInTheDocument();
+  });
+
+  it.each(['process', 'grouped', 'standalone'] as const)('shows one wrench for a localized tool_call in %s mode', (variant) => {
+    render(<AcpToolCallCard variant={variant} item={toolCallItem({ title: 'tool_call', input: { name: 'read' } })} />);
+
+    const toggle = screen.getByTestId('acp-tool-toggle');
+    expect(toggle).toHaveTextContent('Tool call');
+    expect(toggle.querySelectorAll('.lucide-wrench')).toHaveLength(1);
   });
 
   it.each(['llm-task: example', 'constructor'])('keeps the original title and ordinary tool styling for %s', (title) => {

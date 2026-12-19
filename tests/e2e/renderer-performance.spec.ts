@@ -155,7 +155,7 @@ This paragraph contains **bold text**, *emphasis*, ~~strikethrough~~, a [safe li
 
 | Column A | Column B | Column C |
 | --- | ---: | :---: |
-| row ${index + 1} | value ${index * 17} | $x_${index + 1}^2$ |
+| row ${index + 1} | value ${index * 17} | $$x_${index + 1}^2$$ |
 
 \`\`\`javascript
 function section${index + 1}(value) {

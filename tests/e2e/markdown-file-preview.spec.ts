@@ -44,7 +44,9 @@ const MARKDOWN_FIXTURE = [
   '| --- | --- |',
   '| alpha | beta |',
   '',
-  '$x^2$',
+  'Price $5 to $10',
+  '',
+  '$$x^2$$',
   '',
   'https://example.com。后续',
   '',
@@ -106,6 +108,7 @@ test.describe('Markdown file preview', { tag: E2E_EXCLUSIVE_TAG }, () => {
       await expect(metadataContent).toHaveText('title: Preview metadata');
       await metadata.locator('summary').click();
       await expect(metadataContent).toBeVisible();
+      await expect(preview.getByText('Price $5 to $10', { exact: true })).toBeVisible();
       await expect(preview.locator('.katex')).toBeVisible();
 
 

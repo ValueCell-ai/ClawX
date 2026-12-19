@@ -68,7 +68,7 @@ function normalizeLatexDelimiters(input: string): string {
     const part = parts[i];
     if (!part || part.startsWith('```') || part.startsWith('`')) continue;
     let next = part.replace(/\\\[([\s\S]+?)\\\]/g, (_m, body: string) => `\n$$\n${body.trim()}\n$$\n`);
-    next = next.replace(/\\\(([\s\S]+?)\\\)/g, (_m, body: string) => `$${body}$`);
+    next = next.replace(/\\\(([\s\S]+?)\\\)/g, (_m, body: string) => `$$${body}$$`);
     parts[i] = next;
   }
   return parts.join('');

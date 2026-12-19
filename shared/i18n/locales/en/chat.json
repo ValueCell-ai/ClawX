@@ -55,6 +55,7 @@
             "execCode": "Run code",
             "listFiles": "List files",
             "read": "Read",
+            "viewImage": "View image",
             "write": "Write",
             "spawnSubagent": "Spawn subagent",
             "memorySearch": "Search memory",
@@ -76,6 +77,7 @@
             "waitExecution": "Wait for execution",
             "searchTools": "Search tools",
             "describeTool": "View tool details",
+            "toolCall": "Tool call",
             "dispatchTool": "Call tool",
             "manageAutomations": "Manage scheduled tasks"
         },

@@ -127,7 +127,9 @@ export function AcpToolCallCard({ item, variant = 'standalone' }: {
       {standalone && (
         <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('acp.tool')}</span>
       )}
-      {ToolIcon && <ToolIcon className="size-4 shrink-0 text-muted-foreground" data-testid={presentation && `acp-tool-icon-${presentation.iconName}`} aria-hidden="true" />}
+      {ToolIcon && (!standalone || ToolIcon !== Wrench) && (
+        <ToolIcon className="size-4 shrink-0 text-muted-foreground" data-testid={presentation && `acp-tool-icon-${presentation.iconName}`} aria-hidden="true" />
+      )}
       <span className={cn('min-w-0 truncate font-medium', inProcess ? 'text-sm' : 'text-xs text-muted-foreground')}>
         {title}
         {inProcess && target && <span className="font-normal text-muted-foreground">{' · '}{target}</span>}

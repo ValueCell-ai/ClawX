@@ -70,10 +70,12 @@ describe('MarkdownPreview', () => {
     expect(screen.queryByRole('link', { name: 'label' })).not.toBeInTheDocument();
   });
 
-  it('renders single-dollar math with KaTeX', () => {
-    const { container } = render(<MarkdownPreview source="$x^2$" />);
+  it('keeps prices literal alongside double-dollar math', () => {
+    const { container } = render(<MarkdownPreview source="Price $5 to $10, formula $$x^2$$" />);
 
-    expect(container.querySelector('.katex')).toBeInTheDocument();
+    expect(container).toHaveTextContent('Price $5 to $10');
+    expect(container.querySelectorAll('.katex')).toHaveLength(1);
+    expect(container.querySelector('.katex annotation')).toHaveTextContent('x^2');
   });
 
   it('keeps CJK punctuation and following text outside an autolink', () => {

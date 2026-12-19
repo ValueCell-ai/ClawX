@@ -239,7 +239,7 @@ export function Setup() {
             )}
             <Button data-testid="setup-skip-button" variant={needsModelSetup ? 'outline' : 'default'} onClick={() => finish('/')}>
               {t(needsModelSetup ? 'model.explore' : 'enter')}
-              {needsModelSetup && <ChevronRight aria-hidden className="ml-1 h-4 w-4" />}
+              <ChevronRight aria-hidden className="ml-1 h-4 w-4" />
             </Button>
             {needsModelSetup && (
               <Button data-testid="setup-configure-model" onClick={() => finish(accounts.length ? '/models' : '/models?add=provider')}>
