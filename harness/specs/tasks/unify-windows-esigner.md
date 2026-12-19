@@ -34,7 +34,7 @@ touchedAreas:
 expectedUserBehavior:
   - Stable Windows releases carry the verified company publisher signature.
   - Alpha and beta packages skip eSigner and still have verified update metadata.
-  - Community and enterprise editions use the same signing implementation.
+  - All Windows distribution workflows use the same signing implementation.
   - Local unsigned development builds do not require cloud credentials.
 requiredProfiles:
   - fast
@@ -49,7 +49,7 @@ acceptance:
   - All Windows distribution workflows select the same build-time signing policy, with no SignPath calls or post-sign manifest repair.
   - Check the tag or manual release version against package.json before building. Only alpha and beta versions may skip signing in CI.
   - Missing credentials, a failed signer, a wrong publisher or fingerprint, an invalid signature or missing timestamp stops signing.
-  - Preparation has no signing credentials; releases check default-branch ancestry and non-publishing trials pin the selected workflow commit before installing dependencies.
+  - Prepare without signing credentials. Releases check default-branch ancestry. Before installing dependencies, Windows Build Test verifies the selected SHA and requires the exact default branch ref for signed builds.
   - Verify final installer hashes, sizes and blockmaps before upload. Signed builds also require matching signing receipts.
   - PowerShell 7 module paths do not break Windows PowerShell Authenticode inspection.
   - Signed builds enable updater signature verification and publish metadata produced after signing.
@@ -61,7 +61,6 @@ docs:
   required: true
 ---
 
-This task changes the community workspace. Enterprise consumers select a ref
-containing this integration and configure credentials in their own repository.
+Configure eSigner credentials in GitHub Actions for signed ClawX builds.
 No runtime communication path changes. Installation, uninstallation and two-hop
 auto-update remain explicit production acceptance checks.

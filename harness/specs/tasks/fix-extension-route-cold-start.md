@@ -34,7 +34,7 @@ acceptance:
   - Root routing observes registry registration and teardown without relying on settings, Gateway updates, or navigation to cause a render.
   - React StrictMode teardown and reinitialization preserve exactly one registered extension and render the direct route.
   - Electron coverage uses a synthetic extension, isolated profile and renderer build, and verifies direct entry and reload while settings initialization remains pending.
-  - No real enterprise credentials, endpoints, installed applications, or existing profiles are required by the regression.
+  - No real credentials, endpoints, installed applications, or existing profiles are required by the regression.
   - Full fixture renderer builds run in a short-lived Node child with the production build heap budget, finish before Electron launches, and use the exclusive project to avoid overlapping build and browser memory peaks.
 docs:
   required: false

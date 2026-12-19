@@ -6,17 +6,17 @@ Task: `harness/specs/tasks/fix-gateway-undefined-launch-env.md`.
 
 Source: the user-supplied issue report ending `20261111-055407Z.zip`,
 `logs/clawx/clawx-2026-11-11.log`. Times below are Asia/Shanghai (UTC+8).
-The reported application identifies as `0.7.0-biz.0`, Windows x64,
+The report covers an extension-enabled Windows x64 build with
 Electron 41.10.7 / embedded Node 24.18.0. No build commit or complete process
 environment is included, so exact installed-source provenance is unavailable.
 
 | Time | Evidence |
 | --- | --- |
-| 09:12:27 | SkillsHub cannot load because its `tar` dependency is missing. |
+| 09:12:27 | A plugin cannot load because its `tar` dependency is missing. |
 | 09:12:31 | Gateway nevertheless connects successfully, after about 133 seconds. |
 | 11:59:21 | A later app launch starts automatic Doctor repair. |
 | 12:03:36 | Doctor reports agent schema migration from v25 to v27. |
-| 12:06:43 | Doctor exits 1 after reporting SkillsHub load errors; ClawX correctly proceeds to retry Gateway startup. |
+| 12:06:43 | Doctor exits 1 after reporting plugin load errors; ClawX correctly proceeds to retry Gateway startup. |
 | 12:06:45 | Electron throws `TypeError: Invalid value for env` in `ForkUtilityProcess`, before a PID exists. |
 | 12:10:16 | All ten automatic reconnection attempts have failed with the same error. |
 | 13:53:20 | Restarting the app produces the same pre-spawn failure. |
@@ -76,9 +76,7 @@ module filenames converted to actual Windows paths; the fresh report at
 `artifacts/comms/compare-report.md` passes every baseline threshold. No comms
 script or baseline was changed for this startup fix.
 
-This validates the native process-launch boundary, not a complete enterprise
-login, SkillsHub installation or customer-profile upgrade. The customer's
-configuration and databases were not executed or modified. Enterprise builds
-must incorporate the community fix and rebuild before delivery. SkillsHub's
-missing dependency requires a separate plugin packaging/installation repair;
-repeated Doctor runs cannot fix this JavaScript-to-Electron env conversion.
+The probe covers native process launch. It did not exercise login, plugin
+installation or a profile upgrade. The original configuration and databases
+were left untouched. The missing dependency needs a separate packaging fix.
+Repeated Doctor runs cannot repair the JavaScript-to-Electron environment conversion.

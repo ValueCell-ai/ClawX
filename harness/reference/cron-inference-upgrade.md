@@ -1,7 +1,7 @@
 # Scheduled-task inference continuity across upgrades
 
 The 2026-11-10 drink-water incident exposed a gap in upgrade coverage. The old
-task completed with the enterprise model before migration, then failed after
+task completed with the configured model before migration, then failed after
 Doctor and credential restoration with `Automation has no recorded inference
 account`. Its retained definition had no `inferenceBinding`; a newly created
 task captured an account and succeeded. This establishes missing legacy account
@@ -11,7 +11,7 @@ Earlier chat-only upgrade probes do not establish scheduled-task compatibility.
 ## Migration contract
 
 ClawX verifies the pre-migration snapshot and identifies eligible old task,
-model and profile evidence. Community and enterprise credential projections
+model and profile evidence. Host and extension credential projections
 complete before scheduled dispatch. The native runtime captures a
 current authorization and conditionally updates only the missing binding.
 Task IDs, history, enabled state, schedule, message, delivery and inherited
@@ -46,81 +46,62 @@ per-agent writers reconcile raw stored metadata through the native writer inside
 the transaction. Identical credentials preserve authorization; replacement or
 deletion revokes it. Incoming JSON cannot claim trusted lifetime continuity.
 
-## Enterprise projection cleanup
+## Restoring credentials after a restart
 
-ClawX-biz removes plaintext runtime credentials on normal quit while retaining
-its encrypted login session. Before removal, after Gateway shutdown, the
-extension captures only tasks whose existing binding is still valid according
-to native authorization. A safeStorage-encrypted receipt is scoped to the same
-user, authentication endpoint, provider endpoint and API key. On startup,
-credentials are restored first and the host buffers matching continuation
-entries until every startup preparation succeeds. Native task updates compare
-the expected old definition and binding before replacement.
+An extension that removes temporary credentials on exit must verify the same
+account before asking ClawX to restore a task binding. Capture the previous
+binding after the Gateway stops and before removing credentials. Restore
+credentials first on startup. ClawX buffers the matching entries until every
+startup preparation succeeds. The runtime compares the saved task definition
+and binding with the current values before writing.
 
-Fresh login, logout, expiry and account changes cannot reuse that receipt.
-Failed capture still removes plaintext secrets and leaves diagnostics. Evidence
-does not use the token store's plaintext encryption fallback. Remote catalog or
-access-token refresh does not by itself change account identity; runtime model
-selection and fallback remain separate from account authorization.
+A new login, logout, expired session or account change invalidates the evidence.
+Failed capture must still allow credential cleanup and leave a diagnostic.
+A model catalog refresh alone does not authorize a different account.
 
 ## Validation boundaries
 
-The task specification is
-[`preserve-cron-inference-on-upgrade`](../specs/tasks/preserve-cron-inference-on-upgrade.md).
-Unit evidence must cover community and synthetic enterprise credentials; shared
-and per-agent stores; explicit and inherited models; disabled jobs; stable
-task definitions/history; repeated startup; revoked and replaced accounts;
-concurrent edits; and enterprise quit/restore, cancellation and login boundaries.
-Native Gateway execution against a local synthetic inference endpoint is a
-separate validation layer from fixture tests. Real enterprise authentication,
-customer state and installed application upgrades are not proved by synthetic
-tests. Actual commands and results are recorded below.
+See the [scheduled-task migration specification](../specs/tasks/preserve-cron-inference-on-upgrade.md).
+Cover shared and per-agent stores, explicit and inherited models, disabled jobs,
+stable task definitions and histories, repeated startup, revoked or replaced
+accounts, concurrent edits, cancellation and login boundaries.
+
+Run the native probe with synthetic profiles and a loopback inference server.
+
+```sh
+node scripts/test-cron-upgrade.mjs
+```
+
+The optional profile restoration check requires a trusted local test module.
+Use `--continuity-module <file>` to supply it. The module must export
+`captureCronContinuity(config, syntheticKey)` or an equivalent function named
+by `--capture-export <name>`. The function must return one
+[`CronInferenceContinuityEntry`](../../electron/gateway/cron-inference-continuity.ts)
+for the secondary fixture's inherited task, including its previous authorization.
+The probe bundles and executes this code locally. Use only reviewed test code.
+
+To exercise an automatic account selection, supply the same module and add
+`--reuse <fixture-directory> --auto-continuity`. Use the isolated evidence
+directory printed by the first run. A run without the module skips both
+credential removal and restoration and cannot establish continuity after exit.
 
 ## Validation on 2026-11-10
 
-A read-only evidence check of the original drink-water task's pre-migration
-snapshot produced one eligible task and no skipped tasks, retaining the original
-`custom-enterpri:default` account. The helper's output was intercepted in memory;
-this check did not write to the user's runtime state or run their task.
+On Windows with Node 24.20.0 and the patched OpenClaw 2026.10.10 runtime,
+three synthetic tasks ran successfully across two Gateway starts. Both
+inherited models and one explicitly selected, removed model resolved to the
+current model. Both attempts at the removed model received HTTP 404 from the
+loopback server before fallback succeeded. The main agent database was
+initially absent. Disabled state and payloads were preserved.
 
-The fresh native probe passed on Windows with Node 24.20.0 and the patched
-OpenClaw 2026.10.10 runtime:
+The original probe used a local capture helper. Between starts it removed and
+restored the secondary profile with the same key. Only the authorization ID
+changed. A separate run with the binding source set to `auto` preserved the
+source, provider and profile while renewing that ID. The task ran successfully.
 
-```sh
-node scripts/test-cron-upgrade.mjs --biz-root D:/GitHub/clawx-biz
-```
-
-Three synthetic tasks ran successfully across two Gateway starts: community
-and enterprise inherited models, plus an explicit removed community model.
-All six runs returned `ok` using the current model. Both attempts at the removed
-model returned a real loopback HTTP 404 before succeeding through fallback.
-The fixture included a historical automatic enterprise account selection and
-an initially absent main-agent database, exercising native account enrollment
-during startup. Disabled state and payloads remained unchanged.
-
-Between starts, the probe captured a populated receipt through the Biz helper,
-removed the enterprise profile and projected the same key again. Native
-continuation changed the authorization ID while retaining every other binding
-field. The final artifact was
-`clawx-native-cron-upgrade-Sms7jr/result.json`, with `passed`,
-`missingMainDatabaseAtBootstrap` and `enterpriseContinuityVerified` all true.
-
-A focused follow-up also passed:
-
-```sh
-node scripts/test-cron-upgrade.mjs --biz-root D:/GitHub/clawx-biz --reuse C:/Users/70954/clawx-native-cron-upgrade-Sms7jr --auto-continuity
-```
-
-After setting only the synthetic binding's source metadata to `auto`, native
-capture, profile removal/reprojection and continuation retained that source,
-provider and profile while renewing the authorization ID. One further enterprise
-run succeeded; `auto-result.json` records `passed: true`.
-
-These were Doctor-bootstrapped canonical fixtures and actual local inference
-requests. Runs were forced only after observing completed binding recovery.
-They do not establish full old-installer conversion, real enterprise login or
-a packaged application restart. The Biz suite separately passed 37 files /
-317 tests plus `pnpm typecheck` against the matching community checkout.
+These probes used Doctor-prepared fixtures. They established local inference
+after binding recovery. They did not exercise an installer upgrade, a packaged
+app restart or live authentication.
 
 ## Install-lifecycle correction on 2026-11-11
 

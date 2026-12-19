@@ -35,7 +35,7 @@ touchedAreas:
   - README.ja-JP.md
 expectedUserBehavior:
   - Selecting a model affects subsequent turns in just the selected conversation, including its first turn in a new workspace.
-  - Following the Agent uses its current model and retains existing 0.6.1 Agent and enterprise preferences on upgrade.
+  - Following the Agent uses its current model and retains existing 0.6.1 Agent and extension preferences on upgrade.
   - An explicitly selected model survives reopening the conversation. A sibling chat can use a different model in the same workspace or another workspace.
   - Selecting an @Agent shows and edits the receiving Agent's main session model. Removing the mention restores the source session's selection.
 requiredProfiles:
@@ -59,13 +59,13 @@ acceptance:
   - Existing Agent choices and session overrides survive upgrade; historical model usage never becomes a user preference.
   - A failed selection or an in-flight update during navigation cannot apply a model to a different session.
   - A routed model selection reads the exact Gateway destination even when it is absent from the sidebar. A confirmed new destination keeps its choice until its first prompt.
-  - Enterprise reauthentication preserves allowed choices and enforces current policy before dispatch.
+  - Provider reauthentication preserves allowed choices and enforces current policy before dispatch.
 docs:
   required: true
 ---
 
 ## Verification
 
-Exercise two sibling chats, explicit selection and inheritance, an unsent draft, and recovery after a failed write. Verify persisted enterprise preferences using an isolated account policy.
+Exercise two sibling chats, explicit selection and inheritance, an unsent draft, and recovery after a failed write. Verify persisted extension preferences using an isolated account policy.
 
 See [Conversation model selection](../../reference/acp-chat.md#conversation-model-selection).

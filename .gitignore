@@ -81,7 +81,7 @@ src/extensions/_ext-bridge.generated.ts
 # Local playground artifacts
 playground/
 
-# ClawX-biz bridge workspace artifacts
+# Local extension resources
 resources/enterprise-skills/
 resources/openclaw-plugins/skillshub/
 

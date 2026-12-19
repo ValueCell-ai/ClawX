@@ -22,23 +22,23 @@ afterEach(async () => {
 describe('repairUtf8BomJsonFiles', () => {
   it('atomically removes UTF-8 BOMs from top-level JSON files', async () => {
     const directory = await createTestDirectory();
-    const enterprisePath = join(directory, 'enterprise-auth.json');
+    const extensionPath = join(directory, 'extension-auth.json');
     const providerPath = join(directory, 'clawx-providers.json');
-    const enterpriseJson = '{"authGatewayUrl":"https://example.test"}';
+    const extensionJson = '{"authGatewayUrl":"https://example.test"}';
     const providerJson = '{"schemaVersion":1,"providers":{}}';
 
-    await writeFile(enterprisePath, Buffer.concat([UTF8_BOM, Buffer.from(enterpriseJson)]));
+    await writeFile(extensionPath, Buffer.concat([UTF8_BOM, Buffer.from(extensionJson)]));
     await writeFile(providerPath, Buffer.concat([UTF8_BOM, Buffer.from(providerJson)]));
 
     const result = await repairUtf8BomJsonFiles(directory);
 
     expect(result).toEqual({
-      repairedFiles: ['clawx-providers.json', 'enterprise-auth.json'],
+      repairedFiles: ['clawx-providers.json', 'extension-auth.json'],
       failures: [],
     });
-    expect(await readFile(enterprisePath, 'utf8')).toBe(enterpriseJson);
+    expect(await readFile(extensionPath, 'utf8')).toBe(extensionJson);
     expect(await readFile(providerPath, 'utf8')).toBe(providerJson);
-    expect(await readdir(directory)).toEqual(['clawx-providers.json', 'enterprise-auth.json']);
+    expect(await readdir(directory)).toEqual(['clawx-providers.json', 'extension-auth.json']);
   });
 
   it('leaves valid files, nested files, and non-JSON files unchanged', async () => {
@@ -64,7 +64,7 @@ describe('repairUtf8BomJsonFiles', () => {
 
   it('does not rewrite BOM-prefixed content that is still invalid JSON', async () => {
     const directory = await createTestDirectory();
-    const invalidPath = join(directory, 'enterprise-auth.json');
+    const invalidPath = join(directory, 'extension-auth.json');
     const original = Buffer.concat([UTF8_BOM, Buffer.from('{invalid json')]);
     await writeFile(invalidPath, original);
 
@@ -72,8 +72,8 @@ describe('repairUtf8BomJsonFiles', () => {
 
     expect(result.repairedFiles).toEqual([]);
     expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]).toMatchObject({ fileName: 'enterprise-auth.json' });
+    expect(result.failures[0]).toMatchObject({ fileName: 'extension-auth.json' });
     expect(await readFile(invalidPath)).toEqual(original);
-    expect(await readdir(directory)).toEqual(['enterprise-auth.json']);
+    expect(await readdir(directory)).toEqual(['extension-auth.json']);
   });
 });

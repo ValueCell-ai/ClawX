@@ -1,7 +1,7 @@
 import { rendererExtensionRegistry } from '../../../src/extensions/registry';
 
 // Substituted for the generated bridge only in this test's isolated renderer
-// build. No enterprise package, account, or product test hook is needed.
+// build. The fixture needs no installed extension, account or app-specific test hook.
 export function loadExternalRendererExtensions(): void {
   function ExtensionPage() {
     return <div data-testid="extension-route-page">Extension route fixture</div>;
