@@ -39,14 +39,13 @@ requiredProfiles:
   output. Pin and verify the signing tool download.
 - Enable updater publisher checks for signed builds. Keep unsigned previews
   on their own channels and out of signed lifecycle acceptance.
-- Share implementation between community and enterprise releases, but configure
-  credentials independently in their GitHub repositories. Never introduce
-  enterprise credentials or private issuer documents into source control.
+- Use the same signing hooks across all ClawX distribution workflows.
+  Keep credentials and private issuer documents out of source control.
 - Separate offline validation from paid signing and installation acceptance.
   Do not promise that an OV, EV or cloud signature suppresses all SmartScreen
   warnings.
 - Keep public PR descriptions, commit messages, comments, specs, test names and
-  documentation free of references to unrelated private projects, private
+  documentation free of references to private projects, private
   repositories, internal chats and their workspace paths. Describe ClawX and
   public vendor interfaces directly when adapting an internal reference.
 - Run installation acceptance on a disposable Windows runner using one reviewed

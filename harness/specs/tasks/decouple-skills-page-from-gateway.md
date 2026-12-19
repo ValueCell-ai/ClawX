@@ -18,7 +18,6 @@ touchedAreas:
   - clawx-extensions.json
   - package.json
   - pnpm-lock.yaml
-  - playground/clawhub-skillshub-gateway-analysis.md
   - playground/skills-page-decoupling-execution-plan.md
   - README.md
   - README.zh-CN.md
@@ -45,7 +44,7 @@ expectedUserBehavior:
   - Enabling and disabling skills updates openclaw.json without requiring Gateway RPC.
   - Managed skill config writes go through Host API instead of direct Gateway RPC.
   - Community builds do not expose the built-in public ClawHub marketplace.
-  - Enterprise SkillsHub marketplace providers can still plug into the existing capability/search/install routes.
+  - Extension marketplace providers can still plug into the existing capability/search/install routes.
 requiredProfiles:
   - fast
   - comms

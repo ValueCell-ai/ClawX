@@ -46,5 +46,5 @@ and after migration while a conflicting old JSON index remains on disk.
 The eight tests in that file pass.
 
 This is data-migration validation using synthetic legacy records. It does not
-claim a fresh installer-over-0.6.1 acceptance run, enterprise authentication,
+claim a fresh installer-over-0.6.1 acceptance run, live authentication,
 or live message delivery. No additional production-code change was needed.

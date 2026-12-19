@@ -1,6 +1,6 @@
 ---
-id: diagnose-enterprise-gateway-reopen-latency
-title: Diagnose Windows enterprise Gateway reopen latency and repeated startup queries
+id: diagnose-extension-gateway-reopen-latency
+title: Diagnose Windows Gateway reopen latency and repeated startup queries
 scenario: gateway-backend-communication
 taskType: runtime-bridge
 intent: Reduce the packaged Gateway's time to authenticated and usable connections using upstream startup improvements while preserving overwrite upgrades from 0.6.1 and 0.7.1, channel configuration, and database ownership.
@@ -37,14 +37,14 @@ touchedAreas:
   - README.zh-CN.md
   - README.ja-JP.md
   - README.ru-RU.md
-  - harness/reference/windows-enterprise-gateway-reopen-20261124.md
+  - harness/reference/windows-extension-gateway-reopen-20261124.md
   - harness/specs/rules/channel-plugin-migration-guards.md
   - harness/specs/rules/gateway-readiness-policy.md
   - harness/specs/scenarios/gateway-startup-diagnostics.md
-  - harness/specs/tasks/diagnose-enterprise-gateway-reopen-latency.md
+  - harness/specs/tasks/diagnose-extension-gateway-reopen-latency.md
 expectedUserBehavior:
   - After upgrading, a user can click Restart Gateway in Settings with the desktop still open, wait for the status to return to running, and read the conversation they had before the restart.
-  - A returning enterprise user can reopen ClawX and use the managed Gateway with the existing account, agents and sessions.
+  - A returning user can reopen ClawX and use the managed Gateway with the existing account, agents and sessions.
   - A direct upgrade from 0.6.1 retains required migration and permits configured channel plugins to load.
   - An existing 0.7.1 profile can upgrade in place and reopen with its sessions, model, plugin capability decisions and channel accounts.
   - After the first managed Gateway reaches readiness on the new runtime, pending consent runs before a subsequent launch. An unchanged plugin install fingerprint skips the command on later launches.
@@ -86,14 +86,14 @@ acceptance:
   - If plugin activation replaces a model publication during startup of a second Agent, wait for the replacement and apply the native bounded retry before admitting that Agent. Preserve normal failures and verify both Agents remain usable.
   - On real loopback WebSockets, accept the signed desktop handshake response on its originating connection, preserve native and legacy rejection reasons, and deliver ordinary Gateway events only from the current authenticated socket.
   - After each supported upgrade, keep the packaged desktop open and exercise the normal manual Gateway restart action. Record click to old child exit, replacement spawn, authenticated hello, retained history and desktop readiness, with repeated comparable runs and a released-package control. Verify the old and new PIDs, cached channel grants and both Agent databases.
-  - Record the enterprise build, OpenClaw version, Windows profile state and whether each measurement is an upgrade, first observed reopen, or subsequent full app reopen.
+  - Record the host build and extensions, OpenClaw version, Windows profile state and whether each measurement is an upgrade, first observed reopen, or subsequent full app reopen.
   - Measure full app launch to Gateway readiness and start-requested to the final ready event separately. Record launch preparation, child spawn to handshake readiness, connection and Agent admission.
   - Reopen the packaged app repeatedly with the same isolated profile after a clean exit. Check a real Gateway RPC and access to retained fixture data after readiness.
   - Compare a due compile-cache directory inspection with a skipped one under comparable conditions. Repeat a candidate that appears faster and report run order, timings and uncontrolled factors.
   - Adopt a scheduling change only with measured benefit, and verify that required upgrade and plugin work still runs. An inconclusive control remains a diagnostic result.
   - With both legacy WeCom and DingTalk configured, time the first post-upgrade capability consent separately from a subsequent cache hit. Any change to the consent command must retain per-plugin acceptance records, error handling and clean process exit. Compare its elapsed time with the packaged default.
   - With the candidate launcher, verify the packaged Node executable, compatibility preload, embedded environment and original CLI arguments. Exercise the utility-process fallback when the executable cannot start and retain the existing command timeout and completion grace.
-  - Exercise direct upgrade from 0.6.1-biz.1 and two full reopens from the same upgraded profile. Verify the retained session and model, canonical WeCom and DingTalk registrations, upgraded plugin versions, channel accounts and local RPC. Confirm persisted capability consent for both IDs and cache reuse on the final reopen.
+  - Exercise direct upgrade from the 0.6.1 baseline and two full reopens from the same upgraded profile. Verify the retained session and model, canonical WeCom and DingTalk registrations, upgraded plugin versions, channel accounts and local RPC. Confirm persisted capability consent for both IDs and cache reuse on the final reopen.
   - For the observed 61.118-second child start, partition spawn to handshake using non-overlapping wall-clock intervals and compare with warm reopens. Profile the same process and distinguish measured costs from hypotheses about the original slow sample.
   - Capture runtime bootstrap and channel-policy publication in the same reopen of the migrated profile. Record the slow round's inner timings, adjacent controls, worker and main-thread measurements, and any deliberately changed cache condition. Require a measured mechanism and a comparable A/B before changing either path. Preserve channel-policy publication, revocation, rollback, database identity and plugin migration.
   - Test a suspected bottleneck with the same upgraded profile, using uninstrumented control and candidate launches. Preserve the full configuration, ownership checks, plugin migration and final Agent readiness. Record the result of any unsuccessful experiment.
@@ -110,7 +110,7 @@ docs:
   required: true
   reason: The user guides explain when plugin capability consent runs and why the first manual Gateway restart after an upgrade can take longer.
 references:
-  - harness/reference/windows-enterprise-gateway-reopen-20261124.md
+  - harness/reference/windows-extension-gateway-reopen-20261124.md
   - harness/specs/scenarios/gateway-startup-diagnostics.md
   - harness/reference/windows-gateway-restart-latency.md
   - harness/reference/local-061-upgrade-validation.md
@@ -118,7 +118,7 @@ references:
 ---
 
 Use an isolated test profile and a dedicated Gateway port. After the packaged
-enterprise desktop completes the upgrade, click Restart Gateway in Settings
+desktop app with extensions enabled completes the upgrade, click Restart Gateway in Settings
 and time the first and subsequent clicks. Record full desktop reopens in a
 separate series. Preserve the original slow run alongside the later timings.
 

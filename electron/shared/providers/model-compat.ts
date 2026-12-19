@@ -50,7 +50,7 @@ export function applyProviderModelCompatibility(
     }
     if (api === 'openai-completions' && deepSeekFlashAliases.has(model.id.trim().toLowerCase())) {
       const compat = isRecord(model.compat) ? model.compat : {};
-      // The enterprise catalog historically assigned reasoning:false to all unknown IDs.
+      // The legacy provider catalog historically assigned reasoning:false to all unknown IDs.
       // Other custom endpoints opt in by declaring the DeepSeek wire format.
       if (compat.thinkingFormat !== undefined && compat.thinkingFormat !== 'deepseek') continue;
       if (providerKey !== 'custom-enterpri' && (compat.thinkingFormat !== 'deepseek' || model.reasoning === false)) continue;

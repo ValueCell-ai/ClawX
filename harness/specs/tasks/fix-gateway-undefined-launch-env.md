@@ -3,7 +3,7 @@ id: fix-gateway-undefined-launch-env
 title: Start the Gateway when optional migration environment values are absent
 scenario: gateway-backend-communication
 taskType: runtime-bridge
-intent: Fix the Electron utility-process env conversion failure reproduced from the enterprise Windows upgrade report when no cron inference migration manifest is produced.
+intent: Fix the Electron utility-process env conversion failure reproduced from the Windows upgrade report when no cron inference migration manifest is produced.
 touchedAreas:
   - electron/gateway/config-sync.ts
   - electron/gateway/config-sync-env.ts

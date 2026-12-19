@@ -71,7 +71,7 @@ function generateMainBridge(manifest) {
 
   installedExts.forEach((id, i) => {
     const pkg = resolvePackageName(id);
-    const subpath = id.slice(pkg.length + 1); // e.g. "enterprise-auth"
+    const subpath = id.slice(pkg.length + 1); // e.g. "example-auth"
     const importPath = subpath ? `${pkg}/${subpath}` : pkg;
     const factoryName = `ext${i}`;
     lines.push(`import { ${guessFactoryExport(subpath || id)} as ${factoryName} } from '${importPath}';`);
@@ -129,9 +129,7 @@ function generateRendererBridge(manifest) {
 }
 
 function guessFactoryExport(subpath) {
-  // "enterprise-auth" → "createEnterpriseAuthExtension"
-  // "enterprise-ui"   → "createEnterpriseUIExtension"
-  // "skillshub-marketplace" → "createSkillshubMarketplaceExtension"
+  // "example-auth" → "createExampleAuthExtension"
   const camel = subpath
     .replace(/[^a-zA-Z0-9]+(.)/g, (_, c) => c.toUpperCase())
     .replace(/^./, (c) => c.toUpperCase());

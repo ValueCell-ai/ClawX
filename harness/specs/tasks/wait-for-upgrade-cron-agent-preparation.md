@@ -32,7 +32,7 @@ acceptance:
   - Consult the current Gateway agent preparation owner from the detached cron startup callback.
   - Resume migration with fresh task and account evidence after the owning agent becomes ready.
   - Retain native authorization and compare-and-swap checks. A terminated or failed preparation affects only that agent's tasks.
-  - Verify both community and secondary enterprise tasks using the synthetic native upgrade and loopback inference probe.
+  - Verify tasks on both the primary and secondary agents using the synthetic native upgrade and loopback inference probe.
 docs:
   required: true
   paths:
