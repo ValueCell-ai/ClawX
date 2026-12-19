@@ -1,4 +1,5 @@
 import type { ElectronApplication } from '@playwright/test';
+import type { SessionTurnTimingCandidate } from '../../shared/host-api/contract';
 import { showTooltip } from './fixtures/floating-ui';
 import {
   closeElectronApp,
@@ -89,11 +90,7 @@ async function installAcpChatMocks(
 async function installAcpLoadReplayMock(
   app: ElectronApplication,
   updates: AcpSessionUpdate[],
-  timings: Array<{
-    normalizedUserText: string;
-    userOccurrenceFromTail: number;
-    durationMs: number;
-  }> = [],
+  timings: SessionTurnTimingCandidate[] = [],
 ) {
   await app.evaluate(async ({ app: _app }, payload) => {
     const { ipcMain } = process.mainModule!.require('electron') as typeof import('electron');
@@ -1098,6 +1095,7 @@ test.describe('ClawX ACP inline timeline', () => {
         normalizedUserText: 'Measure this historical turn',
         userOccurrenceFromTail: 1,
         durationMs: 280_564,
+        completedAtMs: Date.parse('2026-08-27T08:56:54.103Z'),
       }]);
 
       const page = await openChat(app, MAIN_SESSION_KEY);
@@ -1111,6 +1109,20 @@ test.describe('ClawX ACP inline timeline', () => {
       const toggle = turn.getByRole('button', { name: 'Took 4 min 40 sec', exact: true });
       await expect(reply).toBeVisible();
       await expect(duration).toHaveText('Took 4 min 40 sec');
+      const replyTime = turn.getByTestId('acp-turn-reply-time');
+      await expect(replyTime).toHaveAttribute('datetime', '2026-08-27T08:56:54.103Z');
+      const copy = turn.getByTestId('acp-assistant-copy');
+      const footerVisibility = () => Promise.all([copy, replyTime].map(locator =>
+        locator.evaluate(el => el.checkVisibility({ opacityProperty: true })),
+      ));
+      await page.mouse.move(0, 0);
+      await expect.poll(footerVisibility).toEqual([false, false]);
+      await reply.hover();
+      await expect.poll(footerVisibility).toEqual([true, true]);
+      await page.mouse.move(0, 0);
+      await expect.poll(footerVisibility).toEqual([false, false]);
+      await copy.focus();
+      await expect.poll(footerVisibility).toEqual([true, true]);
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(process).toHaveCount(0);
       await expect(progress).toHaveCount(0);
@@ -1129,6 +1141,7 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await expect(turn).toHaveAttribute('data-process-transition-ran', 'true');
       await expect(process.getByText('I will read the activity log.', { exact: true })).toBeVisible();
+      await expect(replyTime).toHaveCount(1);
       await expect(process.getByTestId('acp-tool-call-card')).toBeVisible();
       await expect(process.getByTestId('acp-thought-block')).toContainText('Reviewing the last tool result.');
       const thoughtToggle = thought.getByRole('button', { name: 'Thought', exact: true });
@@ -1175,6 +1188,9 @@ test.describe('ClawX ACP inline timeline', () => {
       await expect(process).toHaveCount(0);
       await page.setViewportSize({ width: 720, height: 800 });
       await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await reply.hover();
+      await expect.poll(footerVisibility).toEqual([true, true]);
+      await expect(replyTime).toHaveAttribute('datetime', '2026-08-27T08:56:54.103Z');
       await expect(thoughtToggle).toHaveAttribute('aria-expanded', 'false');
       await thoughtToggle.click();
       await expect(thoughtDetails).toBeVisible();

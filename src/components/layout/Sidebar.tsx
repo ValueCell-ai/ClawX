@@ -718,7 +718,11 @@ export function Sidebar() {
       {/* Top Header Toggle */}
       <div
         data-testid="sidebar-brand-header"
-        className={cn('flex h-14 shrink-0 items-center px-3 py-2', sidebarCollapsed ? 'justify-center' : 'justify-between')}
+        className={cn(
+          'flex shrink-0 items-center px-3 pb-2',
+          window.electron?.platform === 'win32' ? 'drag-region h-[4.25rem] pt-5' : 'h-14 pt-2',
+          sidebarCollapsed ? 'justify-center' : 'justify-between',
+        )}
       >
         {!sidebarCollapsed && (
           <div role="img" aria-label="ClawX" data-testid="sidebar-brand" className="flex min-w-0 items-center gap-[9px] overflow-hidden pl-1.5 text-foreground">

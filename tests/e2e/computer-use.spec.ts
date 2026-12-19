@@ -1,4 +1,5 @@
 import { navigateToSection } from './fixtures/navigation';
+import { showTooltip } from './fixtures/floating-ui';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, installIpcMocks, test } from './fixtures/electron';
 
@@ -86,7 +87,11 @@ test('Computer Use is default off and only the explicit button requests permissi
   await expect(page.getByTestId('computer-use-accessibility')).toHaveText('Granted');
   await expect(page.getByTestId('computer-use-screen-recording')).toHaveText('Granted');
   await expect(page.getByTestId('computer-use-runtime')).toContainText(/running|运行|実行中|работает/);
-  await expect(settingsPage.getByRole('button', { name: 'Start a task with /computer-use' })).toBeVisible();
+  const startTask = settingsPage.getByRole('button', { name: 'Start task', exact: true });
+  await startTask.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Start a task with /computer-use');
+  await startTask.press('Escape');
+  await expect(page.getByRole('tooltip')).toBeHidden();
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await expect(settingsPage.getByTestId('computer-use-start-task')).toHaveCount(0);
@@ -115,7 +120,11 @@ test('running Computer Use opens an editable task with the skill and keeps the d
   await navigateToSection(page, 'computer-use');
   await page.getByTestId('computer-use-toggle').click();
   await page.getByTestId('computer-use-request-permissions').click();
-  await page.getByTestId('computer-use-start-task').click();
+  await page.setViewportSize({ width: 720, height: 800 });
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  const startTask = page.getByTestId('computer-use-start-task');
+  await showTooltip(startTask, page.getByRole('tooltip', { name: 'Start a task with /computer-use' }));
+  await startTask.click();
   await expect(input.getByTestId('chat-composer-skill-token')).toHaveText('/computer-use');
   await expect(input).toHaveText('/computer-use Inspect the desktop');
   await expect(input).toBeFocused();

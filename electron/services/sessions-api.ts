@@ -187,6 +187,7 @@ function extractTranscriptTurnTimings(records: TranscriptMessageRecord[]): Sessi
       normalizedUserText: turn.normalizedUserText,
       userOccurrenceFromTail,
       durationMs: turn.completedAt - turn.startedAt,
+      completedAtMs: turn.completedAt,
     };
   }
   return candidates.filter((candidate): candidate is SessionTurnTimingCandidate => candidate != null);

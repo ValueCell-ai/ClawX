@@ -270,11 +270,13 @@ describe('sessions API workspace summaries', () => {
           normalizedUserText: 'Repeat this',
           userOccurrenceFromTail: 2,
           durationMs: 5_000,
+          completedAtMs: Date.parse('2026-07-22T10:00:05.000Z'),
         },
         {
           normalizedUserText: 'Repeat this',
           userOccurrenceFromTail: 1,
           durationMs: 4_000,
+          completedAtMs: Date.parse('2026-07-22T10:01:04.000Z'),
         },
       ],
     });
@@ -332,6 +334,7 @@ describe('sessions API workspace summaries', () => {
         normalizedUserText: 'Explain SolidWorks file versioning',
         userOccurrenceFromTail: 1,
         durationMs: 280_564,
+        completedAtMs: Date.parse('2026-08-27T08:56:54.103Z'),
       }],
     });
   });
@@ -348,8 +351,8 @@ describe('sessions API workspace summaries', () => {
     await expect(createSessionsApi().turnTimings({ sessionKey: 'agent:main:session-real-user-timing' })).resolves.toEqual({
       success: true,
       timings: [
-        { normalizedUserText: text, userOccurrenceFromTail: 2, durationMs: 5_000 },
-        { normalizedUserText: text, userOccurrenceFromTail: 1, durationMs: 3_000 },
+        { normalizedUserText: text, userOccurrenceFromTail: 2, durationMs: 5_000, completedAtMs: Date.parse('2026-11-12T10:00:05Z') },
+        { normalizedUserText: text, userOccurrenceFromTail: 1, durationMs: 3_000, completedAtMs: Date.parse('2026-11-12T10:00:13Z') },
       ],
     });
   });
@@ -363,7 +366,10 @@ describe('sessions API workspace summaries', () => {
     const { createSessionsApi } = await import('@electron/services/sessions-api');
     await expect(createSessionsApi().turnTimings({ sessionKey: 'agent:main:session-hidden-output-timing' })).resolves.toEqual({
       success: true,
-      timings: [{ normalizedUserText: 'Inspect the result', userOccurrenceFromTail: 1, durationMs: 5_000 }],
+      timings: [{
+        normalizedUserText: 'Inspect the result', userOccurrenceFromTail: 1, durationMs: 5_000,
+        completedAtMs: Date.parse('2026-11-12T10:00:05Z'),
+      }],
     });
   });
 
@@ -405,6 +411,7 @@ describe('sessions API workspace summaries', () => {
         normalizedUserText: 'Fallback',
         userOccurrenceFromTail: 1,
         durationMs: 2_500,
+        completedAtMs: 2_000_000_003_500,
       }],
     });
   });

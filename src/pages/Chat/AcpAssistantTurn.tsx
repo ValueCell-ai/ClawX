@@ -180,6 +180,7 @@ export function AcpAssistantTurn({
 }) {
   const [processExpanded, setProcessExpanded] = useState(false);
   const clipboardText = useMemo(() => assistantTurnClipboardText(group), [group]);
+  const completedAtMs = !isStreaming && timing?.status === 'complete' ? timing.completedAtMs : undefined;
   const concise = useMemo(
     () => collapseProcess
       ? conciseAssistantTurn(group.items, timing?.status)
@@ -307,7 +308,7 @@ export function AcpAssistantTurn({
         </div>
       )}
 
-      {clipboardText.length > 0 && <AcpAssistantHoverBar text={clipboardText} />}
+      <AcpAssistantHoverBar text={clipboardText} completedAtMs={completedAtMs} />
     </div>
   );
 }

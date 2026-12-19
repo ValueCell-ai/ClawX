@@ -1475,6 +1475,7 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
     }
     try {
       const promptResult = await hostApi.chat.sendAcpPrompt(payload);
+      const completedAtMs = Date.now();
       let replayResult: AcpChatOperationResult | null = null;
       let replayTimeline: AcpTimelineSnapshot | null = null;
       const afterPrompt = get();
@@ -1537,7 +1538,8 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
       nextTurnTimings[settledUserMessageId] = {
         source: 'live',
         status: 'complete',
-        durationMs: Math.max(0, Date.now() - startedAtMs),
+        durationMs: Math.max(0, completedAtMs - startedAtMs),
+        completedAtMs,
       };
       set({
         sending: false,

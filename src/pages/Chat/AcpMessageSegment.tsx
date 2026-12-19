@@ -142,7 +142,7 @@ export function clipboardTextForParts(parts: RenderPart[]): string {
     .join('\n\n');
 }
 
-export function AcpAssistantHoverBar({ text }: { text: string }) {
+function AcpAssistantCopyButton({ text }: { text: string }) {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = useState(false);
 
@@ -164,7 +164,7 @@ export function AcpAssistantHoverBar({ text }: { text: string }) {
       aria-label={label}
       title={label}
       onClick={() => void copyContent()}
-      className="-my-1 size-6 text-muted-foreground opacity-0 transition duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+      className="-my-1 size-6 text-muted-foreground"
     >
       {copied ? (
         <Check className="size-3 text-green-700 dark:text-green-400" aria-hidden="true" />
@@ -174,6 +174,32 @@ export function AcpAssistantHoverBar({ text }: { text: string }) {
     </Button>
   );
 }
+
+export const AcpAssistantHoverBar = memo(function AcpAssistantHoverBar({
+  text,
+  completedAtMs,
+}: {
+  text: string;
+  completedAtMs?: number;
+}) {
+  const { i18n } = useTranslation('chat');
+  const date = completedAtMs != null && completedAtMs > 0 ? new Date(completedAtMs) : null;
+  const hasTime = date && Number.isFinite(date.getTime());
+  if (!text && !hasTime) return null;
+
+  return (
+    <div className="flex max-w-full items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+      {text && <AcpAssistantCopyButton text={text} />}
+      {hasTime && (
+        <time data-testid="acp-turn-reply-time" dateTime={date.toISOString()} className="text-meta font-normal text-muted-foreground">
+          {date.toLocaleString(i18n.language, {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+          })}
+        </time>
+      )}
+    </div>
+  );
+});
 
 export const AcpRenderPart = memo(function AcpRenderPart({
   part,

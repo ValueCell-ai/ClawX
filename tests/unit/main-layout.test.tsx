@@ -21,15 +21,15 @@ describe('MainLayout platform layout', () => {
     expect(screen.getByTestId('mac-main-drag-region')).toHaveClass('drag-region');
   });
 
-  it('keeps a top titlebar column shell on Windows', () => {
+  it('keeps the Windows title bar above the content and outside the full-height sidebar', () => {
     window.electron.platform = 'win32';
 
     render(<MainLayout />);
 
-    const layout = screen.getByTestId('main-layout');
-    expect(layout).toHaveClass('flex-col');
-    expect(layout).toHaveClass('bg-surface-sidebar');
-    expect(screen.getByTestId('main-content')).not.toHaveClass('border-t');
+    const content = screen.getByTestId('main-content');
+    expect(content.previousElementSibling).toBe(screen.getByTestId('titlebar'));
+    expect(content.parentElement).not.toContainElement(screen.getByTestId('sidebar'));
+    expect(content).not.toHaveClass('border-t');
     expect(screen.queryByTestId('mac-main-drag-region')).not.toBeInTheDocument();
   });
 });

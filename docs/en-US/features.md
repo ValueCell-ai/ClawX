@@ -14,6 +14,8 @@ ClawX shows your messages as typed. Replies stream in Markdown with tables, code
 
 Skills inserted from the composer appear as `/skill-name` cards. Click a card to open the preview sidebar and read that skill's `SKILL.md`.
 
+Hover over a reply or focus a control within it to see the local date and time it finished next to the copy button, when available.
+
 Under **Settings → General → Reply display**, **Concise** is the default. It can fold useful content along with the activity up to the last tool call. Select the elapsed time to see the full sequence. **Detailed** keeps the process inline and groups consecutive calls. Select a tool to inspect its input and output. Open a subagent from the parent chat for a read-only view of its progress.
 
 Hover over the ring next to the model to see the percentage of context used and the token counts. It appears when ACP supplies valid usage. After a model switch, ClawX uses the assistant’s updated context limit until the next `usage_update`.

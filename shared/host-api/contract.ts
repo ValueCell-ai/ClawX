@@ -794,6 +794,7 @@ export type SessionTurnTimingCandidate = {
   normalizedUserText: string;
   userOccurrenceFromTail: number;
   durationMs: number;
+  completedAtMs?: number;
 };
 export type SessionTurnTimingsResult = OptionalHostSuccess & {
   timings?: SessionTurnTimingCandidate[];

@@ -657,7 +657,7 @@ describe('ACP Chat store', () => {
     prompt.resolve({ success: true, generation: 1 });
     await expect(sending).resolves.toBe(true);
     expect(useAcpChatSessionStore.getState().turnTimingsByUserMessageId).toEqual({
-      'user-live': { source: 'live', status: 'complete', durationMs: 3_600 },
+      'user-live': { source: 'live', status: 'complete', durationMs: 3_600, completedAtMs: 4_600 },
     });
     now.mockRestore();
   });
@@ -671,6 +671,7 @@ describe('ACP Chat store', () => {
         normalizedUserText: 'Keep this duration stable',
         userOccurrenceFromTail: 1,
         durationMs: 2_400,
+        completedAtMs: 3_400,
       }],
     });
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
@@ -696,6 +697,7 @@ describe('ACP Chat store', () => {
       source: 'transcript',
       status: 'complete',
       durationMs: 2_400,
+      completedAtMs: 3_400,
     }));
     expect(hostApiMock.sessionTurnTimings).toHaveBeenCalledWith({
       sessionKey: 'agent:pi:s1',

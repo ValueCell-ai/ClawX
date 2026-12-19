@@ -592,9 +592,10 @@ describe('ACP chat timeline components', () => {
     expect(streamingMessageSegmentIds(state, true).size).toBe(0);
   });
 
-  it('shows a fixed whole-turn duration on the ACP-replayed assistant turn', () => {
+  it('shows one local completion time after the copy action for a multi-part reply', () => {
+    const completed = new Date(2026, 6, 22, 13, 42);
     const state = snapshot({
-      itemOrder: ['user-a:0', 'assistant-a:0'],
+      itemOrder: ['user-a:0', 'assistant-a:0', 'assistant-a:1'],
       itemsById: {
         'user-a:0': {
           kind: 'message-segment', id: 'user-a:0', role: 'user', messageId: 'user-a', segmentIndex: 0,
@@ -604,16 +605,27 @@ describe('ACP chat timeline components', () => {
           kind: 'message-segment', id: 'assistant-a:0', role: 'assistant', messageId: 'assistant-a', segmentIndex: 0,
           parts: [{ kind: 'markdown', text: 'Measured' }],
         },
+        'assistant-a:1': {
+          kind: 'message-segment', id: 'assistant-a:1', role: 'assistant', messageId: 'assistant-a', segmentIndex: 1,
+          parts: [{ kind: 'markdown', text: 'Final result' }],
+        },
       },
     });
 
-    render(<AcpTimeline
-      snapshot={state}
-      turnTimingsByUserMessageId={{
-        'user-a': { source: 'transcript', status: 'complete', durationMs: 6_400 },
-      }}
-    />);
+    const timing = { source: 'transcript', status: 'complete', durationMs: 6_400 } as const;
+    const timings = { 'user-a': { ...timing, completedAtMs: completed.getTime() } };
+    const { rerender } = render(<AcpTimeline snapshot={state} turnTimingsByUserMessageId={timings} isStreaming />);
+    expect(screen.queryByTestId('acp-turn-reply-time')).not.toBeInTheDocument();
 
+    rerender(<AcpTimeline snapshot={state} turnTimingsByUserMessageId={timings} />);
+    expect(screen.getByTestId('acp-turn-duration')).toHaveTextContent('Took 6 sec');
+    const replyTime = screen.getByTestId('acp-turn-reply-time');
+    expect(replyTime).toHaveAttribute('datetime', completed.toISOString());
+    expect(replyTime).toHaveTextContent(/01:42 PM/i);
+    expect(screen.getByTestId('acp-assistant-copy').nextElementSibling).toBe(replyTime);
+
+    rerender(<AcpTimeline snapshot={state} turnTimingsByUserMessageId={{ 'user-a': timing }} />);
+    expect(screen.queryByTestId('acp-turn-reply-time')).not.toBeInTheDocument();
     expect(screen.getByTestId('acp-turn-duration')).toHaveTextContent('Took 6 sec');
   });
 
@@ -715,12 +727,13 @@ describe('ACP chat timeline components', () => {
     render(<AcpTimeline
       snapshot={state}
       turnTimingsByUserMessageId={{
-        'user-a': { source: 'transcript', status: 'complete', durationMs: 83_600 },
+        'user-a': { source: 'transcript', status: 'complete', durationMs: 83_600, completedAtMs: new Date(2026, 6, 22, 13, 42).getTime() },
         'user-b': { source: 'live', status: 'running', startedAtMs: 600 },
       }}
     />);
 
     expect(screen.getByText('用时 1 分钟 23 秒')).toBeVisible();
+    expect(screen.getByTestId('acp-turn-reply-time')).toHaveTextContent('13:42');
     expect(screen.getByText('已处理 19 秒')).toBeVisible();
     vi.useRealTimers();
   });

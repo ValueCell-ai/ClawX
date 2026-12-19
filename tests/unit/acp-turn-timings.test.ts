@@ -39,13 +39,13 @@ describe('ACP historical turn timing alignment', () => {
     ]);
 
     expect(alignHistoricalTurnTimings(snapshot, [
-      timing('Repeat this', 2, 5_000),
+      { ...timing('Repeat this', 2, 5_000), completedAtMs: 1_800_000_005_000 },
       timing('Different prompt', 1, 2_500),
-      timing('Repeat this', 1, 4_000),
+      { ...timing('Repeat this', 1, 4_000), completedAtMs: 1_800_000_034_000 },
     ])).toEqual({
-      'user-old': { source: 'transcript', status: 'complete', durationMs: 5_000 },
+      'user-old': { source: 'transcript', status: 'complete', durationMs: 5_000, completedAtMs: 1_800_000_005_000 },
       'user-other': { source: 'transcript', status: 'complete', durationMs: 2_500 },
-      'user-new': { source: 'transcript', status: 'complete', durationMs: 4_000 },
+      'user-new': { source: 'transcript', status: 'complete', durationMs: 4_000, completedAtMs: 1_800_000_034_000 },
     });
   });
 

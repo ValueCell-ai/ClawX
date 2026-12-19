@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowUpRight, Monitor, PersonStanding } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/ui/tooltip';
 import { useNewChatAction } from '@/components/layout/use-new-chat-action';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
 import computerUseHeaderIllustration from '@/assets/illustrations/computer-use-header.webp';
@@ -111,11 +112,23 @@ export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
                         onClick={() => void run(hostApi.computerUse.retry)}>{t('computerUse.retry')}</Button>
                     )}
                     {runtimeState === 'running' && (
-                      <Button variant="outline" size="sm" className="h-auto min-h-9 gap-1.5 whitespace-normal" disabled={busy}
-                        onClick={startComputerTask} data-testid="computer-use-start-task">
-                        {t('computerUse.startTask')}
-                        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="link"
+                            className="h-auto min-h-6 gap-1 whitespace-normal p-0 text-muted-foreground hover:text-primary"
+                            disabled={busy}
+                            onClick={startComputerTask}
+                            data-testid="computer-use-start-task"
+                          >
+                            {t('computerUse.startTask')}
+                            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipPortal>
+                          <TooltipContent>{t('computerUse.startTaskHint')}</TooltipContent>
+                        </TooltipPortal>
+                      </Tooltip>
                     )}
                   </div>
                   {status && failure === 'status' && <p role="status" className="text-meta text-muted-foreground">{t('computerUse.statusError')}</p>}
