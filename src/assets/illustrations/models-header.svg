@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="face" x2="60%" y2="100%">
+      <stop stop-color="#f2f4f9"/>
+      <stop offset="1" stop-color="#e1e6f0"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dy="1" dx="0" stdDeviation="1.6" flood-color="#64738a" flood-opacity=".24"/>
+    </filter>
+    <path id="layer" d="M21 5.5 Q24 4 27 5.5 L43 13.5 Q46 15 43 16.5
+                        L27 24.5 Q24 26 21 24.5 L5 16.5 Q2 15 5 13.5Z"/>
+  </defs>
+  <g stroke="#919fb4" stroke-width=".65" filter="url(#shadow)">
+    <use href="#layer" y="18" fill="#d1d9e7"/>
+    <use href="#layer" y="9" fill="#dce2ed"/>
+    <use href="#layer" fill="url(#face)"/>
+  </g>
+</svg>

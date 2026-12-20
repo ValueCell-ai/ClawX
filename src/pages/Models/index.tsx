@@ -15,7 +15,7 @@ import { AsrSettings } from '@/components/settings/AsrSettings';
 import { FeedbackState } from '@/components/common/FeedbackState';
 import { ModelPicker } from '@/components/common/ModelPicker';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import modelsHeaderIllustration from '@/assets/illustrations/models-header.webp';
+import modelsHeaderIllustration from '@/assets/illustrations/models-header.svg';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   createUsageMillionsFormatter,

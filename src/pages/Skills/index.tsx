@@ -16,7 +16,7 @@ import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ListEmptyState } from '@/components/common/ListEmptyState';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import skillsHeaderIllustration from '@/assets/illustrations/skills-header.webp';
+import skillsHeaderIllustration from '@/assets/illustrations/skills-header.svg';
 import { cn } from '@/lib/utils';
 import { hostApi } from '@/lib/host-api';
 import { isGatewayStopped } from '@/lib/gateway-status';
