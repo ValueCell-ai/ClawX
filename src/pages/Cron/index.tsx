@@ -44,7 +44,7 @@ import { useChatStore } from '@/stores/chat';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ListEmptyState } from '@/components/common/ListEmptyState';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import cronHeaderIllustration from '@/assets/illustrations/cron-header.webp';
+import cronHeaderIllustration from '@/assets/illustrations/cron-header.svg';
 import { cn } from '@/lib/utils';
 import { fetchQuickAccessSkills } from '@/lib/quick-access-skills';
 import { toast } from 'sonner';

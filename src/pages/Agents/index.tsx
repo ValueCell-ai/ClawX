@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ModelIcon } from '@/components/common/ModelIcon';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import agentsHeaderIllustration from '@/assets/illustrations/agents-header.webp';
+import agentsHeaderIllustration from '@/assets/illustrations/agents-header.svg';
 import { ChannelLogo } from '@/components/channels/ChannelLogo';
 import { useAgentsStore } from '@/stores/agents';
 import { useGatewayStore } from '@/stores/gateway';

@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/ui/tooltip';
 import { useNewChatAction } from '@/components/layout/use-new-chat-action';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import computerUseHeaderIllustration from '@/assets/illustrations/computer-use-header.webp';
+import computerUseHeaderIllustration from '@/assets/illustrations/computer-use-header.svg';
 
 export function ComputerUse({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation(['common', 'settings']);

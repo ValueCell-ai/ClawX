@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import channelsHeaderIllustration from '@/assets/illustrations/channels-header.webp';
+import channelsHeaderIllustration from '@/assets/illustrations/channels-header.svg';
 import {
   hostApi,
   type ChannelAccountsResult,

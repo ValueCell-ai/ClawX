@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ManagementPageHeader } from '@/components/layout/ManagementPageHeader';
-import settingsHeaderIllustration from '@/assets/illustrations/settings-header.webp';
+import settingsHeaderIllustration from '@/assets/illustrations/settings-header.svg';
 import { SettingsPreferences } from './Preferences';
 
 const categories = [
