@@ -156,6 +156,7 @@ it is listed. Inheritance remains implicit: no Follow Agent action is exposed,
 and displaying an inherited model does not create an override. Selecting that
 concrete model explicitly pins it to the destination conversation.
 Conversation thinking choices use the destination session projection and the configured model catalog for drafts. See [session thinking levels](../tasks/session-thinking-level.md).
+For [GPT-6.2 and GPT-6.3 Astra](../tasks/astra-qwen-thinking.md), new and upgraded OpenAI-compatible providers must expose the same Responses thinking levels without a stale Chat Completions effort overriding the selection. Enterprise Qwen4-Max must retain its OpenAI transport and send its selected native effort, including when switching from Ultra to off.
 
 See [Conversation model selection](../../reference/acp-chat.md#conversation-model-selection).
 

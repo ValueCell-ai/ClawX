@@ -154,7 +154,9 @@ Gatewayの存活判定はElectron Mainが行います。WebSocket pongは有用�
 
 ### モデルの互換性
 
-設定済みの OpenAI 互換プロバイダーでは、ClawX は `gpt-6.2-astra` を Responses 推論モデルとして扱い、low から max までの思考の強度を提供します。
+設定済みの OpenAI 互換プロバイダーでは、ClawX は `gpt-6.2-astra` と `gpt-6.3-astra` に Responses API を使用します。思考の強度は low から max まで選べます。
+
+企業版の OpenAI 互換サービスでは、`qwen4-max` の思考の強度をオフ、低、高（既定）、非常に高いから選べます。OpenClaw の Ultra モードでは、このモデルの最高レベル `xhigh` を使用します。
 
 企業向けの DeepSeek V4.1 Flash（`-1017` を含む）では、「オフ」を選ぶと思考を無効にする指示がリクエストに含まれます。通常の有効な段階は `high`、`xhigh` と `max` はどちらも `max` として送信されます。
 

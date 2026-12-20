@@ -154,7 +154,9 @@ Gateway liveness is decided in Electron Main. WebSocket pong frames are useful t
 
 ### Model compatibility
 
-For configured OpenAI-compatible providers, ClawX recognizes `gpt-6.2-astra` as a Responses reasoning model and supplies its low through max effort levels.
+For configured OpenAI-compatible providers, ClawX uses the Responses API for `gpt-6.2-astra` and `gpt-6.3-astra` and offers thinking levels from low through max.
+
+On enterprise OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
 
 For enterprise DeepSeek V4.1 Flash (including the `-1017` model), **Off** explicitly disables thinking on the request. Ordinary enabled levels send `high`, while `xhigh` and `max` send `max`.
 
