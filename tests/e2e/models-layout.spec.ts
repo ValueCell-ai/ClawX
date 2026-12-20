@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { I18N_RESOURCES } from '../../shared/i18n/resources';
 import type { Locator } from '@playwright/test';
 import { navigateToSection } from './fixtures/navigation';
@@ -14,26 +16,34 @@ function scrollFadeDepth(list: Locator) {
   return list.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--clawx-scroll-fade-depth')));
 }
 
-test('keeps usage filters available when the selected time window is empty', async ({ launchElectronApp }) => {
+test('keeps usage filters available when the selected time window is empty', async ({ launchElectronApp, homeDir }) => {
+  // Exercise the built worker through the real host service, with a test-scoped transcript.
+  const sessions = join(homeDir, '.openclaw/agents/main/sessions');
+  await mkdir(sessions, { recursive: true });
+  await writeFile(join(sessions, 'old-usage.jsonl'), JSON.stringify({
+    timestamp: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
+    message: { role: 'assistant', model: 'older-model', provider: 'Test', usage: { input: 10, output: 5 } },
+  }));
   const app = await launchElectronApp({ skipSetup: true });
   const key = (module: string, action: string, payload: unknown = null) => stableKey([module, action, payload]);
   try {
     await installIpcMocks(app, {
+      recordHostInvocations: true,
       gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 },
       hostApi: {
         [key('settings', 'getAll')]: { language: 'en', setupComplete: true, theme: 'light' },
-        [key('usage', 'recentTokenHistory', { limit: undefined })]: [{
-          sessionId: 'old-usage', timestamp: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(), model: 'older-model', provider: 'Test', agentId: 'main',
-          inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 15, content: 'Recorded output',
-        }],
       },
     });
     const page = await getStableWindow(app);
     await page.reload();
     await navigateToSection(page, 'models');
+    const usageRequests = async () => (await getRecordedHostInvocations(app))
+      .filter(call => call.module === 'usage' && call.action === 'recentTokenHistory');
+    expect(await usageRequests()).toHaveLength(0);
     await page.getByTestId('models-tab-usage').click();
     const labels = I18N_RESOURCES.en.dashboard.recentTokenHistory;
     await expect(page.getByText(labels.emptyForWindow)).toBeVisible();
+    expect(await usageRequests()).toHaveLength(1);
     await page.getByRole('button', { name: labels.viewLast30Days, exact: true }).click();
     await expect(page.getByRole('button', { name: labels.last30Days, exact: true })).toHaveAttribute('aria-pressed', 'true');
     const table = page.getByTestId('token-usage-table');

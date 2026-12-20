@@ -83,7 +83,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
   const [selectedUsageEntry, setSelectedUsageEntry] = useState<UsageHistoryEntry | null>(null);
   const [usageContentOpen, setUsageContentOpen] = useState(false);
   const usageTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [usageRefreshNonce, setUsageRefreshNonce] = useState(0);
+  const usageActive = isGatewayRunning && selectedManagementTab === 'usage';
 
   type FetchState = {
     status: 'idle' | 'loading' | 'done';
@@ -110,7 +110,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
         case 'failed':
           return { ...state, status: 'done' };
         case 'reset':
-          return { status: 'idle', data: [], stableData: [] };
+          return state.status === 'idle' ? state : { status: 'idle', data: [], stableData: [] };
         default:
           return state;
       }
@@ -118,115 +118,85 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
     { status: 'idle' as const, data: [] as UsageHistoryEntry[], stableData: [] as UsageHistoryEntry[] },
   );
 
-  const usageFetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const usageFetchGenerationRef = useRef(0);
-  const usageFetchStatusRef = useRef<FetchState['status']>('idle');
-
-  useEffect(() => {
-    usageFetchStatusRef.current = fetchState.status;
-  }, [fetchState.status]);
-
   useEffect(() => {
     setSelectedManagementTab(requestedManagementTab);
   }, [requestedManagementTab]);
 
   useEffect(() => {
-    if (!isGatewayRunning) {
-      return;
-    }
-
-    const requestRefresh = () => {
-      if (usageFetchStatusRef.current === 'loading') return;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      setUsageRefreshNonce((value) => value + 1);
-    };
-
-    const intervalId = window.setInterval(requestRefresh, USAGE_AUTO_REFRESH_INTERVAL_MS);
-    const handleFocus = () => {
-      requestRefresh();
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        requestRefresh();
-      }
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [isGatewayRunning]);
-
-  useEffect(() => {
-    if (usageFetchTimerRef.current) {
-      clearTimeout(usageFetchTimerRef.current);
-      usageFetchTimerRef.current = null;
-    }
-
-    if (!isGatewayRunning) {
+    if (!usageActive) {
       dispatchFetch({ type: 'reset' });
       return;
     }
 
-    dispatchFetch({ type: 'start' });
-    const generation = usageFetchGenerationRef.current + 1;
-    usageFetchGenerationRef.current = generation;
+    let disposed = false;
+    let pending: symbol | undefined;
+    let retry: number | undefined;
+    let timeout: number | undefined;
 
-    // Safety timeout: if the fetch cycle hasn't resolved after 30 s,
-    // force-resolve to "done" with empty data to avoid an infinite spinner.
-    const safetyTimeout = setTimeout(() => {
-      if (usageFetchGenerationRef.current !== generation) return;
-      dispatchFetch({ type: 'failed' });
-    }, 30_000);
+    function stopRefresh() {
+      pending = undefined;
+      window.clearTimeout(retry);
+      window.clearTimeout(timeout);
+    }
 
-    const fetchUsageHistoryWithRetry = async (attempt: number) => {
+    async function fetchHistory(request: symbol, attempt: number) {
+      let data: UsageHistoryEntry[] | undefined;
       try {
         const entries = await hostApi.usage.recentTokenHistory();
-        if (usageFetchGenerationRef.current !== generation) return;
-
-        const normalized = Array.isArray(entries) ? entries : [];
-
-        if (normalized.length === 0 && attempt < usageFetchMaxAttempts) {
-          usageFetchTimerRef.current = setTimeout(() => {
-            void fetchUsageHistoryWithRetry(attempt + 1);
-          }, USAGE_FETCH_RETRY_DELAY_MS);
-        } else {
-          setUsageNow(Date.now());
-          dispatchFetch({ type: 'done', data: normalized });
-        }
+        data = Array.isArray(entries) ? entries : [];
       } catch {
-        if (usageFetchGenerationRef.current !== generation) return;
-        if (attempt < usageFetchMaxAttempts) {
-          usageFetchTimerRef.current = setTimeout(() => {
-            void fetchUsageHistoryWithRetry(attempt + 1);
-          }, USAGE_FETCH_RETRY_DELAY_MS);
-          return;
-        }
+        // Retry a failed request just like an empty history during Gateway startup.
+      }
+      if (pending !== request) return;
+      if (!data?.length && attempt < usageFetchMaxAttempts) {
+        retry = window.setTimeout(() => void fetchHistory(request, attempt + 1), USAGE_FETCH_RETRY_DELAY_MS);
+        return;
+      }
+      stopRefresh();
+      if (data) {
+        setUsageNow(Date.now());
+        dispatchFetch({ type: 'done', data });
+      } else {
         dispatchFetch({ type: 'failed' });
       }
-    };
+    }
 
-    void fetchUsageHistoryWithRetry(1);
+    function requestRefresh() {
+      if (disposed || pending || document.visibilityState === 'hidden') return;
+      pending = Symbol();
+      dispatchFetch({ type: 'start' });
+      timeout = window.setTimeout(() => {
+        stopRefresh();
+        dispatchFetch({ type: 'failed' });
+      }, 30_000);
+      void fetchHistory(pending, 1);
+    }
 
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') stopRefresh();
+      else requestRefresh();
+    }
+
+    // Let a synchronous unmount (including StrictMode's effect replay) cancel the initial request.
+    queueMicrotask(requestRefresh);
+    const interval = window.setInterval(requestRefresh, USAGE_AUTO_REFRESH_INTERVAL_MS);
+    window.addEventListener('focus', requestRefresh);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      clearTimeout(safetyTimeout);
-      if (usageFetchTimerRef.current) {
-        clearTimeout(usageFetchTimerRef.current);
-        usageFetchTimerRef.current = null;
-      }
+      disposed = true;
+      stopRefresh();
+      window.clearInterval(interval);
+      window.removeEventListener('focus', requestRefresh);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts, usageRefreshNonce]);
+  }, [usageActive, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
   const usageHistory = resolveVisibleUsageHistory(fetchState.data, fetchState.stableData, {
     preferStableOnEmpty: fetchState.status === 'loading',
   });
-  const visibleUsageHistory = useMemo(() => isGatewayRunning
+  const visibleUsageHistory = useMemo(() => usageActive
     ? usageHistory.filter((entry) => !isHiddenUsageSource(entry.provider) && !isHiddenUsageSource(entry.model))
-    : [], [isGatewayRunning, usageHistory]);
+    : [], [usageActive, usageHistory]);
   const selectedModelKey = usageModel ? usageModelKey(usageModel) : null;
   const usageModelOptions = useMemo(() => {
     const groups = groupUsageByModel(visibleUsageHistory);
@@ -262,7 +232,7 @@ export function Models({ embedded = false }: { embedded?: boolean }) {
   const usageTotalPages = Math.max(1, Math.ceil(usageDetails.length / usagePageSize));
   const safeUsagePage = Math.min(usagePage, usageTotalPages);
   const pagedUsageHistory = usageDetails.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
-  const usageLoading = isGatewayRunning && fetchState.status === 'loading' && visibleUsageHistory.length === 0;
+  const usageLoading = usageActive && fetchState.status !== 'done' && visibleUsageHistory.length === 0;
   const usageEmpty = recentUsage.length === 0;
   const usageNumber = new Intl.NumberFormat(usageLocale);
   const formatUsageMillions = createUsageMillionsFormatter(usageLocale);

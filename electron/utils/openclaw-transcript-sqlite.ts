@@ -13,7 +13,7 @@ export type SqliteTranscriptRecord = {
 };
 
 type SqliteDb = {
-  prepare: (sql: string) => { all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown };
+  prepare: (sql: string) => { all: (...params: string[]) => unknown[]; get: (...params: string[]) => unknown };
 };
 
 type TranscriptArchiveRow = {
@@ -106,7 +106,7 @@ export async function readSqliteSessionEntriesForAgent(agentId: string): Promise
   try { await access(path); } catch { return null; }
   try {
     const { DatabaseSync } = await import(/* @vite-ignore */ 'node:sqlite');
-    const db = new DatabaseSync(path, { readOnly: true }) as unknown as SqliteDb & { close: () => void };
+    const db = new DatabaseSync(path, { readOnly: true });
     try { return readSqliteSessionEntries(db); } finally { db.close(); }
   } catch { return null; }
 }
@@ -116,7 +116,7 @@ export async function readSqliteTranscriptRecordsForAgent(agentId: string, sessi
   try { await access(path); } catch { return null; }
   try {
     const { DatabaseSync } = await import(/* @vite-ignore */ 'node:sqlite');
-    const db = new DatabaseSync(path, { readOnly: true }) as unknown as SqliteDb & { close: () => void };
+    const db = new DatabaseSync(path, { readOnly: true });
     try {
       const records = readSqliteTranscriptRecords(db, sessionKey);
       return records.length > 0 ? records : null;

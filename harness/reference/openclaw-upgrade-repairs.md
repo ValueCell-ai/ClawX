@@ -39,6 +39,13 @@ offline maintenance/tests; it does not claim success after a failed mutation.
 Channel target discovery and Cron account recovery likewise prefer SQLite
 `entry_json` and do not let stale JSONL override a migrated agent.
 
+The Models page requests token history only while Usage is selected, the
+window is visible and the Gateway is running. Main shares overlapping requests
+with the same limit and starts a fresh worker on subsequent refreshes so that
+deletions are reflected. The worker scans the configured state directory,
+reuses one read-only connection per migrated agent, and reads legacy JSONL
+only for agents without a database. It never loads Electron services.
+
 Validation: focused snapshot/readiness tests (14); auth, agent configuration and
 host-service suites (209); consumer suites (39); review migration consumers (15);
 real Electron UI agent creation verifies schema 25, inherited credentials and

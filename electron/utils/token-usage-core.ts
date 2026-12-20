@@ -262,7 +262,7 @@ function normalizeUsageContent(value: unknown): string | undefined {
 }
 
 /**
- * Read one transcript line, or return undefined when it carries no usage.
+ * Read one decoded transcript record, or return undefined when it carries no usage.
  *
  * Nothing about the on-disk shape is guaranteed: OpenClaw serializes
  * `message.details` as raw text whenever a tool returns a plain string, so the
@@ -270,17 +270,10 @@ function normalizeUsageContent(value: unknown): string | undefined {
  * `in` throws, and a throw here used to escape all the way to the per-file
  * handler and discard every record in the transcript.
  */
-function parseUsageEntryFromTranscriptLine(
-  line: string,
+export function parseUsageEntryFromRecord(
+  parsedLine: unknown,
   context: { sessionId: string; agentId: string },
 ): TokenUsageHistoryEntry | undefined {
-  let parsedLine: unknown;
-  try {
-    parsedLine = JSON.parse(line);
-  } catch {
-    return undefined;
-  }
-
   if (!isPlainRecord(parsedLine)) {
     return undefined;
   }
@@ -348,7 +341,7 @@ export function parseUsageEntriesFromJsonl(
   for (let i = lines.length - 1; i >= 0 && entries.length < maxEntries; i -= 1) {
     let entry: TokenUsageHistoryEntry | undefined;
     try {
-      entry = parseUsageEntryFromTranscriptLine(lines[i], context);
+      entry = parseUsageEntryFromRecord(JSON.parse(lines[i]), context);
     } catch {
       // A record whose shape drifts further must cost only itself, never the
       // rest of the session's history.

@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,8 +109,69 @@ describe('Models page auto refresh', () => {
     vi.useRealTimers();
   });
 
-  it('refreshes token usage while the page stays open', async () => {
+  it('only loads usage on its tab and cancels retries when leaving it', async () => {
+    hostApiFetchMock.mockResolvedValueOnce([]);
     renderModels();
+    await act(async () => {
+      fireEvent.focus(window);
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(hostApiFetchMock).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(screen.getByTestId('models-tab-usage'), { button: 0 });
+    await act(async () => { await Promise.resolve(); });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseDown(screen.getByTestId('models-tab-chat'), { button: 0 });
+    await act(async () => {
+      fireEvent.focus(window);
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces StrictMode setup, focus and timer events while a read is pending', async () => {
+    hostApiFetchMock.mockReturnValueOnce(new Promise(() => {}));
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/models?tab=usage']}>
+          <TooltipProvider><Models /></TooltipProvider>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    await act(async () => { await Promise.resolve(); });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.focus(window);
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => { vi.advanceTimersByTime(30_000); });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('pauses hidden reads and ignores a late result after becoming visible again', async () => {
+    const pending = Promise.withResolvers<ReturnType<typeof createUsageEntry>[]>();
+    hostApiFetchMock.mockReturnValueOnce(pending.promise);
+    renderModels('/models?tab=usage');
+    await act(async () => { await Promise.resolve(); });
+    const setVisibility = (value: string) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+      fireEvent(document, new Event('visibilitychange'));
+    };
+    setVisibility('hidden');
+    await act(async () => { vi.advanceTimersByTime(30_000); });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    setVisibility('visible');
+    await act(async () => { await Promise.resolve(); });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+    await act(async () => { pending.resolve([{ ...createUsageEntry(4), model: 'stale-model' }]); });
+    expect(screen.getByTestId('token-usage-entry')).toHaveTextContent('gpt-5');
+    expect(screen.queryByText('stale-model')).not.toBeInTheDocument();
+  });
+
+  it('refreshes token usage while the usage tab stays open', async () => {
+    renderModels('/models?tab=usage');
 
     await act(async () => {
       await Promise.resolve();
@@ -172,6 +234,7 @@ describe('Models page auto refresh', () => {
     expect(screen.queryByRole('heading', { name: 'Token Usage History' })).not.toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByTestId('models-tab-usage'), { button: 0 });
+    await act(async () => { await Promise.resolve(); });
     expect(within(screen.getByRole('columnheader', { name: 'columns.cost' })).getByRole('button', { name: 'costHelp' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Token Usage History' })).not.toBeInTheDocument();
   });

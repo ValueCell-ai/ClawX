@@ -3,7 +3,7 @@
  * ACP-native runtime rendering through the ordered inline timeline.
  */
 import {
-  Suspense, lazy, useCallback, useDeferredValue, useEffect,
+  Suspense, lazy, memo, useCallback, useDeferredValue, useEffect,
   useMemo, useRef, useState, type SetStateAction,
 } from 'react';
 import { AlertTriangle, ArrowDownToLine, ArrowLeft, BotMessageSquare, FolderOpen } from 'lucide-react';
@@ -60,12 +60,6 @@ const EMPTY_FILE_ACTIVITY: AcpFileActivityProjection = {
 // A session switch remounts Chat before the child catalog row is refreshed.
 const activeSubagentSessionKeys = new Set<string>();
 
-type QuestionDirectoryItem = {
-  itemId: string;
-  anchorId: string;
-  title: string;
-};
-
 const QUESTION_DIRECTORY_RENDER_LIMIT = 300;
 
 type WorkspaceContextCheck = {
@@ -94,24 +88,46 @@ function successfulSessionSpawnIdentity(item: ToolCallItem): string | null {
   return runId && childSessionKey ? `${item.toolCallId}\0${runId}\0${childSessionKey}` : null;
 }
 
-function buildQuestionDirectoryTitle(item: MessageSegmentItem, fallback: string): string {
-  const markdown = item.parts.find(
-    (part): part is Extract<RenderPart, { kind: 'markdown' }> => part.kind === 'markdown' && part.text.trim().length > 0,
-  );
-  const normalized = markdown?.text.replace(/\s+/g, ' ').trim();
-  if (!normalized) return fallback;
-  const graphemes = Array.from(
-    new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(normalized),
-    ({ segment }) => segment,
-  );
-  return graphemes.length > 64 ? `${graphemes.slice(0, 61).join('')}...` : normalized;
+let questionSegmenter: Intl.Segmenter | undefined;
+
+function buildQuestionDirectoryTitle(text: string): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= 64) return normalized;
+
+  questionSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  let count = 0;
+  let cut = 0;
+  for (const { index } of questionSegmenter.segment(normalized)) {
+    if (count === 61) cut = index;
+    if (count === 64) return `${normalized.slice(0, cut)}...`;
+    count++;
+  }
+  return normalized;
 }
+
+const QuestionDirectoryEntry = memo(function QuestionDirectoryEntry({
+  id, text, number,
+}: { id: string; text: string; number: number }) {
+  const { t } = useTranslation('chat');
+  const title = buildQuestionDirectoryTitle(text) || t('questionDirectory.fallback', { number });
+  return (
+    <button
+      type="button"
+      data-testid={`chat-question-directory-item-${id}`}
+      title={title}
+      onClick={() => document.getElementById(getAcpUserMessageAnchorId(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-foreground/80 transition-colors hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:bg-white/10"
+    >
+      <span className="block truncate">{title}</span>
+    </button>
+  );
+});
 
 function isRecoverableInitialAcpLoadError(message: string | null): boolean {
   return !!message && message.includes("reply was never sent");
 }
 
-function QuestionDirectory({ items }: { items: QuestionDirectoryItem[] }) {
+function QuestionDirectory({ items }: { items: MessageSegmentItem[] }) {
   const { t } = useTranslation('chat');
   const navRef = useRef<HTMLElement | null>(null);
   const visibleItems = items.slice(-QUESTION_DIRECTORY_RENDER_LIMIT);
@@ -135,18 +151,19 @@ function QuestionDirectory({ items }: { items: QuestionDirectoryItem[] }) {
         className="clawx-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto"
         aria-label={t('questionDirectory.title')}
       >
-        {visibleItems.map((item) => (
-          <button
-            key={item.itemId}
-            type="button"
-            data-testid={`chat-question-directory-item-${item.itemId}`}
-            title={item.title}
-            onClick={() => document.getElementById(item.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-foreground/80 transition-colors hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:bg-white/10"
-          >
-            <span className="block truncate">{item.title}</span>
-          </button>
-        ))}
+        {visibleItems.map((item, index) => {
+          const markdown = item.parts.find(
+            (part): part is Extract<RenderPart, { kind: 'markdown' }> => part.kind === 'markdown' && !!part.text.trim(),
+          );
+          return (
+            <QuestionDirectoryEntry
+              key={item.id}
+              id={item.id}
+              text={markdown?.text ?? ''}
+              number={hiddenCount + index + 1}
+            />
+          );
+        })}
       </nav>
       {hiddenCount > 0 && (
         <p className="px-1 pt-2 text-xs text-muted-foreground">
@@ -527,18 +544,19 @@ export function Chat() {
       executionCwd: resolvedWorkspaceContext.executionCwd,
     });
   }, [acpActiveSessionKey, currentSessionKey, resolvedWorkspaceContext, visibleAcpTimeline, workspaceContextKey]);
+  const directoryOpen = questionDirectoryOpenSessionKey === currentSessionKey;
   const questionDirectoryItems = useMemo(() => {
-    const userItems = visibleAcpTimeline.itemOrder
-      .map((itemId) => visibleAcpTimeline.itemsById[itemId])
-      .filter((item): item is MessageSegmentItem => item?.kind === 'message-segment' && item.role === 'user');
-    return userItems.map((item, index) => ({
-      itemId: item.id,
-      anchorId: getAcpUserMessageAnchorId(item.id),
-      title: buildQuestionDirectoryTitle(item, t('questionDirectory.fallback', { number: index + 1 })),
-    }));
-  }, [t, visibleAcpTimeline]);
-  const questionDirectoryVisible = questionDirectoryOpenSessionKey === currentSessionKey
-    && questionDirectoryItems.length > 1;
+    const questions: MessageSegmentItem[] = [];
+    for (const id of visibleAcpTimeline.itemOrder) {
+      const item = visibleAcpTimeline.itemsById[id];
+      if (item?.kind !== 'message-segment' || item.role !== 'user') continue;
+      questions.push(item);
+      // When closed the toolbar only needs to know if there are at least two questions.
+      if (!directoryOpen && questions.length === 2) break;
+    }
+    return questions;
+  }, [directoryOpen, visibleAcpTimeline]);
+  const questionDirectoryVisible = directoryOpen && questionDirectoryItems.length > 1;
   // A session can report stored usage before it has any conversation to show.
   const hasConversationMessages = visibleAcpTimeline.itemOrder.some(
     (itemId) => visibleAcpTimeline.itemsById[itemId]?.kind === 'message-segment',

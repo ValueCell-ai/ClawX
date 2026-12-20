@@ -55,8 +55,10 @@ export default defineConfig({
     react(),
     electron([
       {
-        // Main process entry file
-        entry: 'electron/main/index.ts',
+        entry: {
+          index: 'electron/main/index.ts',
+          'token-usage-worker': 'electron/utils/token-usage-worker.ts',
+        },
         onstart(options) {
           options.startup();
         },
