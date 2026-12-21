@@ -55,6 +55,8 @@ export type AttachmentOpenHandlersFixtureResult = {
   error?: string;
 };
 
+type DeferredPrompt = { prompt: string; release?: () => void };
+
 export type AttachmentHostFixture = {
   workspaceDir: string;
   openClawMediaDir: string;
@@ -73,7 +75,9 @@ export type AttachmentHostFixture = {
   setPromptUpdates: (
     prompt: string,
     updates: Array<Record<string, unknown> & { sessionUpdate: string }>,
+    options?: { deferResponse?: boolean },
   ) => Promise<void>;
+  releasePromptResponse: () => Promise<void>;
   setSessionReplay: (
     sessionKey: string,
     updates: Array<Record<string, unknown> & { sessionUpdate: string }>,
@@ -802,6 +806,7 @@ export async function installAttachmentHostFixture(
       generation: number;
       replays: Record<string, AcpUpdate[]>;
       promptUpdates: Record<string, AcpUpdate[]>;
+      deferredPrompt?: DeferredPrompt;
       transcriptResponses: Record<string, TranscriptResponse[]>;
       transcriptIndexes: Record<string, number>;
       historyRequestTimes: Record<string, number[]>;
@@ -914,6 +919,9 @@ export async function installAttachmentHostFixture(
     ipcMain.handle('host:invoke', async (event: unknown, request: HostRequest) => {
       state.hostInvocations.push({ module: request.module, action: request.action, payload: request.payload });
 
+      if (request.module === 'chat' && request.action === 'getAcpSessionFamily') {
+        return respond(request.id, { success: true, current: null, children: [] });
+      }
       if (request.module === 'chat' && request.action === 'loadAcpSession') {
         const sessionKey = String(request.payload?.sessionKey ?? '');
         state.generation += 1;
@@ -955,6 +963,10 @@ export async function installAttachmentHostFixture(
             ...updates,
           ];
           emitUpdates(sessionKey, state.generation, false, updates);
+          const deferred = state.deferredPrompt;
+          if (deferred?.prompt === prompt) {
+            await new Promise<void>((resolvePrompt) => { deferred.release = resolvePrompt; });
+          }
         }
         return respond(request.id, { success: true, generation: state.generation });
       }
@@ -1104,14 +1116,25 @@ export async function installAttachmentHostFixture(
         }
       }, input);
     },
-    setPromptUpdates: async (prompt, updates) => {
+    setPromptUpdates: async (prompt, updates, options) => {
       await app.evaluate(async ({ app: _app }, input) => {
         const state = (globalThis as unknown as {
-          __e2eAttachmentFixture?: { promptUpdates: Record<string, unknown[]> };
+          __e2eAttachmentFixture?: { promptUpdates: Record<string, unknown[]>; deferredPrompt?: DeferredPrompt };
         }).__e2eAttachmentFixture;
         if (!state) throw new Error('Attachment fixture is not installed');
         state.promptUpdates[input.prompt] = input.updates;
-      }, { prompt, updates });
+        if (input.deferResponse) state.deferredPrompt = { prompt: input.prompt };
+      }, { prompt, updates, deferResponse: options?.deferResponse });
+    },
+    releasePromptResponse: async () => {
+      await app.evaluate(() => {
+        const state = (globalThis as unknown as {
+          __e2eAttachmentFixture?: { deferredPrompt?: DeferredPrompt };
+        }).__e2eAttachmentFixture;
+        if (!state?.deferredPrompt?.release) throw new Error('No pending prompt response');
+        state.deferredPrompt.release();
+        delete state.deferredPrompt;
+      });
     },
     setSessionReplay: async (sessionKey, updates) => {
       await app.evaluate(async ({ app: _app }, input) => {

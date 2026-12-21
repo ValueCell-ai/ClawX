@@ -10,6 +10,8 @@ touchedAreas:
   - scripts/after-pack.cjs
   - scripts/gateway-*
   - tests/*.test.mjs
+  - tests/e2e/chat-run-state-events.spec.ts
+  - tests/e2e/fixtures/electron.ts
   - .github/workflows/check.yml
   - harness/specs/**
   - harness/reference/windows-gateway-startup.md
@@ -37,10 +39,12 @@ requiredTests:
   - tests/gateway-worker-memory.test.mjs
   - tests/unit/openclaw-utility-process.test.ts
   - tests/unit/gateway-ready-fallback.test.ts
+  - tests/e2e/chat-run-state-events.spec.ts
 acceptance:
   - Compare the reference and cached Gateway using fresh temporary profiles, plugin and RPC inventories, and a readiness-bound cache check.
   - Exercise corrupted cache fallback, Worker arguments, and reader retirement while preserving the non-Windows paths.
   - Verify the packaged Gateway can start twice using the legacy 0.6.1 cron fixture.
+  - Verify live image generation before delayed transcript delivery on both receipt paths, including macOS.
 docs:
   required: true
   paths:
