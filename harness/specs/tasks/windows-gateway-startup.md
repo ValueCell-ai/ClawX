@@ -11,6 +11,7 @@ touchedAreas:
   - scripts/gateway-*
   - tests/*.test.mjs
   - tests/e2e/chat-run-state-events.spec.ts
+  - tests/e2e/chat-acp-attachments.spec.ts
   - tests/e2e/fixtures/electron.ts
   - .github/workflows/check.yml
   - harness/specs/**
@@ -40,11 +41,13 @@ requiredTests:
   - tests/unit/openclaw-utility-process.test.ts
   - tests/unit/gateway-ready-fallback.test.ts
   - tests/e2e/chat-run-state-events.spec.ts
+  - tests/e2e/chat-acp-attachments.spec.ts
 acceptance:
   - Compare the reference and cached Gateway using fresh temporary profiles, plugin and RPC inventories, and a readiness-bound cache check.
   - Exercise corrupted cache fallback, Worker arguments, and reader retirement while preserving the non-Windows paths.
   - Verify the packaged Gateway can start twice using the legacy 0.6.1 cron fixture.
   - Verify live image generation before delayed transcript delivery on both receipt paths, including macOS.
+  - Confirm the OS clipboard supplies the pasted directory to path staging and that screenshots still use buffer staging.
 docs:
   required: true
   paths:
