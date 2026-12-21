@@ -146,19 +146,12 @@ Doctor/retry flow on Windows as well as macOS. The starting-main Agent v25
 refusal has no `gateway.maintenance_required` suffix in 10.10; its explicit
 session-identity migration diagnostic also enters that bounded Doctor flow.
 
-## Enterprise integration
+## Extension compatibility
 
-SkillsHub 0.1.7 loads against the actual 2026.10.10 SDK and registers its five
-declared tools. The sibling ClawX-biz typecheck and existing plugin contract
-tests pass, and an isolated enterprise assembly accepts these community
-installer changes. No SkillsHub plugin source adaptation is required by those
-contracts. Release CI must select the upgraded ClawX commit: a development
-CLAWX_ROOT override does not update the enterprise gitlink.
-
-The enterprise browser skill overlay has separate upstream drift (new text,
-batch/code-mode guidance and evaluate timeout behavior). Reconcile that overlay
-in ClawX-biz while retaining managed-browser ownership, headed-first operation,
-user-profile/CDP constraints and handoff rules. It is not a SkillsHub SDK issue.
+An isolated extension loaded against the 2026.10.10 SDK and registered its
+five declared tools. Validate plugin registration against the packaged runtime.
+Browser skill overlays also need a separate review of the upstream instructions,
+evaluation timeouts, browser ownership, profile access and handoff rules.
 
 ## Validation boundaries
 

@@ -44,13 +44,13 @@ docs:
   required: true
 ---
 
-Regression source: Windows ClawX 0.7.0-biz.0 / OpenClaw 2026.10.5 issue report
+Regression source: Windows ClawX with extensions / OpenClaw 2026.10.5 issue report
 `clawx-issue-report-20261103-075735Z`. Model selection overlapped background
 admission, which failed with `prepared model runtime publication was superseded`.
 The old pending-only probe then incorrectly published gatewayReady.
 
 Validation must distinguish synthetic lifecycle coverage from a real Windows
-upgrade or enterprise login reproduction; do not claim the latter from mocks.
+upgrade or extension login reproduction; do not claim the latter from mocks.
 
 ## Validation results
 
@@ -66,5 +66,5 @@ upgrade or enterprise login reproduction; do not claim the latter from mocks.
 - macOS Electron model-picker and Gateway lifecycle E2E: 6 tests passed.
   Model-picker refusal is a simulated host response; the Main write guard and
   recovery state machine are covered separately by unit tests.
-- No live Windows upgrade, enterprise logout/login reproduction, or packaged
-  installer verification was performed. OpenClaw/Biz and user data are unchanged.
+- No live Windows upgrade, extension logout/login reproduction, or packaged
+  installer verification was performed. OpenClaw, extensions and user data are unchanged.

@@ -1,4 +1,4 @@
-# Windows enterprise Gateway restart measurements, 24 November 2026
+# Windows Gateway restart measurements with extensions, 24 November 2026
 
 ## Manual restart after an overwrite upgrade
 
@@ -8,10 +8,10 @@ desktop took 23.7–24.3 seconds. The first click after upgrading took longer.
 
 | Source profile | Desktop | First click to Running | Cached click to Running, median (range) | Cached child spawn to signed hello, median | Cached click to old history, median |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 0.6.1-biz.1 | Released | 58.297 s | 23.748 s (22.367–23.808) | 21.558 s | 22.329 s |
-| 0.6.1-biz.1 | Candidate | 37.077 s | 16.747 s (14.530–19.354) | 13.852 s | 16.604 s |
-| 0.7.1-biz.1 | Released | 32.590 s | 24.281 s (23.722–34.555) | 21.563 s | 22.855 s |
-| 0.7.1-biz.1 | Candidate | 21.330 s | 16.530 s (16.258–17.126) | 13.851 s | 16.419 s |
+| 0.6.1 baseline | Released | 58.297 s | 23.748 s (22.367–23.808) | 21.558 s | 22.329 s |
+| 0.6.1 baseline | Candidate | 37.077 s | 16.747 s (14.530–19.354) | 13.852 s | 16.604 s |
+| 0.7.1 baseline | Released | 32.590 s | 24.281 s (23.722–34.555) | 21.563 s | 22.855 s |
+| 0.7.1 baseline | Candidate | 21.330 s | 16.530 s (16.258–17.126) | 13.851 s | 16.419 s |
 
 Each row covers four actual clicks on the Gateway restart button in Settings,
 in one Electron process. The first click followed the initial ready state
@@ -22,8 +22,8 @@ original two messages over that connection and restore the Running status.
 A test message written after the first click survived the subsequent restarts.
 All 16 old Gateway processes exited cleanly.
 
-The control was the released 0.7.1-biz.1 desktop. On the 0.7.1 source it
-reapplied the same version. The private 0.7.2-biz.0 candidate triggered a
+The control used the 0.7.1 baseline. On the 0.7.1 source it
+reapplied the same version. The candidate triggered a
 real version change from each source. Each package ran against a fresh copy
 of the corresponding profile on the same host. The stopwatch started at
 the DOM click. Signed hello, successful history read and Agent readiness
@@ -103,7 +103,7 @@ worst-case full desktop reopen.
   uses the existing SQLite writer and crash-loop thresholds.
   [Windows ownership](https://github.com/openclaw/openclaw/pull/178229) · [Boot history](https://github.com/openclaw/openclaw/pull/174411)
 - The 0.6.1 fixture started with two schema-1 databases. Doctor imported the
-  old conversation. Its legacy SkillsHub fixture lacked a declared dependency,
+  old conversation. Its legacy plugin fixture lacked a declared dependency,
   and the desktop's existing repair and retry completed the upgrade. Shared
   and Agent schemas reached 22 and 27, with successful integrity and foreign-key
   checks. The original model and zero-valued compaction setting survived.
@@ -119,9 +119,9 @@ worst-case full desktop reopen.
   provider credential newly saved through the desktop.
   [Upstream publication recovery](https://github.com/openclaw/openclaw/pull/195216)
 
-The upgrade tests used verified Windows enterprise release payloads and
+The upgrade tests used verified Windows packages with extensions enabled and
 preserved the install and profile locations while switching application files
-with the desktop stopped. Enterprise services and provider traffic were
+with the desktop stopped. Extension services and provider traffic were
 simulated. The NSIS installer wizard, registry integration and live channel
 delivery were outside the test scope.
 

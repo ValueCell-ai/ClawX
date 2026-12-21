@@ -51,12 +51,12 @@ resolver while preserving explicit cache/disable settings, but it has not yet
 been run. File identity, native root-bound opens, snapshot ownership and backup
 checks remain mandatory; none have been bypassed for profiling.
 
-Enterprise upgrade coverage was added while this investigation was in progress;
-see [enterprise validation](enterprise-windows-upgrade-validation-20261109.md).
+For startup and shutdown coverage with extensions enabled, see the
+[Windows extension upgrade report](extension-windows-upgrade-validation-20261109.md).
 
 ## Root-file batch experiment
 
-After the enterprise startup and shutdown fixes, both community baseline routes
+After the startup and shutdown fixes, both baseline routes
 were exercised against the same rebuilt host package. Its OpenClaw 2026.10.10
 runtime retained the previously validated migration fixes. An ignored diagnostic
 loader replaced one function in memory only: `assertPluginNativeReferenceDirectory`
@@ -77,7 +77,7 @@ ordinary restart with profiling and the source hook disabled. All four upgrades
 and four restarts passed chat/history, database and four-channel checks. Every
 ordinary restart required zero Doctor repairs.
 The community runner stops GatewayManager before closing the app; independent
-native application-quit coverage is recorded in the enterprise report. Only the
+native application-quit coverage is recorded in the extension upgrade report. Only the
 control arms exercise the unchanged runtime implementation throughout.
 
 | Baseline | Mode | Doctor seconds | Upgrade ready seconds | Ordinary restart ready seconds |

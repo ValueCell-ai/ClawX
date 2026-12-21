@@ -11,16 +11,17 @@ the Release workflow signs stable Windows packages with SSL.com OV/eSigner.
 | Goal | Entry point | Expected eSigner requests (x64) | Destination |
 | --- | --- | ---: | --- |
 | Local development | `pnpm run package:win` with `CLAWX_WINDOWS_SIGNING` unset | 0 | Local `release/` |
-| Test a reviewed branch | [Windows Build Test](../../.github/workflows/win-build-test.yml) → `build` | 7 stable, 0 alpha/beta | Actions artifacts |
+| Test a signed package on the default branch or an unsigned preview on a development branch | [Windows Build Test](../../.github/workflows/win-build-test.yml) → `build` | 7 stable, 0 alpha/beta | Actions artifacts |
 | Check a signed install, uninstall and reinstall | Windows Build Test → `lifecycle` | 0 | Actions reports and screenshots |
 | Package a commit from the default branch's history | [Package Windows (Manual)](../../.github/workflows/package-win-manual.yml) → `ref` | 7 stable, 0 alpha/beta | Separate Actions artifacts |
 | Publish a version | [Release](../../.github/workflows/release.yml) via a `v*` tag | 7 stable, 0 alpha/beta | GitHub Releases and OSS |
 
 All three CI build workflows read the [signing policy](../../scripts/windows-signing-policy.cjs)
 from the checked-out `package.json` version. Only `-alpha` and `-beta` prereleases
-such as `1.2.3-beta.1` skip eSigner. A branch named `beta` with version `1.2.3`
-still signs. Other suffixes such as `-rc.1` also require signing. Never retry a
-failed stable build as unsigned.
+such as `1.2.3-beta.1` skip eSigner. Stable versions and other suffixes such as
+`-rc.1` require signing. A development branch called `beta` with version
+`1.2.3` fails Windows Build Test before dependency installation. Never retry
+a failed stable build as unsigned.
 
 > **Publication warning.** A manual **Release** run on a branch skips GitHub
 > Release creation but can still **clear and replace the live OSS channel**.
@@ -30,8 +31,10 @@ failed stable build as unsigned.
 
 ## Test a package without publishing
 
-1. In **Actions → Windows Build Test → Run workflow**, select the reviewed
-   branch and `build`. Leave lifecycle fields empty. The legacy `version`
+1. In **Actions → Windows Build Test → Run workflow**, select `build`.
+   For a signed candidate, merge first and select the default branch (`main`).
+   Development branches can test alpha and beta versions without signing.
+   Leave lifecycle fields empty. The legacy `version`
    input is ignored. Check the commit and **Select Windows signing policy**.
 2. For a **signed build**, check **Verify Windows signatures and update metadata**.
    Download `signed-win-exe-<run ID>-<attempt>` (7 days) and
@@ -196,9 +199,15 @@ workflows use the defaults. No publisher repository variable is required.
 ## How Windows signing works
 
 Release and Package Windows (Manual) require a commit in the default branch's
-history. Windows Build Test pins the checkout to the selected workflow commit
-and allows a branch before merge. Review that commit before dispatching.
-The operator authorizes its code to use the signing credentials and quota.
+history. Windows Build Test verifies the checkout against the dispatch SHA.
+Before signing, it requires the full ref to match the repository's default
+branch exactly. A tag or another branch pointing to the same SHA fails this
+check. The separate Release workflow still accepts reviewed release tags.
+
+These checks rely on trusted repository writers. They apply to revisions
+containing the checks. Avoid dispatching old workflow revisions or rerunning
+old signing jobs. Restrict changes to workflows and access to repository
+secrets separately.
 
 Only the signed builder step receives eSigner secrets. Electron-builder calls the
 [Windows signing hook](../../scripts/windows-signing.cjs) with Java 17 and

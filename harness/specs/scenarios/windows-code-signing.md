@@ -29,13 +29,11 @@ requiredRules:
   - docs-sync
 ---
 
-ClawX and ClawX Biz share the community edition's build-time Windows signing
-implementation. Release, Windows Build Test and Package Windows (Manual)
-use SSL.com OV and eSigner except for unsigned alpha and beta packages.
+Release, Windows Build Test and Package Windows (Manual) use the same
+build-time signing hooks. ClawX uses SSL.com OV and eSigner for all Windows
+distribution builds except unsigned alpha and beta packages.
 Check final update metadata for both signed and unsigned packages.
 Local development builds can run without signing credentials.
-The enterprise release must select an upstream ref that
-contains the shared signing implementation.
 
 Validate configuration selection, signing failures, credential secrecy,
 publisher identity, timestamp verification and upstream helper preservation.
@@ -43,6 +41,9 @@ Exercise the seven-request x64 layout, reject an eighth request and verify
 the staged OpenClaw helpers after extension dependencies are copied again.
 Offline checks do not establish CA issuance, paid cloud signing, SmartScreen
 reputation or successful installation and update on a clean Windows machine.
+Test signed Windows Build Test dispatches on the default branch and reject
+other refs, including lookalike tags. Cover unsigned previews on development
+branches and keep the separate Release tag path working.
 Windows Build Test either builds one package or verifies an existing signed
 installer through install, uninstall and reinstall. Keep two-hop updates outside
 the workflow. See `harness/reference/windows-production-signing.md` for the signing

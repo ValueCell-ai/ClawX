@@ -41,7 +41,7 @@ docs:
     - README.ja-JP.md
 ---
 
-The attached issue report shows an upgrade to 0.7.0-biz.0 / OpenClaw
+The attached issue report shows an upgrade to a Windows build with OpenClaw
 2026.10.10 and successful inbound/outbound WeChat traffic while the picker is
 empty. It does not contain the session index or database. The pinned runtime's
 canonical delivery format reproduces the failure without private user data.
@@ -57,8 +57,8 @@ Validation on Windows:
   isolated SQLite fixture; task creation was intercepted, with no live delivery.
 - Typecheck, build:vite, changed-file ESLint, comms replay/compare, harness:ci,
   task validation and the task harness dry-run passed.
-- The reporter's actual session database was not included in the bundle; live
-  enterprise WeChat delivery and a packaged enterprise rebuild remain untested.
+- The report omitted the actual session database. Live WeChat delivery and a
+  packaged rebuild remain untested.
 
 The post-merge 0.6.1 migration audit adds native Doctor evidence and regression
 coverage using the pinned delivery normalizer; see

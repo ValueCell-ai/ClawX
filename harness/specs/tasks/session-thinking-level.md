@@ -58,7 +58,7 @@ requiredTests:
   - tests/unit/session-model-selection.test.ts
   - tests/e2e/chat-model-picker.spec.ts
 acceptance:
-  - Enterprise DeepSeek V4.1 Flash and its 1017 alias send an explicit DeepSeek toggle and the selected native effort, including max followed by off in an existing conversation.
+  - Supported deployments of DeepSeek V4.1 Flash and its 1017 alias send an explicit DeepSeek toggle and the selected native effort, including max followed by off in an existing conversation.
   - Existing provider rows migrate idempotently. Replacing, removing or signing back into a provider does not restore removed models or leak model settings to another account.
   - ClawX delivers the GPT-6.2 Astra Responses profile for configured OpenAI-compatible routes, including existing custom models.
   - Binary display labels use the canonical option ID on write.

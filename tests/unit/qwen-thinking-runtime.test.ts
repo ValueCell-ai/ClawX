@@ -12,7 +12,7 @@ const dist = join(process.cwd(), 'node_modules/openclaw/dist');
 let home: string;
 
 beforeAll(async () => {
-  home = await mkdtemp(join(tmpdir(), 'clawx-enterprise-thinking-'));
+  home = await mkdtemp(join(tmpdir(), 'clawx-qwen-thinking-'));
   vi.stubEnv('OPENCLAW_HOME', home);
   vi.stubEnv('OPENCLAW_STATE_DIR', home);
   vi.stubEnv('OPENCLAW_CONFIG_PATH', join(home, 'openclaw.json'));

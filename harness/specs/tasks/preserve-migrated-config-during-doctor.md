@@ -3,7 +3,7 @@ id: preserve-migrated-config-during-doctor
 title: Preserve a verified legacy config migration during Doctor recovery
 scenario: gateway-backend-communication
 taskType: runtime-bridge
-intent: Keep a valid migrated enterprise configuration when a known prelaunch migration crosses the suspicious-size threshold, and retain native recovery for damaged or unrecognized configurations.
+intent: Keep a valid migrated configuration when a known prelaunch migration crosses the suspicious-size threshold, and retain native recovery for damaged or unrecognized configurations.
 touchedAreas:
   - electron/gateway/config-delivery.ts
   - electron/gateway/config-sync.ts
@@ -35,8 +35,8 @@ requiredTests:
   - tests/unit/gateway-config-delivery.test.ts
 acceptance:
   - Reject stale evidence, paths for a different config and unrecognized changes. Preserve the native validation and recovery checks.
-  - Preserve independently configured model aliases alongside enterprise models, including when startup synchronizes a Telegram proxy or updates Feishu registration. A concurrent Settings write must break the migration chain.
-  - Build the enterprise Windows installer and test 0.6.1 with stock and historical channel keys, and 0.7.1 with stock keys.
+  - Preserve independently configured model aliases alongside extension-provided models, including when startup synchronizes a Telegram proxy or updates Feishu registration. A concurrent Settings write must break the migration chain.
+  - Build the Windows installer with extensions enabled and test 0.6.1 with stock and historical channel keys, and 0.7.1 with stock keys.
   - Check channel accounts, model selections and fallbacks, scheduled jobs and their execution history, and time three actual Settings restarts per configuration.
 docs:
   required: true
