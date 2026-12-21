@@ -382,7 +382,9 @@ test.describe('ClawX chat run state events', () => {
       const app = await launchElectronApp({ skipSetup: true });
       try {
         const { fixture, updates, pending, completed } = await kittenGenerationFixture(app, receiptChannel);
-        await fixture.setPromptUpdates(KITTEN_PROMPT, updates);
+        // The send response triggers an inline replay with a new generation. Wait for the
+        // live receipt first so the replay cannot overtake the streamed tool updates.
+        await fixture.setPromptUpdates(KITTEN_PROMPT, updates, { deferResponse: true });
         const page = await openChat(app);
         await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
         await fixture.waitForHistoryQuiet(MAIN_SESSION_KEY);
@@ -391,8 +393,11 @@ test.describe('ClawX chat run state events', () => {
         await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [pending, pending, { messages: completed, deferId: 'kitten-ready' }]);
         await page.getByTestId('chat-composer-input').fill(KITTEN_PROMPT);
         await page.getByTestId('chat-composer-send').click();
-        await expect(page.getByTestId('acp-assistant-message').getByText(KITTEN_ACK, { exact: true })).toBeVisible();
+        const receipt = page.getByTestId('acp-assistant-message').getByText(KITTEN_ACK, { exact: true });
+        await expect(receipt).toBeVisible();
+        await fixture.releasePromptResponse();
         await expect(page.getByTestId('chat-composer-image-generation-indicator')).toBeVisible();
+        await expect(receipt).toBeVisible();
         await fixture.waitForDeferredTranscriptReady('kitten-ready', 20_000);
         await expect(page.getByTestId('acp-image-part')).toHaveCount(0);
         await fixture.releaseTranscriptResponse('kitten-ready');

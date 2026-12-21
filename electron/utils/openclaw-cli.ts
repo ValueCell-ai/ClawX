@@ -15,7 +15,8 @@ import { execFileSync, spawn, type ForkOptions } from 'node:child_process';
 import { homedir } from 'node:os';
 import { delimiter, join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { getOpenClawDir, getOpenClawEntryPath } from './paths';
+import { getOpenClawDir, getOpenClawEntryPath, resolveOpenClawConfigPath, resolveOpenClawStateDir } from './paths';
+import { scheduleCompletions } from './cli-completion';
 import { logger } from './logger';
 import { ensureOpenClawRuntimeCompat, forkOpenClawUtilityProcess } from './openclaw-utility-process';
 
@@ -301,6 +302,9 @@ export function launchOpenClawCommandProcess(
 
 export function getOpenClawEmbeddedForkSpec(args: string[] = []): OpenClawEmbeddedForkSpec {
   const { execPath, electronRunAsNode } = getOpenClawEmbeddedExecPath();
+  const limitAcpHeap = process.platform === 'win32' && app.isPackaged && !electronRunAsNode
+    && args.length === 1 && args[0] === 'acp'
+    && !/--max[-_]semi[-_]space[-_]size/.test(process.env.NODE_OPTIONS ?? '');
 
   return {
     modulePath: getOpenClawEntryPath(),
@@ -309,7 +313,9 @@ export function getOpenClawEmbeddedForkSpec(args: string[] = []): OpenClawEmbedd
       cwd: getOpenClawDir(),
       env: getEmbeddedNodeEnv(process.env, electronRunAsNode),
       execPath,
-      execArgv: getOpenClawRuntimeCompatExecArgv(),
+      execArgv: limitAcpHeap
+        ? [...getOpenClawRuntimeCompatExecArgv(), '--max-semi-space-size=2']
+        : getOpenClawRuntimeCompatExecArgv(),
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
     },
@@ -575,6 +581,20 @@ export function generateCompletionCache(): void {
   const entryPath = getOpenClawEntryPath();
   if (!existsSync(entryPath)) return;
 
+  if (process.platform !== 'win32') {
+    startCompletionCache(entryPath);
+    return;
+  }
+  scheduleCompletions({
+    runtime: getOpenClawDir(),
+    state: resolveOpenClawStateDir(),
+    config: resolveOpenClawConfigPath(),
+    userData: app.getPath('userData'),
+    env: process.env,
+  }, () => startCompletionCache(entryPath), () => logger.warn('Could not refresh CLI completion cache'));
+}
+
+function startCompletionCache(entryPath: string) {
   const execPath = getNodeExecForCli();
 
   const child = spawn(execPath, [...getOpenClawRuntimeCompatExecArgv(), entryPath, 'completion', '--write-state'], {
@@ -584,7 +604,7 @@ export function generateCompletionCache(): void {
       OPENCLAW_NO_RESPAWN: '1',
       OPENCLAW_EMBEDDED_IN: 'ClawX',
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', process.platform === 'win32' ? 'pipe' : 'ignore'],
     detached: false,
     windowsHide: true,
   });
@@ -600,6 +620,7 @@ export function generateCompletionCache(): void {
   child.on('error', (err) => {
     logger.warn('Failed to generate completion cache:', err);
   });
+  return child;
 }
 
 export function installCompletionToProfile(): void {

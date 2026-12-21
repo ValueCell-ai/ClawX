@@ -17,7 +17,22 @@ function loadSchemaHelper<T>(name: string, filePattern = /^openclaw-agent-db-sch
   const candidates = readdirSync(join(root, 'dist'))
     .filter(file => filePattern.test(file));
   for (const file of candidates) {
-    const module = requireRuntime(join(root, 'dist', file)) as Record<string, unknown>;
+    const entry = join(root, 'dist', file);
+    let release: (() => void) | undefined;
+    if (process.platform === 'win32' && process.resourcesPath &&
+        root === join(process.resourcesPath, 'openclaw') && !requireRuntime.cache[entry]) {
+      try {
+        release = requireRuntime('./gateway-cache-runtime.mjs').install(false);
+      } catch {
+        // An older or incomplete package still uses the original module path.
+      }
+    }
+    let module: Record<string, unknown>;
+    try {
+      module = requireRuntime(entry) as Record<string, unknown>;
+    } finally {
+      release?.();
+    }
     const fn = Object.values(module).find(value => typeof value === 'function' && value.name === name);
     if (fn) return fn as T;
   }

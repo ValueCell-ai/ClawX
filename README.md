@@ -140,6 +140,8 @@ When you launch ClawX for the first time, the **Setup Wizard** will guide you th
 
 The wizard preselects your system language when it is supported, and falls back to English otherwise.
 
+The Windows app starts the Gateway using a cache verified at build time. If the cache is missing or damaged, ClawX loads the original modules. Database checks and any required migrations still run. ClawX checks shell completions about 40 seconds after CLI setup. See [Windows Gateway startup](harness/reference/windows-gateway-startup.md).
+
 ### Upgrading existing OpenClaw data
 
 On Windows, upgrade repair uses the bundled npm and moves the legacy image model setting to `agents.defaults.mediaModels.image`. If you are already on 0.7.0 and startup reports `spawn npm.cmd ENOENT` or flags `imageGenerationModel` as unrecognized, follow these steps.

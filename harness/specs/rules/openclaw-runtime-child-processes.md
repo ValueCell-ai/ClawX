@@ -15,7 +15,9 @@ Rules:
   - The shim defaults `windowsHide: true` for every `child_process` spawn, exec, and fork variant, including `promisify.custom`, and keeps an explicit `windowsHide: false`. On Windows, a console child of a console-less parent (the utility process, or a `windowsHide` fork of `node.exe`) otherwise opens a visible console window.
   - On win32, the shim makes recursive `fs.rmSync` unlink every symlink and junction in the tree before removal, because Node 24's native implementation deletes through junctions. Plugin captures junction `node_modules/openclaw` to the bundled runtime. ClawX Main-process code removes trees with `safeRmSync`, never with a recursive `rmSync`.
   - Keep the re-exec handling (`ELECTRON_RUN_AS_NODE=1` and the `--import` preload for `process.execPath`, `fork`, and `Worker`) separate from the window default, which applies to all commands.
+  - Keep the Windows ACP process's V8 heap limit out of default Worker arguments. Preserve caller-supplied `execArgv` and the compatibility preload. A missing or damaged startup cache must leave the bundled modules usable.
 Validation:
+  - `tests/acp-worker-compat.test.mjs` exercises real Workers with inherited and explicit arguments. Follow [Windows Gateway startup](../../reference/windows-gateway-startup.md) for packaging and fallback checks.
   - `tests/e2e/gateway-launch-env.spec.ts` launches a real isolated Electron utility process with absent and present migration manifests, including an inherited stale manifest and empty proxy override.
   - `tests/unit/openclaw-utility-process.test.ts` records the options each original `child_process` call receives behind the shim.
   - `tests/unit/openclaw-utility-process.test.ts` simulates Node 24's Windows `rmSync` and asserts that junction targets survive a capture removal.

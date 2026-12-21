@@ -160,6 +160,18 @@ function listChannelApiCandidates(locations: ChannelSdkLocations): Array<() => R
   return candidates;
 }
 
+// Destructured exports must remain callable, including synchronous normalizers.
+// Load the whole channel only once, on its first call in packaged Windows.
+function channelSdk<T>(...args: Parameters<typeof loadChannelSdk<T>>): T {
+  if (process.platform !== 'win32' || !app.isPackaged) return loadChannelSdk<T>(...args);
+  const [, , , keys] = args;
+  let sdk: T | undefined;
+  return Object.fromEntries(keys.map(key => [key, (...values: unknown[]) => {
+    const fn = (sdk ??= loadChannelSdk<T>(...args))[key] as unknown as (...params: unknown[]) => unknown;
+    return fn(...values);
+  }])) as T;
+}
+
 function loadChannelSdk<T>(
   legacySubpath: string,
   locations: ChannelSdkLocations,
@@ -173,6 +185,12 @@ function loadChannelSdk<T>(
   }
 
   // 2. Bundled extension API, packaged plugin mirror, or channel npm package.
+  if (process.platform === 'win32' && app.isPackaged && locations.pluginDirName === 'telegram') {
+    const directory = requireExtensionApi('./dist/clawx-telegram-directory.mjs');
+    if (directory && keys.every(k => typeof directory[k as string] === 'function')) {
+      return directory as unknown as T;
+    }
+  }
   for (const candidate of listChannelApiCandidates(locations)) {
     const ext = tryRequireModule(candidate);
     if (ext && keys.every((k) => typeof ext[k as string] === 'function')) {
@@ -184,7 +202,7 @@ function loadChannelSdk<T>(
   return fallback;
 }
 
-const _discordSdk = loadChannelSdk<DiscordSdk>(
+const _discordSdk = channelSdk<DiscordSdk>(
   'openclaw/plugin-sdk/discord',
   {
     extensionRelPath: './dist/extensions/discord/api.js',
@@ -199,7 +217,7 @@ const _discordSdk = loadChannelSdk<DiscordSdk>(
   ['listDiscordDirectoryGroupsFromConfig', 'listDiscordDirectoryPeersFromConfig', 'normalizeDiscordMessagingTarget'],
 );
 
-const _telegramSdk = loadChannelSdk<TelegramSdk>(
+const _telegramSdk = channelSdk<TelegramSdk>(
   'openclaw/plugin-sdk/telegram-surface',
   {
     extensionRelPath: './dist/extensions/telegram/api.js',
@@ -213,7 +231,7 @@ const _telegramSdk = loadChannelSdk<TelegramSdk>(
   ['listTelegramDirectoryGroupsFromConfig', 'listTelegramDirectoryPeersFromConfig', 'normalizeTelegramMessagingTarget'],
 );
 
-const _slackSdk = loadChannelSdk<SlackSdk>(
+const _slackSdk = channelSdk<SlackSdk>(
   'openclaw/plugin-sdk/slack',
   {
     extensionRelPath: './dist/extensions/slack/api.js',
@@ -227,7 +245,7 @@ const _slackSdk = loadChannelSdk<SlackSdk>(
   ['listSlackDirectoryGroupsFromConfig', 'listSlackDirectoryPeersFromConfig', 'normalizeSlackMessagingTarget'],
 );
 
-const _whatsappSdk = loadChannelSdk<WhatsappSdk>(
+const _whatsappSdk = channelSdk<WhatsappSdk>(
   'openclaw/plugin-sdk/whatsapp-shared',
   {
     extensionRelPath: './dist/extensions/whatsapp/api.js',

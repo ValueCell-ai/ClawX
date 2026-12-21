@@ -139,6 +139,8 @@ Windows 稳定版在生成更新元数据前使用 SSL.com eSigner 签署应用�
 3. **技能包** – 选择适用于常见场景的预配置技能
 4. **验证** – 在进入主界面前测试你的配置
 
+Windows 版使用构建时验证过的缓存启动 Gateway。缓存缺失或损坏时，ClawX 会自动读取原始模块。数据库检查和必要的迁移仍会照常执行。命令行工具初始化约 40 秒后，ClawX 会检查命令补全文件。详见 [Windows Gateway 启动说明](harness/reference/windows-gateway-startup.md)。
+
 ### 升级已有 OpenClaw 数据
 
 Windows 升级修复会使用内置 npm，并将旧版图像模型设置迁移到 `agents.defaults.mediaModels.image`。如果已升级到 0.7.0，启动时出现 `spawn npm.cmd ENOENT`，或提示无法识别 `imageGenerationModel`，可按以下步骤恢复。

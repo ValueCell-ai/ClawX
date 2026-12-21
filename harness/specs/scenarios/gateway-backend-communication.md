@@ -41,6 +41,12 @@ ownedPaths:
   - tests/unit/session-label-hydration.test.ts
   - tests/e2e/chat-sidebar-session-attention.spec.ts
   - tests/unit/session-key-utils.test.ts
+  - scripts/after-pack.cjs
+  - scripts/gateway-*
+  - tests/gateway-*.test.mjs
+  - tests/desktop-startup.test.mjs
+  - tests/cli-completion.test.mjs
+  - tests/acp-worker-compat.test.mjs
   - scripts/test-windows-cron-worker.mjs
   - tests/unit/openclaw-windows-cron-descendants.test.ts
   - tests/unit/openclaw-acp-stream-patch.test.ts
@@ -172,6 +178,8 @@ Channel/plugin migration behavior is also part of this scenario when ClawX rewri
 Windows upgrade validation must use matching old/new runtime dependencies and isolated application/state directories. Retain old conversation and tool history, credentials, agents, workspaces and the pre-migration snapshot across restart and new activity. Record real readiness timings and distinguish unit coverage from runtime and installer coverage. The local 0.6.1 validation results and remaining limitations are recorded in `harness/reference/local-061-upgrade-validation.md`.
 
 Agent roster upgrades also preserve effective workspace locations before retiring legacy defaults. The unique marked default Agent's channel fallback, heartbeat, system, auth-inheritance, fixed-store and talk responsibilities follow the pinned Doctor rules without overriding explicit owners or disabled settings. Current Agent CRUD, UI snapshots and workspace bootstrap/identity maintenance share the runtime's workspace resolver; already-current rosters must not regain inferred legacy ownership. Offline session renames keep the canonical SQLite entry and indexed label/timestamp synchronized transactionally. See `harness/specs/tasks/fix-061-upgrade-workspace-consistency.md`, `harness/specs/rules/openclaw-upgrade-persistence.md` and the follow-up section in `harness/reference/local-061-upgrade-validation.md` for validation and remaining compatibility boundaries.
+
+On Windows, compare the packaged Gateway with and without its startup cache. Check authenticated RPCs, plugin registration and cache lifetime through readiness. Exercise the original-file fallback and repeat session reads after idle workers retire. See [Windows Gateway startup](../../reference/windows-gateway-startup.md).
 
 Restart performance investigations must distinguish complete app launches from in-app Gateway restarts and separate the old process's stop duration from new-process readiness. Windows process-identity probes, stale ownership records and repeated configuration validation can dominate the runtime bootstrap. Controlled profiling evidence and the boundaries of safe stale-owner optimization are recorded in `harness/reference/windows-gateway-restart-latency.md`.
 

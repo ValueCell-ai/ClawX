@@ -16,6 +16,11 @@ requiredTests:
 
 Gateway status handling must preserve `gatewayReady` semantics.
 
+Only the current managed Windows Gateway can wake a connection retry with
+its startup hint. Require the usual handshake, RPC readiness and agent
+database admission even after a hint. Missing hints must leave normal retries
+intact. See [Windows Gateway startup](../../reference/windows-gateway-startup.md).
+
 Restart performance validation must measure actual packaged-runtime behavior,
 including whether the requested shutdown method exists, and must not count
 overlapping startup phases or replayed trace records twice. An optimization of
