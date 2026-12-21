@@ -38,7 +38,9 @@ describe('first-run Python preparation', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
-    vi.stubGlobal('process', { ...process, resourcesPath: '/clawx' });
+    // Exercise the direct probe on every CI host. The bundled Windows worker
+    // and its fallback are covered in desktop-startup.test.mjs.
+    vi.stubGlobal('process', { ...process, platform: 'darwin', resourcesPath: '/clawx' });
     existsSync.mockReturnValue(true);
     getUvMirrorEnv.mockResolvedValue({});
   });

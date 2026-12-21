@@ -468,11 +468,8 @@ async function initialize(): Promise<void> {
     logger.warn('Failed to install built-in skills:', error);
   });
 
-  // Keep community builds aligned with Clawx-biz by physically trimming
-  // bundled OpenClaw consumer skills on startup (dev + packaged), keeping only
-  // `skill-creator`. This also prunes stale openclaw.json entries for trimmed
-  // bundled skills so we do not keep `enabled: false` config for skills that no
-  // longer exist.
+  // In development and packaged builds, keep only `skill-creator` from
+  // OpenClaw's bundled skills and prune stale openclaw.json entries.
   if (!isE2EMode) {
     void trimBundledOpenClawSkillsAndConfigs().then(({ removed, removedConfigs, kept }) => {
       if (removed > 0 || removedConfigs > 0) {

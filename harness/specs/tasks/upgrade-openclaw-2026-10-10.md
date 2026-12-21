@@ -70,7 +70,7 @@ acceptance:
   - Use the upstream v27 schema contract for current Agent auth writes while preserving the narrowly verified historical v25 marker repair. Doctor owns actual schema migration.
   - Create a new WAL-consistent snapshot before any migration writer. Retain plugin payloads and applicable external persistence locations for offline recovery; never erase the baseline on readiness.
   - Keep Feishu migration behavior identical to starting main; its previously documented compatibility boundaries remain outside this task by explicit user direction.
-  - Check published DingTalk, WeCom and Weixin host compatibility before choosing plugin version changes. Audit the sibling ClawX-biz SkillsHub integration for runtime/SDK assumptions and report any required enterprise adaptation.
+  - Check published DingTalk, WeCom and Weixin host compatibility before choosing plugin version changes. Check extension compatibility with the installed runtime and SDK.
   - Bind plugin installation records to the actual validated payload. Copy, validation, swap and metadata failures must leave a recoverable, internally consistent state.
   - Test both official 0.6.1-package and starting-main-package upgrades separately, including repeated startup, injected failures and offline rollback with isolated profiles and synthetic model credentials. Selected live channel accounts may be used only with explicit user authorization; message delivery requires a separately authorized destination. Never migrate the developer's real profile for validation.
   - Run focused regressions, typecheck, lint, frontend/runtime packaging, Electron upgrade E2E, harness validation/CI and communication replay/compare; report any platform or live-channel coverage not executed.

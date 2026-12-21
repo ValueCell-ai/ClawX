@@ -112,7 +112,7 @@ CI 中的 `comms-regression` 会校验必选场景与阈值。
 
 Windows 稳定版在生成更新元数据前通过 SSL.com eSigner 签署应用、NSIS 卸载器和安装器。Windows 的 alpha 和 beta 版跳过签名。
 
-需要验证安装包时，在 **Windows Build Test** 中选择 `build`。验证已有签名安装包时使用 `lifecycle`，可避免重复签名。手动运行 **Release** 也可能覆盖 OSS 上的线上更新源。详见[签名与候选包验收](../../harness/reference/windows-production-signing.md)和[正式发版步骤](../../harness/reference/windows-production-signing.md#publish-a-release)。
+验证安装包时，在 **Windows Build Test** 中选择 `build`。测试签名包需先合并，再从默认分支运行。开发分支只能测试未签名的 alpha 和 beta 包。验证已有签名安装包时使用 `lifecycle`，可避免重复签名。手动运行 **Release** 也可能覆盖 OSS 上的线上更新源。详见[签名与候选包验收](../../harness/reference/windows-production-signing.md)和[正式发版步骤](../../harness/reference/windows-production-signing.md#publish-a-release)。
 
 ## 参与贡献
 

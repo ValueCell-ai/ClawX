@@ -37,7 +37,7 @@ describe('Gateway process diagnostics', () => {
     mocks.totalmem.mockReturnValue(16 * 1024 ** 3);
     mocks.cpus.mockReturnValue(Array.from({ length: 8 }, () => ({ model: 'private CPU model' })));
     mocks.release.mockReturnValue('10.0.26100');
-    mocks.getVersion.mockReturnValue('0.7.0-biz.0');
+    mocks.getVersion.mockReturnValue('0.7.0-beta.0');
     mocks.getAppMetrics.mockReturnValue([]);
   });
 
@@ -137,7 +137,7 @@ describe('Gateway process diagnostics', () => {
     expect(environment).toEqual({
       platform: process.platform, arch: process.arch, osRelease: '10.0.26100',
       logicalCpuCount: 8, totalMemoryMiB: 16384, freeMemoryMiB: 3584,
-      clawxVersion: '0.7.0-biz.0', electronVersion: process.versions.electron,
+      clawxVersion: '0.7.0-beta.0', electronVersion: process.versions.electron,
       embeddedNodeVersion: process.versions.node,
     });
     expect(JSON.stringify(environment)).not.toMatch(/private|hostname|username|model|commandLine/);

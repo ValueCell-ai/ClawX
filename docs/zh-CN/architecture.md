@@ -120,9 +120,9 @@ ACP Chat 也可在 runtime 以可信结构化媒体投递图像生成结果时�
 | --- | --- |
 | Z.AI | 国内站与国际站共用 `zai` 和 `ZAI_API_KEY`，只能选择其一。通用 API 和 Code Plan 分别使用 `/api/paas/v4` 与 `/api/coding/paas/v4`。默认 `glm-5.3-flash` 支持图片，`glm-5.3` 仅支持文本，两者的上下文上限均为百万级 |
 | DeepSeek | `deepseek` 使用 `DEEPSEEK_API_KEY`。默认 `deepseek-flash` 和旧别名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 按支持图片处理，`deepseek-v4-pro` 仍为纯文本 |
-| 企业 DeepSeek | V4.1 Flash（含 `-1017`）每轮显式传递思考开关。关闭时清除推理强度和回放推理内容，普通开启档位映射为 `high`，`xhigh` 和 `max` 映射为 `max` |
+| DeepSeek V4.1 Flash（含 `-1017`） | 支持此功能的服务每轮显式传递思考开关。关闭时清除推理强度和回放推理内容，普通开启档位映射为 `high`，`xhigh` 和 `max` 映射为 `max` |
 | OpenAI 兼容服务 | `gpt-6.2-astra` 和 `gpt-6.3-astra` 使用 Responses API，提供 `low` 到 `max` 的原生思考档位 |
-| 企业版 OpenAI 兼容服务 | `qwen4-max` 支持关闭、低、高（默认）和特高。OpenClaw 的 Ultra 模式使用模型的最高档 `xhigh` |
+| `qwen4-max` | 在支持思考强度的 OpenAI 兼容服务中，可选择关闭、低、高（默认）和特高。OpenClaw 的 Ultra 模式使用模型的最高档 `xhigh` |
 | Anthropic、Google、Moonshot | 预设分别为 `claude-opus-5`、`gemini-3.8-flash`、`kimi-k3`，支持图片输入 |
 | OpenRouter | `~deepseek/deepseek-flash-latest` 的 `~` 标识浮动别名，对应的固定版本为 `deepseek/deepseek-v4.1-flash` |
 | SiliconFlow | 默认 `zai-org/GLM-5.3` 仅支持文本。需要图片输入时可用 `zai-org/GLM-5.3-Flash` |
@@ -145,7 +145,7 @@ Electron 主进程的 `EmbeddedCuaDriverHost` 独立管理本机驱动、系统�
 
 用户操作见[升级与恢复](upgrade.md)。以下条目供排查历史版本兼容问题使用。
 
-- **数据库与凭据**　SQLite 在线备份包含已提交的 WAL 数据。先完成离线 schema 迁移，再恢复扩展和模型凭据，最后启动受管 Gateway。准备失败或取消会阻止本次启动。Doctor 只在能够核实配置缩小源于迁移时保留频道账号。`2026.10.5` 的 schema 25 缺失删除日志修复还须校验助手路径、源数据库、备份、缺失日志凭据及无删除记录。详见[迁移协议](../../harness/reference/openclaw-2026-10-10-upgrade.md)、[旧版工作空间与验证](../../harness/reference/local-061-upgrade-validation.md)和[企业扩展恢复](../../harness/reference/enterprise-windows-upgrade-validation-20261109.md)。
+- **数据库与凭据**　SQLite 在线备份包含已提交的 WAL 数据。先完成离线 schema 迁移，再恢复扩展和模型凭据，最后启动受管 Gateway。准备失败或取消会阻止本次启动。Doctor 只在能够核实配置缩小源于迁移时保留频道账号。`2026.10.5` 的 schema 25 缺失删除日志修复还须校验助手路径、源数据库、备份、缺失日志凭据及无删除记录。详见[迁移协议](../../harness/reference/openclaw-2026-10-10-upgrade.md)、[旧版工作空间与验证](../../harness/reference/local-061-upgrade-validation.md)和[Windows 扩展升级验证](../../harness/reference/extension-windows-upgrade-validation-20261109.md)。
 - **Windows**　迁移时识别旧盘符和网络插件路径，清理失效或指向内置插件的旧加载项，保留有效外部插件和相对包引用。释放父进程持有的文件校验句柄后再清理 SQLite 快照和旧会话导入目录，避免 `EPERM` 或 `ENOTEMPTY`。未设置的启动参数会省略，避免 `Invalid value for env`。见[数据库升级验证](../../harness/reference/windows-sqlite-upgrade-validation-20261109.md)和[启动参数排障](../../harness/reference/gateway-undefined-launch-env-20261111.md)。
 - **消息插件**　[版本矩阵](../../harness/reference/openclaw-2026-10-10-upgrade.md#baselines-and-dependencies)记录各插件版本。QQ 从 `@openclaw/qqbot` 迁到 `@tencent-connect/openclaw-qqbot`，默认账号上移到 `channels.qqbot`，开放私聊保留 `openclaw:approval-disabled` 标记。审批、密钥文件和群命令策略交由 Doctor 处理。飞书从 `@larksuite/openclaw-lark` 切换到 `@openclaw/feishu`，可用工具从 39 个变为 14 个。钉钉沿用 `dingtalk` 身份并准备工作台 CLI。升级后首次成功启动的下一次启动前，通过 `openclaw plugins enable --accept-capabilities` 批量处理随包且已启用的待授权插件，直到安装记录或版本变化。
 - **附件投递**　排队时按账号、频道、助手默认设置依次查找上限。都未配置时，企业微信与钉钉按 20 MiB、飞书按 30 MiB、微信按 100 MiB 暂存。实际上传仍受平台和文件类型限制。见[附件限额](../../harness/specs/tasks/outbound-media-upgrade.md)。
@@ -153,6 +153,8 @@ Electron 主进程的 `EmbeddedCuaDriverHost` 独立管理本机驱动、系统�
 - **Windows 后台任务**　对当前任务存储中确认过的旧启动脚本，沿用原命令并等待 Windows Job 完成。已有整体时限继续适用，仅覆盖启动阶段时后台等待上限为 1 小时。隔离会话可用 `exec` 的 `awaitResults: true` 等待命令及后代进程，并使用默认或技能工作目录。通过绝对路径执行 `skills/<技能>/scripts/<文件>.py` 时可不带参数。对于 60 秒任务，带 `--start` 且分阶段超时中有一项超过 60 秒的受支持启动方式，后台等待最多 4 小时。与任务相同的显式执行时限用于启动，其他工具超时及取消仍生效。见[启动器迁移](../../harness/specs/tasks/preserve-scheduled-exec-upgrade.md)和[技能进程监督](../../harness/specs/tasks/supervise-scheduled-skill-workers.md)。
 
 ## 启动与退出
+
+Windows 安装版使用构建时验证过的缓存启动 Gateway。缓存缺失或损坏时，ClawX 会读取原始模块。数据库检查和必要的迁移照常执行。缓存校验和命令行补全的延迟检查见 [Windows Gateway 启动说明](../../harness/reference/windows-gateway-startup.md)。
 
 Gateway 冷启动时，连续 180 秒没有输出或总计超过 10 分钟都会触发超时。ClawX 会先回收仍存活但没有完成握手的自管进程。就绪超时和状态锁冲突不会触发 Doctor 修复，也不会删除锁或终止身份不明的进程。取消启动后允许已开始的迁移完成，后续不再自动修复或重试。
 

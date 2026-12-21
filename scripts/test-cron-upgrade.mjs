@@ -5,21 +5,32 @@ import { spawn, fork } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { createWriteStream, existsSync } from 'node:fs';
+import { createWriteStream, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
+import { parseArgs } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { build } from 'esbuild';
 
 const repository = resolve(import.meta.dirname, '..');
 // Native Windows state ownership rejects broad AppData/Temp ancestors. A new
 // private home child gives this synthetic fixture the same supported ACL base.
-const option = name => { const index = process.argv.indexOf(name); return index >= 0 ? process.argv[index + 1] : undefined; };
-const reuse = option('--reuse');
-const bizRoot = option('--biz-root');
-const autoContinuity = process.argv.includes('--auto-continuity');
-if (autoContinuity) assert(reuse && bizRoot, '--auto-continuity requires an existing isolated fixture and --biz-root');
+const { values } = parseArgs({
+  options: {
+    reuse: { type: 'string' },
+    'continuity-module': { type: 'string' },
+    'capture-export': { type: 'string' },
+    'auto-continuity': { type: 'boolean' },
+  },
+});
+const reuse = values.reuse;
+const captureModule = values['continuity-module'];
+const captureExport = values['capture-export'] ?? 'captureCronContinuity';
+const autoContinuity = values['auto-continuity'] ?? false;
+if (autoContinuity) assert(reuse && captureModule, '--auto-continuity requires --reuse and --continuity-module');
+if (values['capture-export'] !== undefined) assert(captureModule, '--capture-export requires --continuity-module');
+if (captureModule !== undefined) assert(statSync(captureModule, { throwIfNoEntry: false })?.isFile(), 'Expected a local continuity module');
 const evidencePrefix = autoContinuity ? 'auto-' : '';
 const root = reuse ? resolve(reuse) : await mkdtemp(join(homedir(), 'clawx-native-cron-upgrade-'));
 if (reuse) assert(root.startsWith(join(homedir(), 'clawx-native-cron-upgrade-')), 'Only this script\'s isolated fixtures may be resumed');
@@ -125,22 +136,25 @@ async function cli(args, timeout = 120000) {
 }
 let gateway;
 let enterpriseContinuityVerified = false;
-let expectedPreviousEnterpriseBinding;
-async function exerciseEnterpriseContinuity(snapshotManifest) {
-  if (!bizRoot) { console.log('Native enterprise teardown continuity skipped: pass --biz-root to the separate enterprise repository'); return; }
-  const source = resolve(bizRoot, 'extensions/enterprise-auth/cron-continuity.ts');
-  assert(existsSync(source), 'The supplied enterprise repository must provide cron-continuity.ts');
+let expectedPreviousBinding;
+async function exerciseContinuity(snapshotManifest) {
+  if (!captureModule) {
+    console.log('Optional profile restoration check skipped. Supply a trusted local module with --continuity-module.');
+    return;
+  }
   const output = join(root, `${evidencePrefix}enterprise-continuity.json`);
   const script = join(root, `${evidencePrefix}enterprise-continuity.mjs`);
   await build({
     stdin: { contents: `
       import assert from 'node:assert/strict';
       import { readFile, writeFile } from 'node:fs/promises';
-      import { captureEnterpriseCronContinuity } from ${JSON.stringify(source)};
+      import * as adapter from ${JSON.stringify(resolve(captureModule))};
       import { readAuthProfilesFromSqlite, writeAuthProfilesToSqlite } from ${JSON.stringify(join(repository, 'electron/utils/openclaw-auth-sqlite.ts'))};
+      const capture = adapter[${JSON.stringify(captureExport)}];
+      assert.equal(typeof capture, 'function', 'Expected a capture function from the supplied module');
       const cfg = JSON.parse(await readFile(process.env.OPENCLAW_CONFIG_PATH, 'utf8'));
-      const entries = await captureEnterpriseCronContinuity(cfg, ${JSON.stringify(keys['custom-enterpri'])});
-      assert.equal(entries.length, 1, 'native capture must retain the populated enterprise task');
+      const entries = await capture(cfg, ${JSON.stringify(keys['custom-enterpri'])});
+      assert.equal(entries.length, 1, 'native capture must retain the populated secondary task');
       assert.equal(entries[0].jobId, 'enterprise-inherited');
       const store = readAuthProfilesFromSqlite('enterprise');
       assert(store?.profiles['custom-enterpri:default']);
@@ -150,7 +164,7 @@ async function exerciseEnterpriseContinuity(snapshotManifest) {
       store.profiles['custom-enterpri:default'] = profile;
       writeAuthProfilesToSqlite(store, 'enterprise');
       await writeFile(${JSON.stringify(output)}, JSON.stringify({ version: 1, jobs: entries }));
-      console.log('Native enterprise capture and profile removal/reprojection completed');
+      console.log('Native profile capture and profile removal/reprojection completed');
     `, resolveDir: repository, loader: 'ts' },
     bundle: true, platform: 'node', format: 'esm', outfile: script, logLevel: 'silent',
     banner: { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' },
@@ -165,14 +179,14 @@ async function exerciseEnterpriseContinuity(snapshotManifest) {
     const child = spawn(process.execPath, [script], { env: environment, cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     child.stdout.on('data', chunk => { text += chunk; }); child.stderr.on('data', chunk => { text += chunk; });
-    const timeout = setTimeout(() => { child.kill(); reject(new Error('Native enterprise capture timed out')); }, 60000);
+    const timeout = setTimeout(() => { child.kill(); reject(new Error('Native profile capture timed out')); }, 60000);
     child.on('exit', async code => { clearTimeout(timeout); await writeFile(join(root, `${evidencePrefix}enterprise-continuity.log`), text); code === 0 ? resolveProgram() : reject(new Error(text)); });
     child.on('error', reject);
   });
   const original = JSON.parse(await readFile(snapshotManifest, 'utf8'));
   const captured = JSON.parse(await readFile(output, 'utf8'));
-  expectedPreviousEnterpriseBinding = captured.jobs[0].expectedPreviousBinding;
-  assert(expectedPreviousEnterpriseBinding?.authorizationId, 'Native receipt must prove the previous authorization');
+  expectedPreviousBinding = captured.jobs[0].expectedPreviousBinding;
+  assert(expectedPreviousBinding?.authorizationId, 'Native receipt must prove the previous authorization');
   original.jobs = [...original.jobs.filter(entry => !captured.jobs.some(current => current.jobId === entry.jobId)), ...captured.jobs];
   const combined = join(root, `${evidencePrefix}launch-continuity.json`);
   await writeFile(combined, JSON.stringify(original));
@@ -244,9 +258,9 @@ try {
   const wrapper = join(root, 'gateway.mjs');
   await writeFile(wrapper, `process.on('message', message => { if (message.shutdown) { process.emit('SIGTERM'); process.disconnect(); } }); process.argv = [process.execPath, ${JSON.stringify(entry)}, 'gateway', '--port', '${port}', '--token', '${token}', '--allow-unconfigured']; await import(${JSON.stringify(pathToFileURL(entry).href)});`);
   if (autoContinuity) {
-    await exerciseEnterpriseContinuity(manifest.manifestPath);
+    await exerciseContinuity(manifest.manifestPath);
     jobs = jobs.filter(old => old.id === 'enterprise-inherited');
-    assert.equal(expectedPreviousEnterpriseBinding.source, 'auto');
+    assert.equal(expectedPreviousBinding.source, 'auto');
   }
   const cycles = autoContinuity ? 1 : 2;
   for (let cycle = 0; cycle < cycles; cycle++) {
@@ -269,8 +283,8 @@ try {
       try { ready = jobs.every(old => {
         const binding = JSON.parse(probe.prepare('SELECT job_json FROM cron_jobs WHERE job_id = ?').get(old.id).job_json).inferenceBinding;
         if (!binding) return false;
-        return old.id !== 'enterprise-inherited' || !expectedPreviousEnterpriseBinding
-          || binding.authorizationId !== expectedPreviousEnterpriseBinding.authorizationId;
+        return old.id !== 'enterprise-inherited' || !expectedPreviousBinding
+          || binding.authorizationId !== expectedPreviousBinding.authorizationId;
       }); }
       finally { probe.close(); }
       if (ready) break;
@@ -285,9 +299,9 @@ try {
         assert.equal(current.inferenceBinding?.profileId, `${old.agentId === 'enterprise' ? 'custom-enterpri' : 'custom-community'}:default`);
         assert.equal(current.enabled, false);
         assert.deepEqual(current.payload, old.payload);
-        if (old.id === 'enterprise-inherited' && expectedPreviousEnterpriseBinding) {
-          assert.notEqual(current.inferenceBinding.authorizationId, expectedPreviousEnterpriseBinding.authorizationId);
-          const { authorizationId: _old, ...previous } = expectedPreviousEnterpriseBinding;
+        if (old.id === 'enterprise-inherited' && expectedPreviousBinding) {
+          assert.notEqual(current.inferenceBinding.authorizationId, expectedPreviousBinding.authorizationId);
+          const { authorizationId: _old, ...previous } = expectedPreviousBinding;
           const { authorizationId: _new, ...renewed } = current.inferenceBinding;
           assert.deepEqual(renewed, previous, 'Continuity may renew the authorization but must retain the exact account and source');
           enterpriseContinuityVerified = true;
@@ -314,16 +328,16 @@ try {
     }
     await stop(); log.end();
     console.log(`Native migration cycle ${cycle + 1} passed`);
-    if (!autoContinuity && cycle === 0) await exerciseEnterpriseContinuity(manifest.manifestPath);
+    if (!autoContinuity && cycle === 0) await exerciseContinuity(manifest.manifestPath);
   }
   assert.equal(requests.length, jobs.length * cycles);
   assert(requests.every(request => request.model === 'new-model'));
   assert.equal(rejectedRequests.length, autoContinuity ? 0 : 2, 'Each explicit removed-model run must exercise the real fallback');
-  if (bizRoot) assert(enterpriseContinuityVerified, 'The populated enterprise receipt must actually renew the native binding');
+  if (captureModule) assert(enterpriseContinuityVerified, 'The populated receipt must actually renew the native binding');
   await writeFile(join(root, `${evidencePrefix}result.json`), JSON.stringify({ passed: true, cycles, autoContinuity, missingMainDatabaseAtBootstrap, enterpriseContinuityVerified, jobs: jobs.map(job => job.id), requests, rejectedRequests }, null, 2));
   console.log(autoContinuity
-    ? 'PASS: native enterprise automatic-account continuity preserved after authorization renewal and a real loopback inference run.'
-    : `PASS: ${requests.length} real loopback inference requests, community and synthetic enterprise profiles, migration and restart; enterprise teardown continuity=${enterpriseContinuityVerified}.`);
+    ? 'PASS: native automatic-account continuity preserved after authorization renewal and a real loopback inference run.'
+    : `PASS: ${requests.length} real loopback inference requests, two synthetic profiles, migration and restart. Profile continuity=${enterpriseContinuityVerified}.`);
 } finally {
   await stop().catch(error => { console.error(`Cleanup: ${error.message}`); });
   await new Promise(resolveClose => modelServer.close(resolveClose));

@@ -116,7 +116,7 @@ Join us on [Discord](https://discord.com/invite/84Kex3GGAh) or in our Chinese-sp
 | :---: | :---: | :---: |
 | <img src="src/assets/community/wecom-qr.png" width="150" alt="WeCom QR code" /> | <img src="src/assets/community/feishu-qr.png" width="150" alt="Feishu QR code" /> | <img src="src/assets/community/20260212-185822.png" width="150" alt="Discord QR code" /> |
 
-For enterprise support, custom development, or partnerships, contact [public@valuecell.ai](mailto:public@valuecell.ai).
+For dedicated support, deployment guidance, custom development, or partnerships, contact [public@valuecell.ai](mailto:public@valuecell.ai).
 
 ## Acknowledgments
 

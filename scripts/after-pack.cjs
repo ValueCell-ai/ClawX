@@ -1030,6 +1030,10 @@ exports.default = async function afterPack(context) {
   // Electron's transparent asar fs layer serves the fixed version at runtime.
   const asarUnpackedDir = join(resourcesDir, 'app.asar.unpacked');
   assertCuaPackagedRuntime(resourcesDir, platform, arch);
+  if (platform === 'win32') {
+    const { buildGatewayCacheVerified } = await import('./gateway-verify.mjs');
+    await buildGatewayCacheVerified(openclawRoot);
+  }
   if (existsSync(asarUnpackedDir)) {
     const { readFileSync: readFS, writeFileSync: writeFS } = require('fs');
     let asarLruCount = 0;

@@ -22,7 +22,9 @@ Hover over the ring next to the model to see the percentage of context used and 
 
 The ordered ACP process timeline also shows context compaction. A live marker moves in place from compacting to completed, continuing, failed, or cancelled; failed markers show a localized bounded reason when OpenClaw provides one. Historical completed markers are restored in order for compaction records included in OpenClaw's bounded ACP history response. Older records outside that response are not loaded by this view, and markers never display the compaction summary. Tool-heavy turns recover from aggregate prompt pressure by trimming older tool output to the measured budget while retaining bounded representations of the newest results and their tool-call pairing.
 
-The first message creates the conversation. Use the assistant picker in the composer to start a new task with a different assistant. Your draft and attachments carry over. The model, skills, and workspace follow the new assistant. You can reopen earlier chats in the sidebar. If sending fails, the draft remains available to retry in the original conversation while the app is open.
+The first message creates the conversation. Use the assistant picker in the composer to start a new task with a different assistant. Your draft and attachments carry over. The model, skills, and workspace follow the new assistant. You can reopen earlier chats in the sidebar.
+
+If sending fails, ClawX marks the prompt with a red exclamation point and keeps it in the original conversation until you close the app. If your provider asks you to sign in again, sign in, return to the conversation, and select **Retry sending**.
 
 The session sidebar is workspace-first: the default workspace stays at the top, other workspaces sort naturally, and each workspace can collapse or load more sessions. A session row shows a spinner while the AI is replying, a blue dot when an unseen reply finishes, and its relative activity time after the conversation is opened; hovering still reveals row actions. Imported workspaces can be renamed from their sidebar header. The custom name is reflected in the chat composer, while hovering the header still reveals the filesystem path.
 
@@ -62,7 +64,7 @@ The schedule picker is split into **Recurring** and **Once** tabs. Recurring off
 
 ### Extensible Skill System
 
-Extend your AI agents with pre-built skills. The integrated Skills page is local-first: it scans managed and workspace skill directories and lets you enable or disable skills without depending on the Gateway. Enterprise extensions may also expose an extension-provided marketplace.
+Extend your AI agents with pre-built skills. The integrated Skills page is local-first: it scans managed and workspace skill directories and lets you enable or disable skills without depending on the Gateway. Extensions can also provide a marketplace.
 
 Type `/` at the beginning of a chat or scheduled task to find a skill. Press Enter to insert it, or Escape to keep the text you typed. The Lexical editor supports undo, redo, copy, and paste for whole skill names. OpenClaw receives plain text. In chat you can also choose commands such as `/status` or `/compact` and review the draft before sending.
 

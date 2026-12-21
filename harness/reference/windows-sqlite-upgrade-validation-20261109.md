@@ -2,7 +2,7 @@
 
 Related task is `harness/specs/tasks/validate-windows-sqlite-upgrade.md`.
 The persistence contract is documented in `harness/reference/openclaw-2026-10-10-upgrade.md`.
-Machine-local runners and evidence are under `D:/GItHub/ClawX/test-results/windows-upgrade-20261109/`.
+Local runners and evidence are under `test-results/windows-upgrade-20261109/`.
 Raw evidence remains ignored because it includes credentials and the supplied issue report.
 
 ## Field failure and reproduced cause
@@ -103,7 +103,7 @@ The final four logs contain no snapshot `EPERM`, import-stage `ENOTEMPTY` or inc
 
 ## Final current-host package regression
 
-After the enterprise investigation, the community host was rebuilt with the
+After testing extension startup, the host was rebuilt with the
 generic startup-preparation gate, native-store readiness checks, bounded exit
 ordering and quit-time restart cancellation. The independent package is
 `target-host-fixed-package/win-unpacked`, community 0.6.2 / OpenClaw 2026.10.10.
@@ -114,8 +114,7 @@ The build records commit `23778449` plus the captured working-tree diff, whose
 SHA-256 is `5a1a193d93ea9018270d84af3130f7bd69d0b68b46eb8673ca69da76e3da800b`.
 Separate Main/renderer typechecks and the Vite build passed. Assembly verified
 54,364 copied files, 2,655 retained archive files, 487 rebuilt files and all
-eleven runtime-fix files; the earlier package and enterprise v2 archive remained
-unchanged. Receipts are in `target-host-fixed-package/`.
+eleven runtime-fix files. The earlier package remained unchanged. Receipts are in `target-host-fixed-package/`.
 
 Both original community baselines were restored through the verified core
 snapshot helper and exercised against this package. The control upgrades used
@@ -139,8 +138,8 @@ retained, and all four apps exited with code 0. Connection verification requires
 configured/running accounts plus an explicit connection or current-run
 authentication evidence, and rejects explicit `connected=false`. The community
 runner stops Gateway before closing the app; normal application-quit extension
-cleanup is separately covered by the fresh-C enterprise runs in
-[enterprise validation](enterprise-windows-upgrade-validation-20261109.md).
+cleanup is covered by the fresh profiles in the
+[Windows extension upgrade report](extension-windows-upgrade-validation-20261109.md).
 
 The main `perf-host-main-b2` and 0.6.1 `perf-host-061-b1` diagnostic candidate
 upgrades and their ordinary restarts also passed the same functional checks.
@@ -181,8 +180,8 @@ Although the configuration requested `compression=normal`, the actual embedded
 archive used `-mx=9`; no compression speedup is claimed.
 Neither installer nor packaged application was executed by the packaging or
 verification helpers. NSIS registration, active-installation overwrite and
-uninstall behavior remain untested. `final-installers-ready.json` records both
-final editions and no remaining task processes or test listeners at completion.
+uninstall behavior remain untested. At completion, the runner recorded no
+remaining task processes or test listeners.
 
 ## Checks and scope
 

@@ -1,13 +1,13 @@
 ---
 id: astra-qwen-thinking
-title: Enable GPT-6.3 Astra and enterprise Qwen4-Max thinking levels
+title: Enable GPT-6.3 Astra and Qwen4-Max thinking levels
 scenario: gateway-backend-communication
 taskType: runtime-bridge
-intent: Deliver native thinking levels for GPT-6.3 Astra and enterprise Qwen4-Max on new and upgraded accounts.
+intent: Deliver native thinking levels for GPT-6.3 Astra and Qwen4-Max on new and upgraded accounts.
 touchedAreas:
   - tests/unit/gateway-config-delivery.test.ts
   - harness/specs/tasks/astra-qwen-thinking.md
-  - tests/unit/enterprise-thinking-runtime.test.ts
+  - tests/unit/qwen-thinking-runtime.test.ts
   - harness/specs/rules/provider-model-metadata-preservation.md
   - harness/specs/scenarios/gateway-backend-communication.md
   - electron/shared/providers/model-compat.ts
@@ -20,8 +20,8 @@ touchedAreas:
   - docs/ru-RU/architecture.md
   - docs/zh-CN/architecture.md
 expectedUserBehavior:
-  - Selecting GPT-6.3 Astra offers the Gateway's Responses thinking levels, including on existing enterprise accounts.
-  - Enterprise Qwen4-Max offers off, low, high and xhigh with high as the default.
+  - Selecting GPT-6.3 Astra offers the Gateway's Responses thinking levels, including on existing provider accounts.
+  - Qwen4-Max on supported custom routes offers off, low, high and xhigh with high as the default.
   - The first message uses the selected thinking level without a legacy Chat Completions default.
 requiredProfiles:
   - fast
@@ -35,7 +35,7 @@ requiredRules:
   - docs-sync
 requiredTests:
   - tests/unit/gateway-config-delivery.test.ts
-  - tests/unit/enterprise-thinking-runtime.test.ts
+  - tests/unit/qwen-thinking-runtime.test.ts
   - tests/unit/openclaw-auth.test.ts
   - tests/unit/session-model-selection.test.ts
   - tests/e2e/chat-model-picker.spec.ts

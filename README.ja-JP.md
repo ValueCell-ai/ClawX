@@ -116,7 +116,7 @@ pnpm dev
 | :---: | :---: | :---: |
 | <img src="src/assets/community/wecom-qr.png" width="150" alt="WeCom の QR コード" /> | <img src="src/assets/community/feishu-qr.png" width="150" alt="Feishu の QR コード" /> | <img src="src/assets/community/20260212-185822.png" width="150" alt="Discord の QR コード" /> |
 
-法人向けサポート、受託開発、業務提携については [public@valuecell.ai](mailto:public@valuecell.ai) までお問い合わせください。
+専用サポート、導入支援、受託開発、業務提携については [public@valuecell.ai](mailto:public@valuecell.ai) までお問い合わせください。
 
 ## 謝辞
 

@@ -7,6 +7,7 @@ import { join } from 'path';
 import { getUvMirrorEnv } from './uv-env';
 import { logger } from './logger';
 import { quoteForCmd, needsWinShell } from './paths';
+import { checkBundledPython } from '../gateway/desktop-startup';
 
 /**
  * Get the path to the bundled uv binary
@@ -47,7 +48,14 @@ async function resolveUvBin(): Promise<string> {
   }
 }
 
-function isPythonReady(uvBin: string): Promise<boolean> {
+async function isPythonReady(uvBin: string): Promise<boolean> {
+  if (process.platform === 'win32' && app.isPackaged && uvBin === getBundledUvPath()) {
+    try {
+      return await checkBundledPython(uvBin);
+    } catch (error) {
+      logger.warn('Python probe worker unavailable, using the normal probe', error);
+    }
+  }
   const useShell = needsWinShell(uvBin);
   return new Promise((resolve, reject) => {
     const child = spawn(useShell ? quoteForCmd(uvBin) : uvBin, ['python', 'find', '3.12'], {

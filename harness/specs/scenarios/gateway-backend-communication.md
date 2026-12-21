@@ -46,6 +46,12 @@ ownedPaths:
   - tests/unit/session-label-hydration.test.ts
   - tests/e2e/chat-sidebar-session-attention.spec.ts
   - tests/unit/session-key-utils.test.ts
+  - scripts/after-pack.cjs
+  - scripts/gateway-*
+  - tests/gateway-*.test.mjs
+  - tests/desktop-startup.test.mjs
+  - tests/cli-completion.test.mjs
+  - tests/acp-worker-compat.test.mjs
   - scripts/test-windows-cron-worker.mjs
   - tests/unit/openclaw-windows-cron-descendants.test.ts
   - tests/unit/openclaw-acp-stream-patch.test.ts
@@ -156,7 +162,7 @@ it is listed. Inheritance remains implicit: no Follow Agent action is exposed,
 and displaying an inherited model does not create an override. Selecting that
 concrete model explicitly pins it to the destination conversation.
 Conversation thinking choices use the destination session projection and the configured model catalog for drafts. See [session thinking levels](../tasks/session-thinking-level.md).
-For [GPT-6.2 and GPT-6.3 Astra](../tasks/astra-qwen-thinking.md), new and upgraded OpenAI-compatible providers must expose the same Responses thinking levels without a stale Chat Completions effort overriding the selection. Enterprise Qwen4-Max must retain its OpenAI transport and send its selected native effort, including when switching from Ultra to off.
+For [GPT-6.2 and GPT-6.3 Astra](../tasks/astra-qwen-thinking.md), new and upgraded OpenAI-compatible providers must expose the same Responses thinking levels without a stale Chat Completions effort overriding the selection. Qwen4-Max on supported custom providers must retain its OpenAI transport and send its selected native effort, including when switching from Ultra to off.
 
 See [Conversation model selection](../../reference/acp-chat.md#conversation-model-selection).
 
@@ -187,6 +193,8 @@ Channel/plugin migration behavior is also part of this scenario when ClawX rewri
 Windows upgrade validation must use matching old/new runtime dependencies and isolated application/state directories. Retain old conversation and tool history, credentials, agents, workspaces and the pre-migration snapshot across restart and new activity. Record real readiness timings and distinguish unit coverage from runtime and installer coverage. The local 0.6.1 validation results and remaining limitations are recorded in `harness/reference/local-061-upgrade-validation.md`.
 
 Agent roster upgrades also preserve effective workspace locations before retiring legacy defaults. The unique marked default Agent's channel fallback, heartbeat, system, auth-inheritance, fixed-store and talk responsibilities follow the pinned Doctor rules without overriding explicit owners or disabled settings. Current Agent CRUD, UI snapshots and workspace bootstrap/identity maintenance share the runtime's workspace resolver; already-current rosters must not regain inferred legacy ownership. Offline session renames keep the canonical SQLite entry and indexed label/timestamp synchronized transactionally. See `harness/specs/tasks/fix-061-upgrade-workspace-consistency.md`, `harness/specs/rules/openclaw-upgrade-persistence.md` and the follow-up section in `harness/reference/local-061-upgrade-validation.md` for validation and remaining compatibility boundaries.
+
+On Windows, compare the packaged Gateway with and without its startup cache. Check authenticated RPCs, plugin registration and cache lifetime through readiness. Exercise the original-file fallback and repeat session reads after idle workers retire. See [Windows Gateway startup](../../reference/windows-gateway-startup.md).
 
 Restart performance investigations must distinguish complete app launches from in-app Gateway restarts and separate the old process's stop duration from new-process readiness. Windows process-identity probes, stale ownership records and repeated configuration validation can dominate the runtime bootstrap. Controlled profiling evidence and the boundaries of safe stale-owner optimization are recorded in `harness/reference/windows-gateway-restart-latency.md`.
 
@@ -230,8 +238,8 @@ Gateway WebSocket heartbeat misses are diagnostic availability signals only and 
 
 OpenClaw 2026.10.10 baseline, channel version and offline recovery contracts are documented in `harness/reference/openclaw-2026-10-10-upgrade.md`.
 
-On the enterprise DeepSeek V4.1 Flash Chat Completions route, the session's effective choice determines the outbound DeepSeek toggle on every turn. Switching from max to off also clears the outgoing effort and replayed reasoning content. Provider migration and login projections operate only on the models in the active account.
+On the supported DeepSeek V4.1 Flash Chat Completions route, the session's effective choice determines the outbound DeepSeek toggle on every turn. Switching from max to off also clears the outgoing effort and replayed reasoning content. Provider migration and login projections operate only on the models in the active account.
 
-Extension runtime restoration is a Main-owned startup boundary. `GatewayManager.registerStartupPreparation` admits all registered participants with read-only checks after snapshot/config preparation, then awaits their writes before collecting the launch environment and spawning a managed Gateway. Pending native migration uses the bounded Doctor recovery path and is rechecked after every repair outcome. Cancellation or ordinary projection failure must prevent that launch and any unconditional post-start credential synchronization. Existing external/owned process attachment does not run offline projections. Enterprise-specific encrypted-session queues, login/refresh policy and SkillsHub remain in ClawX-biz. See `harness/specs/tasks/fix-enterprise-runtime-migration-order.md` and `harness/reference/enterprise-windows-upgrade-validation-20261109.md` for both Windows upgrade routes and the explicit real-authentication exclusion.
+Extension runtime restoration is a Main-owned startup boundary. `GatewayManager.registerStartupPreparation` admits all registered participants with read-only checks after snapshot/config preparation, then awaits their writes before collecting the launch environment and spawning a managed Gateway. Pending native migration uses the bounded Doctor recovery path and is rechecked after every repair outcome. Cancellation or ordinary projection failure must prevent that launch and any unconditional post-start credential synchronization. Existing external/owned process attachment does not run offline projections. Extensions own their session queues, sign-in rules and plugin configuration. See `harness/specs/tasks/fix-extension-runtime-migration-order.md` and `harness/reference/extension-windows-upgrade-validation-20261109.md` for both Windows upgrade routes and the explicit real-authentication exclusion.
 
 An upgrade from a configuration with no outbound attachment limit must preserve delivery of supported files on WeCom, DingTalk, Feishu and Weixin. Exercise the runtime limit used before connector upload as well as explicit limits and unknown channels. See [outbound media upgrade](../tasks/outbound-media-upgrade.md).

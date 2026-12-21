@@ -116,7 +116,7 @@ pnpm dev
 | :---: | :---: | :---: |
 | <img src="src/assets/community/wecom-qr.png" width="150" alt="企业微信二维码" /> | <img src="src/assets/community/feishu-qr.png" width="150" alt="飞书二维码" /> | <img src="src/assets/community/20260212-185822.png" width="150" alt="Discord 二维码" /> |
 
-企业服务、定制开发与合作请联系 [public@valuecell.ai](mailto:public@valuecell.ai)。
+如需专属技术支持、部署指导、定制开发或洽谈合作，请联系 [public@valuecell.ai](mailto:public@valuecell.ai)。
 
 ## 致谢
 

@@ -25,6 +25,9 @@ jobs:
           node-version: '24'
           cache: 'pnpm'
 
+      - name: Test packaged Gateway startup and Worker compatibility
+        run: node --test "tests/*.test.mjs"
+
       - name: Prefer HTTPS for public GitHub git dependencies
         run: |
           git config --global "url.https://github.com/.insteadOf" "git@github.com:"
@@ -108,6 +111,9 @@ jobs:
         with:
           node-version: '24'
           cache: 'pnpm'
+
+      - name: Test packaged Gateway startup and Worker compatibility
+        run: node --test "tests/*.test.mjs"
 
       - name: Prefer HTTPS for public GitHub git dependencies
         run: |

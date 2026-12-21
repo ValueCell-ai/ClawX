@@ -101,7 +101,7 @@ stays on the ordinary tool card and the composer remains available after the run
 
 If a send guard rejects a prompt, session loading fails, or sending fails, Chat
 retains the submitted prompt in its conversation for the current app session and
-marks it with a red exclamation point. The user can return after enterprise
+marks it with a red exclamation point. The user can return after provider
 sign-in and retry the prompt without retyping it. Each retry runs the send guards again.
 
 After Gateway restart, a new prompt waits for ACP's own authenticated connection

@@ -156,9 +156,9 @@ Gateway liveness is decided in Electron Main. WebSocket pong frames are useful t
 
 For configured OpenAI-compatible providers, ClawX uses the Responses API for `gpt-6.2-astra` and `gpt-6.3-astra` and offers thinking levels from low through max.
 
-On enterprise OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
+On supported OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
 
-For enterprise DeepSeek V4.1 Flash (including the `-1017` model), **Off** explicitly disables thinking on the request. Ordinary enabled levels send `high`, while `xhigh` and `max` send `max`.
+For supported DeepSeek V4.1 Flash routes (including the `-1017` model), **Off** explicitly disables thinking on the request. Ordinary enabled levels send `high`, while `xhigh` and `max` send `max`.
 
 ### Computer operation
 
@@ -177,6 +177,8 @@ The bundled **computer-use** Skill retains the `/computer-use` picker command an
 **ClawX manages the entire `~/.openclaw/skills/computer-use` directory.** On every startup, any differing same-name installation is replaced with the current bundle, including user edits and extra files or directories. Matching content is left untouched. Custom variants must use another Skill name and directory. Other-named Skills and settings, including the Computer Use enablement preference, remain unchanged. Replacement is staged with publication rollback. A same-name symlink is replaced without following or deleting its external target. This uses the current bundle comparison, not historical installation hashes, and does not change the official CUA 0.37.0 document bytes or provenance checks. Selecting the Skill neither enables the service nor grants OS permissions. See [Skill provenance and integration](../../harness/reference/computer-use-skill.md).
 
 ### Startup and shutdown
+
+The packaged Windows app starts the Gateway from a cache verified at build time. If the cache is missing or damaged, ClawX loads the original modules. Database checks and migrations still run. See [Windows Gateway startup](../../harness/reference/windows-gateway-startup.md) for cache validation and deferred CLI completion checks.
 
 Gateway cold-start readiness has a finite deadline that follows Gateway output: startup fails after 180 seconds without output, or after 10 minutes in total. If an owned process remains alive without serving the readiness challenge, Main reclaims it before scheduling recovery. A readiness timeout or state-ownership conflict does not trigger the Doctor repair. Ownership conflicts retain their diagnostic for troubleshooting. ClawX does not delete locks or terminate an unverified lock holder. Stopping startup prevents that attempt from launching Doctor or retrying. A migration already running is allowed to finish without restarting the Gateway.
 
@@ -198,7 +200,7 @@ On Windows, SQLite snapshot and legacy-session import cleanup release the parent
 
 Doctor also recognizes the verified `2026.10.5`/schema-25 case where saving a provider before the first Gateway start left the deletion journal uninitialized. Recovery still requires the configured agent path, an unchanged original producer, a missing-journal receipt, no deletion record and verified backups.
 
-Extensions preserve the snapshot, finish offline schema preparation, restore their configuration, then start the managed Gateway. If preparation fails or is cancelled, startup stops before credentials reach an older schema. See the [enterprise upgrade validation](../../harness/reference/enterprise-windows-upgrade-validation-20261109.md) for coverage and limitations.
+Extensions preserve the snapshot, finish offline schema preparation, restore their configuration, then start the managed Gateway. If preparation fails or is cancelled, startup stops before credentials reach an older schema. See the [Windows extension upgrade report](../../harness/reference/extension-windows-upgrade-validation-20261109.md) for coverage and limitations.
 
 ### Messaging plugins and attachments
 
@@ -212,7 +214,7 @@ When the Gateway queues an outgoing attachment, it checks the account, channel a
 
 ### Scheduled tasks and Windows workers
 
-Legacy scheduled tasks can recover their inference account from the verified pre-migration snapshot before scheduled dispatch, after community or enterprise credentials have been restored. Recovery preserves task IDs, schedules, delivery settings and model inheritance, and requires the original account. Synchronizing unchanged credentials retains existing authorizations. Missing, ambiguous or changed accounts are reported instead of silently selecting another account. When a remote model disappears, tasks can use configured fallback models within the original provider and account. Explicit model locks and disabled fallback remain in force. See [scheduled-task migration and validation limits](../../harness/reference/cron-inference-upgrade.md).
+Legacy scheduled tasks can recover their inference account from the verified pre-migration snapshot before scheduled dispatch, after ClawX or its extensions restore credentials. Recovery preserves task IDs, schedules, delivery settings and model inheritance, and requires the original account. Synchronizing unchanged credentials retains existing authorizations. Missing, ambiguous or changed accounts are reported instead of silently selecting another account. When a remote model disappears, tasks can use configured fallback models within the original provider and account. Explicit model locks and disabled fallback remain in force. See [scheduled-task migration and validation limits](../../harness/reference/cron-inference-upgrade.md).
 
 When upgrading on Windows, ClawX recognizes scheduled scripts in the active cron store that start a background worker and return. ClawX runs the original command and waits for its Windows Job to finish. A custom timeout such as 600 seconds still applies to the worker. An old startup-only timeout becomes one hour when the full worker budget is unknown.
 

@@ -126,7 +126,7 @@ Add future Electron flows under `tests/e2e/` and reuse the shared fixture in `te
 
 ### Windows signing and releases
 
-Stable Windows builds use SSL.com eSigner to sign the app, NSIS uninstaller and installer before generating update metadata. Windows alpha and beta builds skip signing. See [Windows signing and candidate testing](../../harness/reference/windows-production-signing.md) and [how to publish a release](../../harness/reference/windows-production-signing.md#publish-a-release). Use **Windows Build Test** for a trial. Even a manual **Release** run can update the live OSS feed.
+Stable Windows builds use SSL.com eSigner to sign the app, NSIS uninstaller and installer before generating update metadata. Windows alpha and beta builds skip signing. See [Windows signing and candidate testing](../../harness/reference/windows-production-signing.md) and [how to publish a release](../../harness/reference/windows-production-signing.md#publish-a-release). For a signed trial, run **Windows Build Test** on the default branch after merging. Development branches can only build unsigned alpha and beta packages in this workflow. Even a manual **Release** run can update the live OSS feed.
 
 ### Tech Stack
 

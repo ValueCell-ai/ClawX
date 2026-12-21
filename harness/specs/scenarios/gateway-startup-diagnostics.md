@@ -40,7 +40,7 @@ attempts must remain distinguishable from successful readiness. The existing
 `gateway.startup` metric ends at handshake and must not be interpreted as the
 complete user wait.
 
-For a Windows enterprise app reopen, also time desktop process launch to
+When reopening the Windows app with extensions enabled, also time desktop process launch to
 Agent readiness. A direct upgrade can spend time in offline Doctor. On the
 first eligible reopen, `[metric] gateway.prelaunch` includes
 `pluginCapabilityConsentMs` for enabled, ClawX-owned plugin mirrors. Check
@@ -51,7 +51,7 @@ same profile. Measure Windows boot queries across worker threads as well as
 the main thread. Count each query once and compare its wall-clock interval
 with the startup milestones. An official npm CLI comparison uses its own
 state directory, the same Node version on both CLI arms, and an authenticated
-handshake measured from process launch. See the [Windows enterprise measurements](../../reference/windows-enterprise-gateway-reopen-20261124.md).
+handshake measured from process launch. See the [Windows restart measurements](../../reference/windows-extension-gateway-reopen-20261124.md).
 
 For a long `config.auth.secrets-activate`, time the state worker's first
 command import separately from transaction admission, policy SQL and commit.

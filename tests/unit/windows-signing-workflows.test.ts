@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -113,6 +113,34 @@ describe('Windows release channel', () => {
   });
 
   it.each([
+    ['1.2.3', 'refs/heads/main', 'main', 'signed'],
+    ['1.2.3-rc.1', 'refs/heads/release/main', 'release/main', 'signed'],
+    ['1.2.3', 'refs/heads/feature', 'main', null],
+    ['1.2.3-rc.1', 'refs/heads/beta', 'main', null],
+    ['1.2.3', 'refs/heads/Main', 'main', null],
+    ['1.2.3', 'refs/tags/main', 'main', null],
+    ['1.2.3', 'refs/tags/v1.2.3', 'main', null],
+    ['1.2.3', 'refs/heads/', '', null],
+    ['1.2.3', '', 'main', null],
+    ['1.2.3-alpha.0', 'refs/heads/feature', 'main', 'unsigned'],
+    ['1.2.3-beta.1', 'refs/heads/feature', 'main', 'unsigned'],
+  ] as const)('checks Windows Build Test for %s on %s (default %s)', (version, ref, branch, mode) => {
+    writeFileSync(path.join(temporary, 'package.json'), JSON.stringify({ version }));
+    const output = path.join(mkdtempSync(path.join(temporary, 'trial-')), 'output');
+    const result = spawnSync(process.execPath, [path.join(scripts, 'windows-signing-policy.cjs'), '--require-default-branch'], {
+      env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_REF: ref, DEFAULT_BRANCH: branch },
+    });
+    if (mode === null) {
+      expect(result.status).toBe(1);
+      expect(result.stderr.toString()).toContain('requires the default branch');
+      expect(existsSync(output)).toBe(false);
+    } else {
+      expect(result.status).toBe(0);
+      expect(readFileSync(output, 'utf8').trim()).toBe('mode=' + mode);
+    }
+  });
+
+  it.each([
     ['push', 'refs/tags/v1.2.3-beta.1', '', 0],
     ['push', 'refs/tags/v1.2.3', '', 1],
     ['workflow_dispatch', 'refs/heads/main', '1.2.3-beta.1', 0],
@@ -146,11 +174,16 @@ describe('Windows distribution workflows', () => {
     const java = steps.find(step => step.uses?.startsWith('actions/setup-java@'))!;
     const source = steps.find(step => step.name === 'Check Windows signing source')!;
     const install = steps.find(step => step.run?.includes('pnpm install'))!;
-    expect(policy.run).toBe('node scripts/windows-signing-policy.cjs');
+    const trial = file === 'win-build-test.yml';
+    expect(policy.run).toBe('node scripts/windows-signing-policy.cjs' + (trial ? ' --require-default-branch' : ''));
+    if (trial) {
+      expect(policy.env?.DEFAULT_BRANCH).toBe('${{ github.event.repository.default_branch }}');
+      expect(source.env?.EXPECTED_COMMIT).toBe('${{ github.sha }}');
+    }
     expect(steps.indexOf(source)).toBeLessThan(steps.indexOf(policy));
     expect(steps.indexOf(policy)).toBeLessThan(steps.indexOf(install));
     const prefix = file === 'release.yml' ? "matrix.platform == 'win' && " : '';
-    const signed = prefix + "steps.windows_policy.outputs.mode != 'unsigned'";
+    const signed = trial ? "steps.windows_policy.outputs.mode == 'signed'" : prefix + "steps.windows_policy.outputs.mode != 'unsigned'";
     for (const step of [java, setup, build, check]) expect(step.if).toBe(signed);
     expect(evidence.if).toBe('always() && ' + signed);
     expect(preview.if).toBe(prefix + "steps.windows_policy.outputs.mode == 'unsigned'");

@@ -1043,6 +1043,18 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
   ));
 
   async function publishClipboardFile(app: ElectronApplication, targetPath: string | null): Promise<void> {
+    if (process.platform === 'darwin' && targetPath) {
+      // Publish the native file URL from Electron itself. A successful osascript
+      // write does not guarantee the app can see the item on the pasteboard.
+      const fileUrl = pathToFileURL(targetPath).href;
+      await expect.poll(() => app.evaluate(({ clipboard }, url) => {
+        const data = Buffer.from(url, 'utf8');
+        clipboard.clear();
+        clipboard.writeBuffer('public.file-url', data);
+        return clipboard.readBuffer('public.file-url').equals(data);
+      }, fileUrl), { timeout: 8_000, message: 'Electron must read back the macOS folder URL before paste' }).toBe(true);
+      return;
+    }
     await app.evaluate(async ({ app: _app }, target: string | null) => {
       const { execFileSync } = process.mainModule!.require('node:child_process') as typeof import('node:child_process');
       const { clipboard } = process.mainModule!.require('electron') as typeof import('electron');
@@ -1065,38 +1077,6 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
           windowsHide: true,
           timeout: 8000,
         });
-        return;
-      }
-      if (process.platform === 'darwin') {
-        const body = target
-          ? [
-              `  const url = $.NSURL.fileURLWithPath(${JSON.stringify(target)});`,
-              '  for (let attempt = 0; attempt < 5; attempt += 1) {',
-              '    pasteboard.clearContents;',
-              '    if (pasteboard.writeObjects($.NSArray.arrayWithObject(url))) return "ok";',
-              '    $.NSThread.sleepForTimeInterval(0.2);',
-              '  }',
-              '  return "fail";',
-            ].join('\n')
-          : [
-              '  pasteboard.clearContents;',
-              '  return "ok";',
-            ].join('\n');
-        const script = [
-          "ObjC.import('Foundation');",
-          "ObjC.import('AppKit');",
-          'function run() {',
-          '  const pasteboard = $.NSPasteboard.generalPasteboard;',
-          body,
-          '}',
-        ].join('\n');
-        const stdout = execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script], {
-          timeout: 8000,
-          encoding: 'utf8',
-        });
-        if (!String(stdout).includes('ok')) {
-          throw new Error('Could not publish the macOS file clipboard.');
-        }
         return;
       }
       if (!target) return;
@@ -1132,13 +1112,13 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
       const directoryPath = await fixture.createWorkspaceDirectory('pasted-folder');
       await fixture.setSessionReplay(MAIN_SESSION_KEY, []);
       await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
-      await publishClipboardFile(app, directoryPath);
-
       const page = await openChat(app);
+      await expect(page.getByTestId('chat-composer-input')).toBeVisible();
+      await publishClipboardFile(app, directoryPath);
       await pasteComposerFile(page, 'pasted-folder', new Uint8Array(), '');
 
-      await expect(page.getByText('pasted-folder', { exact: true })).toBeVisible();
-      await expect(page.getByText('Error', { exact: true })).toHaveCount(0);
+      const folder = page.getByText('pasted-folder', { exact: true });
+      await expect(folder).toBeVisible();
       await expect.poll(async () => {
         const calls = await fixture.getHostInvocations();
         return calls.some((entry) => {
@@ -1149,6 +1129,8 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
             && paths.includes(directoryPath);
         });
       }).toBe(true);
+      await expect(folder.locator('..').getByText('Folder', { exact: true })).toBeVisible();
+      await expect(page.getByText('Error', { exact: true })).toHaveCount(0);
       const calls = await fixture.getHostInvocations();
       expect(calls.some((entry) => entry.module === 'files' && entry.action === 'readClipboardPaths')).toBe(true);
       expect(calls.some((entry) => entry.module === 'files' && entry.action === 'stageBuffer')).toBe(false);
@@ -1167,9 +1149,9 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
       });
       await fixture.setSessionReplay(MAIN_SESSION_KEY, []);
       await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
-      await publishClipboardFile(app, null);
-
       const page = await openChat(app);
+      await expect(page.getByTestId('chat-composer-input')).toBeVisible();
+      await publishClipboardFile(app, null);
       await pasteComposerFile(page, 'image.png', pastedImage, 'image/png');
 
       await expect(page.getByText('image.png', { exact: true }).or(page.getByAltText('image.png', { exact: true }))).toBeVisible();

@@ -332,45 +332,52 @@ test.describe('ClawX chat run state events', () => {
     }
   });
 
-  test('projects OpenClaw image-generation from a delayed dispatch transcript in the open chat (assistant receipt)', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    try {
-      const { fixture, updates, pending, completed } = await kittenGenerationFixture(app, 'assistant');
-      await fixture.setPromptUpdates(KITTEN_PROMPT, updates);
-      const page = await openChat(app);
-      await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
-      await fixture.waitForHistoryQuiet(MAIN_SESSION_KEY);
-      // The tool acknowledgment can precede on-disk delivery by multiple reads.
-      // The background task sends no corresponding completion over ACP.
-      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [pending, pending, { messages: completed, deferId: 'kitten-ready' }]);
-      await page.getByTestId('chat-composer-input').fill(KITTEN_PROMPT);
-      await page.getByTestId('chat-composer-send').click();
-      await expect(page.getByTestId('acp-assistant-message').getByText(KITTEN_ACK, { exact: true })).toBeVisible();
-      await expect(page.getByTestId('chat-composer-image-generation-indicator')).toBeVisible();
-      await fixture.waitForDeferredTranscriptReady('kitten-ready', 20_000);
-      await expect(page.getByTestId('acp-image-part')).toHaveCount(0);
-      await fixture.releaseTranscriptResponse('kitten-ready');
-      await expectKittenPreview(page);
+  for (const receiptChannel of ['assistant', 'message tool'] as const) {
+    test(`projects OpenClaw image-generation from a delayed dispatch transcript in the open chat (${receiptChannel} receipt)`, async ({ launchElectronApp }) => {
+      const app = await launchElectronApp({ skipSetup: true });
+      try {
+        const { fixture, updates, pending, completed } = await kittenGenerationFixture(app, receiptChannel);
+        // The send response triggers an inline replay with a new generation. Wait for the
+        // live receipt first so the replay cannot overtake the streamed tool updates.
+        await fixture.setPromptUpdates(KITTEN_PROMPT, updates, { deferResponse: true });
+        const page = await openChat(app);
+        await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
+        await fixture.waitForHistoryQuiet(MAIN_SESSION_KEY);
+        // The tool acknowledgment can precede on-disk delivery by multiple reads.
+        // The background task sends no corresponding completion over ACP.
+        await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [pending, pending, { messages: completed, deferId: 'kitten-ready' }]);
+        await page.getByTestId('chat-composer-input').fill(KITTEN_PROMPT);
+        await page.getByTestId('chat-composer-send').click();
+        const receipt = page.getByTestId('acp-assistant-message').getByText(KITTEN_ACK, { exact: true });
+        await expect(receipt).toBeVisible();
+        await fixture.releasePromptResponse();
+        await expect(page.getByTestId('chat-composer-image-generation-indicator')).toBeVisible();
+        await expect(receipt).toBeVisible();
+        await fixture.waitForDeferredTranscriptReady('kitten-ready', 20_000);
+        await expect(page.getByTestId('acp-image-part')).toHaveCount(0);
+        await fixture.releaseTranscriptResponse('kitten-ready');
+        await expectKittenPreview(page);
 
-      // The next prompt settles from ACP replay, which contains the receipt but no image.
-      await fixture.setPromptUpdates(FOLLOWUP_PROMPT, [{
-        sessionUpdate: 'agent_message', messageId: 'later-reply', content: [{ type: 'text', text: FOLLOWUP_REPLY }],
-      }]);
-      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[
-        ...completed,
-        { role: 'user', content: FOLLOWUP_PROMPT },
-        { role: 'assistant', content: FOLLOWUP_REPLY },
-      ]]);
-      await fixture.clearHistoryRequestTimes(MAIN_SESSION_KEY);
-      await page.getByTestId('chat-composer-input').fill(FOLLOWUP_PROMPT);
-      await page.getByTestId('chat-composer-send').click();
-      await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
-      await expectKittenPreview(page);
-      await expect(page.getByTestId('acp-assistant-turn')).toContainText([KITTEN_CAPTION, FOLLOWUP_REPLY]);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
+        // The next prompt settles from ACP replay, which contains the receipt but no image.
+        await fixture.setPromptUpdates(FOLLOWUP_PROMPT, [{
+          sessionUpdate: 'agent_message', messageId: 'later-reply', content: [{ type: 'text', text: FOLLOWUP_REPLY }],
+        }]);
+        await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[
+          ...completed,
+          { role: 'user', content: FOLLOWUP_PROMPT },
+          { role: 'assistant', content: FOLLOWUP_REPLY },
+        ]]);
+        await fixture.clearHistoryRequestTimes(MAIN_SESSION_KEY);
+        await page.getByTestId('chat-composer-input').fill(FOLLOWUP_PROMPT);
+        await page.getByTestId('chat-composer-send').click();
+        await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
+        await expectKittenPreview(page);
+        await expect(page.getByTestId('acp-assistant-turn')).toContainText([KITTEN_CAPTION, FOLLOWUP_REPLY]);
+      } finally {
+        await closeElectronApp(app);
+      }
+    });
+  }
 
   test('projects OpenClaw image-generation from a persisted dispatch transcript when reopening the chat (message tool receipt)', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });

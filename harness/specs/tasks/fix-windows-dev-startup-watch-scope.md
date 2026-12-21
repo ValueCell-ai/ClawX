@@ -17,7 +17,7 @@ touchedAreas:
 expectedUserBehavior:
   - pnpm dev compiles Electron without recursively watching generated runtime and packaging directories.
   - Editing source files still triggers development change events, including source directories named build.
-  - The existing enterprise extension integration and CDP environment variable remain usable.
+  - The existing extension integration and CDP environment variable remain usable.
 requiredProfiles:
   - fast
 requiredRules:

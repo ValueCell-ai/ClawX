@@ -116,7 +116,7 @@ pnpm dev
 | :---: | :---: | :---: |
 | <img src="src/assets/community/wecom-qr.png" width="150" alt="QR-код WeCom" /> | <img src="src/assets/community/feishu-qr.png" width="150" alt="QR-код Feishu" /> | <img src="src/assets/community/20260212-185822.png" width="150" alt="QR-код Discord" /> |
 
-По вопросам корпоративной поддержки, разработки на заказ и сотрудничества пишите на [public@valuecell.ai](mailto:public@valuecell.ai).
+По вопросам технической поддержки, внедрения, разработки на заказ и сотрудничества пишите на [public@valuecell.ai](mailto:public@valuecell.ai).
 
 ## Благодарности
 
