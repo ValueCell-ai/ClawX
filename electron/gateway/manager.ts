@@ -35,6 +35,7 @@ import {
 } from './request-store';
 import { dispatchJsonRpcNotification, dispatchProtocolEvent } from './event-dispatch';
 import { GatewayStateController } from './state';
+import { GatewayStartupHint, pendingAdmissionDelay } from './desktop-startup';
 import { prepareGatewayLaunchContext } from './config-sync';
 import { connectGatewaySocket, GATEWAY_READY_MAX_TIMEOUT_MS, waitForGatewayReady } from './ws-client';
 import {
@@ -219,6 +220,7 @@ export interface GatewayManagerEvents {
  */
 export class GatewayManager extends EventEmitter {
   private process: Electron.UtilityProcess | null = null;
+  private startupHint?: GatewayStartupHint;
   private processExitCode: number | null = null; // set by exit event, replaces exitCode/signalCode
   private ownsProcess = false;
   private ws: WebSocket | null = null;
@@ -402,6 +404,7 @@ export class GatewayManager extends EventEmitter {
   }
 
   private beginGatewayDiagnostics(kind: GatewayDiagnosticAttempt['kind']): GatewayDiagnosticAttempt {
+    this.startupHint = undefined;
     this.finishGatewayDiagnostics('superseded');
     const now = Date.now();
     this.diagnosticAttempt = {
@@ -693,6 +696,8 @@ export class GatewayManager extends EventEmitter {
         onDoctorRepairSuccess: () => {
           this.setStatus({ state: 'starting', error: undefined, reconnectAttempts: 0 });
         },
+        waitForConnectRetry: (ms) => this.startupHint?.waitForRetry(ms)
+          ?? new Promise<void>((resolve) => setTimeout(resolve, ms)),
         delay: async (ms) => {
           await new Promise((resolve) => setTimeout(resolve, ms));
         },
@@ -736,6 +741,7 @@ export class GatewayManager extends EventEmitter {
       }
       throw error;
     } finally {
+      this.startupHint = undefined;
       this.startLock = false;
       this.restartController.flushDeferredRestart(
         'start:finally',
@@ -1139,7 +1145,9 @@ export class GatewayManager extends EventEmitter {
         reportError(`Gateway agent database preparation is taking longer than expected (agents=${admission.agentIds.join(',')}); still waiting.`);
       }
       // Slow upgrade migrations must neither be interrupted nor published ready.
-      this.scheduleGatewayReadyAdmissionCheck(slow ? 5_000 : undefined);
+      this.scheduleGatewayReadyAdmissionCheck(
+        pendingAdmissionDelay(waitedMs, slow, process.platform === 'win32' && this.ownsProcess && app.isPackaged),
+      );
       return;
     } else if (admission.state === 'failed') {
       this.gatewayAdmissionBlocked = true;
@@ -1578,6 +1586,16 @@ export class GatewayManager extends EventEmitter {
 
     this.process = child;
     this.ownsProcess = true;
+    if (process.platform === 'win32' && app.isPackaged) {
+      const hint = new GatewayStartupHint();
+      this.startupHint = hint;
+      child.on('message', (message: unknown) => {
+        if (this.startupHint === hint && this.process === child && this.ownsProcess && this.startLock &&
+            diagnosticGeneration === this.diagnosticProcessGeneration && this.status.state === 'starting') {
+          hint.notify(message);
+        }
+      });
+    }
     logger.debug(`Gateway manager now owns process pid=${child.pid ?? 'unknown'}`);
     this.lastSpawnSummary = lastSpawnSummary;
   }
@@ -1624,7 +1642,8 @@ export class GatewayManager extends EventEmitter {
           this.recordDiagnosticStage('handshake-completed');
         }
         this.startPing();
-        this.scheduleGatewayReadyFallback();
+        this.scheduleGatewayReadyFallback(this.ownsProcess ? this.startupHint?.initialProbeDelay : undefined);
+        this.startupHint = undefined;
         scheduleLocalDeviceAutoApproval(this);
       },
       onMessage: (message) => {

@@ -130,6 +130,8 @@ function listBundledOpenClawExtensionPluginIds(): string[] {
 }
 
 function cleanupStaleBuiltInExtensions(): void {
+  if (process.platform === 'win32' && app.isPackaged &&
+      !existsSync(fsPath(join(homedir(), '.openclaw', 'extensions')))) return;
   for (const ext of listBundledOpenClawExtensionPluginIds()) {
     const extDir = join(homedir(), '.openclaw', 'extensions', ext);
     if (existsSync(fsPath(extDir))) {

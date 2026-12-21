@@ -37,6 +37,11 @@ const withPreload = (args) => args.some((arg, i) =>
   arg === '--import=' + compatUrl || (arg === '--import' && args[i + 1] === compatUrl)
 ) ? [...args] : ['--import', compatUrl, ...args];
 const nodeEnv = (env) => ({ ...(env ?? process.env), ELECTRON_RUN_AS_NODE: '1' });
+const startupCacheKey = 'clawx.gateway.startup-cache.v1';
+const startupInspections = [
+  'dist/state/openclaw-state-ownership.worker.js',
+  'dist/infra/sqlite-readonly-location.worker.js',
+];
 
 const hidden = (options) => options?.windowsHide === undefined ? { ...options, windowsHide: true } : options;
 
@@ -51,6 +56,11 @@ function withRuntime(args) {
   const options = next[2];
   if (typeof options === 'function') next.splice(2, 0, { env: nodeEnv() });
   else next[2] = { ...options, env: nodeEnv(options?.env) };
+  if (process.platform === 'win32' && workerThreads.getEnvironmentData(startupCacheKey) &&
+      startupInspections.some(name =>
+        next[1].includes(path.join(path.dirname(process.execPath), 'resources/openclaw', name)))) {
+    next[2].env.CLAWX_STARTUP_INSPECTION = '1';
+  }
   return next;
 }
 
@@ -98,6 +108,12 @@ childProcess.fork = function (modulePath, args, options) {
       env: nodeEnv(options?.env),
       execArgv: withPreload(options?.execArgv ?? process.execArgv),
     };
+    if (process.platform === 'win32' && workerThreads.isMainThread &&
+        workerThreads.getEnvironmentData(startupCacheKey + '.gateway') === true &&
+        (modulePath instanceof URL ? fileURLToPath(modulePath) : modulePath) ===
+          path.join(path.dirname(process.execPath), 'resources/openclaw', 'dist/state/openclaw-agent-schema-inspection.worker.js')) {
+      options.env.CLAWX_STARTUP_INSPECTION = '1';
+    }
   }
   return originalFork.call(this, modulePath instanceof URL ? fileURLToPath(modulePath) : modulePath, args, hidden(options));
 };
@@ -145,10 +161,45 @@ if (process.platform === 'win32') {
 const OriginalWorker = workerThreads.Worker;
 workerThreads.Worker = class extends OriginalWorker {
   constructor(filename, options) {
-    super(filename, { ...options, execArgv: withPreload(options?.execArgv ?? process.execArgv) });
+    // Node rejects the ACP process's V8 limit when explicitly passed to a Worker.
+    const args = options?.execArgv ?? process.execArgv.filter(arg => arg !== '--max-semi-space-size=2');
+    super(filename, { ...options, execArgv: withPreload(args) });
   }
 };
 syncBuiltinESMExports();
+
+// Limit cache loading to managed processes in the installed runtime.
+if (process.platform === 'win32') {
+  const bin = path.dirname(process.execPath);
+  const bundledNode = path.basename(bin).toLowerCase() === 'bin' &&
+    path.basename(path.dirname(bin)).toLowerCase() === 'resources' && path.basename(process.execPath).toLowerCase() === 'node.exe';
+  const root = bundledNode ? path.join(bin, '..', 'openclaw') : path.join(bin, 'resources', 'openclaw');
+  const acp = bundledNode && workerThreads.isMainThread && typeof process.send === 'function' &&
+    process.env.OPENCLAW_EMBEDDED_IN === 'ClawX' && process.argv[2] === 'acp' &&
+    process.argv[1] === path.join(root, 'openclaw.mjs');
+  const gateway = workerThreads.isMainThread && process.env.CLAWX_OPENCLAW_GATEWAY_CONTROL === '1' &&
+    process.env.CLAWX_OPENCLAW_ENTRY === path.join(root, 'openclaw.mjs');
+  const inspection = workerThreads.isMainThread && process.env.CLAWX_STARTUP_INSPECTION === '1' &&
+    (startupInspections.some(name => process.argv[1] === path.join(root, name)) ||
+      (typeof process.send === 'function' && process.argv[1] === path.join(root, 'dist/state/openclaw-agent-schema-inspection.worker.js')));
+  delete process.env.CLAWX_STARTUP_INSPECTION;
+  const worker = !workerThreads.isMainThread && workerThreads.getEnvironmentData(startupCacheKey) && [
+    'infra/sqlite-store.worker.js', 'state/openclaw-state-read.worker.js',
+    'state/openclaw-state-lease-heartbeat.worker.js', 'config/sessions/session-transcript.worker.js',
+    'agents/prepared-model-catalog.worker.js', 'skills/runtime/discovery.worker.js',
+    'extensions/memory-core/memory-search.worker.js',
+  ].some(name => process.argv[1] === path.join(root, 'dist', name));
+  const catalog = !workerThreads.isMainThread && workerThreads.workerData?.clawxModelCatalog === true &&
+    process.argv[1] === path.join(root, 'dist', 'agents', 'prepared-model-catalog.worker.js');
+  if (gateway || inspection || worker || acp || catalog) {
+    try {
+      const { pathToFileURL } = await import('node:url');
+      const cache = await import(pathToFileURL(path.join(root, 'gateway-cache-runtime.mjs')).href);
+      if (acp) await cache.installAcp();
+      else cache.install(gateway);
+    } catch { /* Original files remain available, including during an update. */ }
+  }
+}
 
 if (process.env.OPENCLAW_DEBUG === '1') {
   const previousPrepare = Error.prepareStackTrace;

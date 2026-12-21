@@ -70,6 +70,7 @@ type StartupHooks = {
   runDoctorRepair: () => Promise<boolean>;
   onDoctorRepairSuccess: () => void;
   delay: (ms: number) => Promise<void>;
+  waitForConnectRetry?: (ms: number) => Promise<void>;
 };
 
 async function connectWithStartupRetry(
@@ -81,7 +82,7 @@ async function connectWithStartupRetry(
     connect: hooks.connect,
     port,
     externalToken,
-    delay: hooks.delay,
+    delay: hooks.waitForConnectRetry ?? hooks.delay,
     beforeAttempt: () => hooks.assertLifecycle('start/connect-retry'),
     logWarn: (message) => logger.warn(message),
     logInfo: (message) => logger.info(message),
