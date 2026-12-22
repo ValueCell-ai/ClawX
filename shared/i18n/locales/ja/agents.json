@@ -3,7 +3,7 @@
     "subtitle": "タスクに合わせた働き方を用意します",
     "refresh": "更新",
     "addAgent": "アシスタント を追加",
-    "gatewayWarning": "ローカルサービスを利用できません。アシスタントやメッセージアプリの変更の反映に時間がかかる場合があります。",
+    "gatewayWarning": "アシスタントを作成、編集、削除するには OpenClaw に接続してください",
     "defaultBadge": "default",
     "inherited": "継承",
     "none": "なし",
@@ -22,9 +22,9 @@
         "boundaryHint": "専用の資料ディレクトリとセッションデータを作成します。ツールの権限とメッセージの振り分けは実行設定で決まります。"
     },
     "deleteDialog": {
-        "title": "アシスタント を完全に削除しますか？",
-        "message": "「{{name}}」、ClawX 管理下のワークスペース、および関連するすべてのチャット履歴を完全に削除しますか？この操作は元に戻せません。",
-        "confirm": "完全に削除"
+        "title": "アシスタントを削除しますか？",
+        "message": "「{{name}}」と関連する会話、定期タスク、メッセージの割り当てを削除します。ワークスペースのファイルとメッセージアカウントは残ります。",
+        "confirm": "削除"
     },
     "settingsDialog": {
         "title": "{{name}}",
@@ -55,7 +55,10 @@
         "channelAssigned": "{{channel}} を アシスタント に割り当てました",
         "channelAssignFailed": "Channel の割り当てに失敗しました: {{error}}",
         "channelRemoved": "{{channel}} を削除しました",
-        "channelRemoveFailed": "Channel の削除に失敗しました: {{error}}"
+        "channelRemoveFailed": "Channel の削除に失敗しました: {{error}}",
+        "initializationIncomplete": "アシスタントを作成しましたが、一部の設定が未完了です。ファイルとモデル設定を確認してください。",
+        "cleanupPending": "アシスタントを削除しました。OpenClaw のクリーンアップ完了は未確認です。",
+        "publicationIncomplete": "既定のモデルは保存しましたが、プロバイダー設定を同期できませんでした。モデルサービスを確認してください。"
     },
     "card": {
         "moreAccounts": "他 {{count}} 件",

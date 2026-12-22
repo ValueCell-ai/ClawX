@@ -13,7 +13,7 @@ const updateAgentModelMock = vi.fn();
 const refreshProviderSnapshotMock = vi.fn();
 const loadWorkspaceMock = vi.fn();
 const readTextMock = vi.fn();
-const writeTextMock = vi.fn();
+const saveInstructionsMock = vi.fn();
 const newSessionMock = vi.fn();
 const createAgentMock = vi.fn();
 const setWorkspaceMock = vi.fn();
@@ -76,7 +76,9 @@ vi.mock('@/lib/host-api', () => ({
   hostApi: {
     files: {
       readText: (...args: unknown[]) => readTextMock(...args),
-      writeText: (...args: unknown[]) => writeTextMock(...args),
+    },
+    agents: {
+      saveInstructions: (...args: unknown[]) => saveInstructionsMock(...args),
     },
     channels: {
       accounts: (...args: unknown[]) => channelsAccountsMock(...args),
@@ -144,7 +146,7 @@ describe('Agents page status refresh', () => {
       ],
     }));
     readTextMock.mockResolvedValue({ ok: true, content: 'Use primary sources.\n\nPreserve all existing rules.', readOnly: false });
-    writeTextMock.mockResolvedValue({ ok: true });
+    saveInstructionsMock.mockResolvedValue({ conflict: false });
     channelsAccountsMock.mockResolvedValue({
       success: true,
       channels: [],
@@ -197,7 +199,7 @@ describe('Agents page status refresh', () => {
     });
   });
 
-  it('does not render the legacy gateway warning during transient stopped status', async () => {
+  it('shows the read-only state while the Gateway is stopped', async () => {
     gatewayState.status = { state: 'stopped', port: 18789 };
 
     render(<AgentsWithRouter />);
@@ -206,7 +208,8 @@ describe('Agents page status refresh', () => {
       expect(fetchAgentsMock).toHaveBeenCalledTimes(1);
     });
 
-    expect(screen.queryByText('gatewayWarning')).not.toBeInTheDocument();
+    expect(screen.getByText('gatewayWarning')).toBeInTheDocument();
+    expect(screen.getByTestId('agents-add-button')).toBeDisabled();
   });
 
   const mainAgent = {
@@ -358,7 +361,7 @@ describe('Agents page status refresh', () => {
     await waitFor(() => expect(screen.getByTestId('agent-tab-profile')).toHaveAttribute('data-state', 'active'));
     expect(updateAgentMock).toHaveBeenCalledWith('main', 'New name');
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('Unfinished work style');
-    expect(writeTextMock).not.toHaveBeenCalled();
+    expect(saveInstructionsMock).not.toHaveBeenCalled();
   });
 
   it('requires a configured model to create an assistant and never writes when cancelled', async () => {
@@ -396,7 +399,7 @@ describe('Agents page status refresh', () => {
     expect(editor).toHaveValue('Use primary sources.\n\nPreserve all existing rules.');
     fireEvent.change(editor, { target: { value: 'New role.\n\nPreserve all existing rules.' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'common:actions.save' }).find(button => !button.hasAttribute('disabled'))!);
-    await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith('/workspace/SOUL.md', 'New role.\n\nPreserve all existing rules.'));
+    await waitFor(() => expect(saveInstructionsMock).toHaveBeenCalledWith('main', 'Use primary sources.\n\nPreserve all existing rules.', 'New role.\n\nPreserve all existing rules.'));
   });
 
   it('preserves a conflicting instruction draft and offers an explicit reload', async () => {
@@ -406,10 +409,10 @@ describe('Agents page status refresh', () => {
     fireEvent.click(screen.getByTestId('agent-tab-profile'));
     fireEvent.click(await screen.findByRole('button', { name: 'profile.editStyle' }));
     fireEvent.change(screen.getByTestId('agent-style-editor'), { target: { value: 'My draft' } });
-    readTextMock.mockResolvedValue({ ok: true, content: 'External update', readOnly: false });
+    saveInstructionsMock.mockResolvedValue({ conflict: true, content: 'External update' });
     fireEvent.click(screen.getAllByRole('button', { name: 'common:actions.save' }).find(button => !button.hasAttribute('disabled'))!);
     await screen.findByRole('button', { name: 'profile.reloadStyle' });
-    expect(writeTextMock).not.toHaveBeenCalled();
+    expect(saveInstructionsMock).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('My draft');
     fireEvent.click(screen.getByRole('button', { name: 'profile.reloadStyle' }));
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('External update');
@@ -436,7 +439,7 @@ describe('Agents page status refresh', () => {
     fireEvent.click(soul);
     expect(screen.getByTestId('agent-style-editor')).toHaveValue('Unfinished draft');
     expect(screen.getByTestId('agent-tab-profile')).toHaveAttribute('data-state', 'active');
-    expect(writeTextMock).not.toHaveBeenCalled();
+    expect(saveInstructionsMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.close' }));
     expect(screen.getByText('settingsDialog.unsavedChangesTitle')).toBeVisible();
   });

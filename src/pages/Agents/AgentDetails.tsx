@@ -14,7 +14,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { ModelPicker } from '@/components/common/ModelPicker';
 import { hostApi, type ChannelGroupItem } from '@/lib/host-api';
-import { readTextFile, writeTextFile } from '@/lib/file-preview-client';
 import type { AgentWorkspaceSnapshot } from '@/lib/agent-workspace';
 import { cn } from '@/lib/utils';
 import { ChannelLogo } from '@/components/channels/ChannelLogo';
@@ -25,7 +24,8 @@ import { AgentFilesPanel } from './AgentFilesPanel';
 import { CHANNEL_NAMES, type ChannelType } from '@/types/channel';
 import type { AgentSummary } from '@/types/agent';
 
-export function AgentDetails({ open, agent, workspace, channelGroups, onClose, onReturnFocus, onWorkspaceSaved }: {
+export function AgentDetails({ writable, open, agent, workspace, channelGroups, onClose, onReturnFocus, onWorkspaceSaved }: {
+  writable: boolean;
   open: boolean;
   agent: AgentSummary;
   workspace?: AgentWorkspaceSnapshot;
@@ -74,7 +74,7 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
   const changeTab = (value: string) => { setTab(value); if (value === 'profile') refreshFiles(); };
   const boundAccounts = channelGroups.flatMap(group => group.accounts.filter(account => account.agentId === agent.id).map(account => ({ ...account, channelType: group.channelType, channelName: CHANNEL_NAMES[group.channelType as ChannelType] || group.channelType })));
   const saveOverview = async () => {
-    if (busy || !name.trim() || (!nameChanged && !modelChanged)) return;
+    if (!writable || busy || !name.trim() || (!nameChanged && !modelChanged)) return;
     if (modelChanged && !splitModelRef(modelDraft)) { toast.error(t('toast.agentModelInvalid')); return; }
     setSavingOverview(true);
     let field: 'name' | 'model' = 'name';
@@ -82,8 +82,9 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
     try {
       if (nameChanged) { await updateAgent(agent.id, name.trim()); nameSaved = true; }
       field = 'model';
-      if (modelChanged && modelDraft) await updateAgentModel(agent.id, modelDraft);
-      toast.success(t('toast.agentUpdated'));
+      const incomplete = modelChanged && modelDraft && await updateAgentModel(agent.id, modelDraft);
+      if (incomplete) toast.warning(t('toast.publicationIncomplete'));
+      else toast.success(t('toast.agentUpdated'));
       // A separate SOUL.md draft cannot be committed with these settings.
       if (styleChanged) setTab('profile');
       else onClose();
@@ -95,14 +96,17 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
     }
   };
   const saveStyle = async () => {
-    if (!soulFile || !styleChanged || busy) return;
+    if (!writable || !soulFile || !styleChanged || busy) return;
     setSavingStyle(true);
     try {
-      const latest = await readTextFile(soulFile.filePath);
-      if (!latest.ok) throw new Error(latest.error);
-      if (latest.content !== styleBaseRef.current) { latestStyleRef.current = latest.content ?? ''; setStyleConflict(true); refreshFiles(); toast.error(t('profile.fileChanged')); return; }
-      const result = await writeTextFile(soulFile.filePath, styleDraft);
-      if (!result.ok) throw new Error(result.error);
+      const result = await hostApi.agents.saveInstructions(agent.id, styleBaseRef.current, styleDraft);
+      if (result.conflict) {
+        latestStyleRef.current = result.content ?? '';
+        setStyleConflict(true);
+        refreshFiles();
+        toast.error(t('profile.fileChanged'));
+        return;
+      }
       setEditingStyle(false);
       refreshFiles();
       toast.success(t('profile.styleSaved'));
@@ -127,7 +131,7 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
       onCloseAutoFocus={event => { event.preventDefault(); onReturnFocus(); }}
       footer={<>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => requestClose()}>{t(tab === 'overview' ? 'common:actions.cancel' : 'common:actions.close')}</Button>
-        {tab === 'overview' && <Button size="sm" data-testid="agent-overview-save" disabled={busy || !name.trim() || (!nameChanged && !modelChanged)} onClick={() => void saveOverview()}>{savingOverview && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>}
+        {tab === 'overview' && <Button size="sm" data-testid="agent-overview-save" disabled={!writable || busy || !name.trim() || (!nameChanged && !modelChanged)} onClick={() => void saveOverview()}>{savingOverview && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>}
       </>}>
       <Tabs value={tab} onValueChange={changeTab} className="flex min-h-0 flex-1 flex-col">
         {tab === 'overview' && <div className="w-full shrink-0 p-2 sm:w-52 sm:px-3">{tabControls}</div>}
@@ -136,14 +140,14 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
             <div className="space-y-4">
               <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,6rem)_minmax(0,1fr)] sm:gap-3">
                 <Label htmlFor="agent-settings-name" className="text-sm font-medium text-foreground sm:pt-2">{t('settingsDialog.nameLabel')}</Label>
-                <Input id="agent-settings-name" value={name} onChange={event => setName(event.target.value)} className="h-9 min-w-0 bg-surface-modal font-sans text-foreground" maxLength={120} disabled={busy} />
+                <Input id="agent-settings-name" value={name} onChange={event => setName(event.target.value)} className="h-9 min-w-0 bg-surface-modal font-sans text-foreground" maxLength={120} disabled={!writable || busy} />
               </div>
               <section className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,6rem)_minmax(0,1fr)] sm:gap-3" aria-labelledby="agent-model-title">
                 <span id="agent-model-title" className="text-sm font-medium text-foreground sm:pt-2">{t('settingsDialog.modelLabel')}</span>
                 <div className="min-w-0 space-y-2">
                   <div data-testid="agent-model-select"><ModelPicker options={modelOptions} value={selectedModel} label={modelOptions.find(option => option.modelRef === selectedModel)?.modelId || selectedModel || t('profile.notConfigured')}
                     title={t('settingsDialog.modelLabel')} valueTitle={selectedModel || undefined} providerLabel={t('settingsDialog.modelProviderLabel')} labelledBy="agent-model-title" testIdPrefix="agent-model-picker"
-                    onValueChange={value => setModelDraft(value === agent.modelRef ? null : value)} disabled={busy} side="bottom" align="start"
+                    onValueChange={value => setModelDraft(value === agent.modelRef ? null : value)} disabled={!writable || busy} side="bottom" align="start"
                     className="h-9 w-full max-w-none border border-input bg-surface-modal px-3 text-sm font-normal text-foreground sm:max-w-none" /></div>
                   {agent.inheritedModel && !modelChanged && <p data-testid="agent-model-legacy-hint" className="text-sm leading-relaxed text-muted-foreground">{t('profile.legacyModelHint')}</p>}
                   {!modelOptions.length && <p className="text-sm text-muted-foreground">{t('settingsDialog.modelProviderEmpty')}</p>}
@@ -162,10 +166,10 @@ export function AgentDetails({ open, agent, workspace, channelGroups, onClose, o
           <TabsContent value="profile" forceMount className="m-0 h-full min-h-0 flex-col data-[state=active]:flex data-[state=inactive]:hidden">
             <AgentFilesPanel workspace={workspace} active={open && tab === 'profile'} revision={previewRevision} editingStyle={editingStyle}
               navigationHeader={tab === 'profile' ? tabControls : undefined}
-              onEdit={() => { styleBaseRef.current = workspace?.instructions ?? ''; setStyleDraft(styleBaseRef.current); setStyleConflict(false); setEditingStyle(true); }}
+              onEdit={writable ? () => { styleBaseRef.current = workspace?.instructions ?? ''; setStyleDraft(styleBaseRef.current); setStyleConflict(false); setEditingStyle(true); } : undefined}
               editorActions={<>
                 <Button variant="outline" size="sm" onClick={() => setEditingStyle(false)} disabled={savingStyle}>{t('common:actions.cancel')}</Button>
-                <Button size="sm" onClick={() => void saveStyle()} disabled={busy || !styleChanged}>{savingStyle && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>
+                <Button size="sm" onClick={() => void saveStyle()} disabled={!writable || busy || !styleChanged}>{savingStyle && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t('common:actions.save')}</Button>
               </>}
               editor={<div data-testid="agent-style-content" className="flex h-full min-h-0 flex-col gap-3 px-6 py-4 focus-within:ring-1 focus-within:ring-inset focus-within:ring-foreground/10">
                 <Label htmlFor="agent-style-editor" className="sr-only">{t('profile.workStyle')} · SOUL.md</Label>

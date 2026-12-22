@@ -3,7 +3,7 @@
     "subtitle": "为不同任务准备不同的工作方式",
     "refresh": "刷新",
     "addAgent": "添加助手",
-    "gatewayWarning": "本地服务暂不可用，助手或消息应用的配置变更可能需要稍等生效",
+    "gatewayWarning": "连接 OpenClaw 服务后才能创建、修改或删除助手",
     "defaultBadge": "默认",
     "inherited": "继承",
     "none": "无",
@@ -22,9 +22,9 @@
         "boundaryHint": "创建时会为助手准备独立的资料目录和会话数据；实际工具权限和消息路由由运行配置决定"
     },
     "deleteDialog": {
-        "title": "永久删除助手？",
-        "message": "确定永久删除“{{name}}”、其由 ClawX 管理的工作区及全部关联聊天记录吗？此操作无法撤销",
-        "confirm": "永久删除"
+        "title": "删除助手？",
+        "message": "将移除“{{name}}”及其关联会话、定时任务和消息绑定，保留工作区文件和消息账号",
+        "confirm": "删除"
     },
     "settingsDialog": {
         "title": "{{name}}",
@@ -55,7 +55,10 @@
         "channelAssigned": "{{channel}} 已分配给助手",
         "channelAssignFailed": "分配消息应用失败：{{error}}",
         "channelRemoved": "{{channel}} 已移除",
-        "channelRemoveFailed": "移除消息应用失败：{{error}}"
+        "channelRemoveFailed": "移除消息应用失败：{{error}}",
+        "initializationIncomplete": "助手已创建，部分设置未完成，请检查助手资料和模型配置",
+        "cleanupPending": "助手已移除，OpenClaw 尚未确认清理完成",
+        "publicationIncomplete": "默认模型已保存，服务商配置同步失败，请检查模型服务"
     },
     "card": {
         "moreAccounts": "+{{count}} 个",

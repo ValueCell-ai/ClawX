@@ -9,7 +9,6 @@ const {
   applyNativeThemeSettingMock,
   applyProxySettingsMock,
   assignChannelAccountToAgentMock,
-  assignChannelToAgentMock,
   clearChannelBindingMock,
   createAgentMock,
   deleteAgentConfigMock,
@@ -35,7 +34,6 @@ const {
   providerServiceMock,
   readOpenClawConfigMock,
   readLogFileMock,
-  removeAgentWorkspaceDirectoryMock,
   resetSettingsMock,
   saveChannelConfigMock,
   setChannelDefaultAccountMock,
@@ -62,7 +60,6 @@ const {
   applyNativeThemeSettingMock: vi.fn(),
   applyProxySettingsMock: vi.fn(),
   assignChannelAccountToAgentMock: vi.fn(),
-  assignChannelToAgentMock: vi.fn(),
   clearChannelBindingMock: vi.fn(),
   createAgentMock: vi.fn(),
   deleteAgentConfigMock: vi.fn(),
@@ -120,7 +117,6 @@ const {
   },
   readOpenClawConfigMock: vi.fn(),
   readLogFileMock: vi.fn(),
-  removeAgentWorkspaceDirectoryMock: vi.fn(),
   resetSettingsMock: vi.fn(),
   saveChannelConfigMock: vi.fn(),
   setChannelDefaultAccountMock: vi.fn(),
@@ -204,7 +200,6 @@ vi.mock('@electron/utils/channel-config', () => ({
 
 vi.mock('@electron/utils/agent-config', () => ({
   assignChannelAccountToAgent: (...args: unknown[]) => assignChannelAccountToAgentMock(...args),
-  assignChannelToAgent: (...args: unknown[]) => assignChannelToAgentMock(...args),
   clearAllBindingsForChannel: vi.fn(),
   clearChannelBinding: (...args: unknown[]) => clearChannelBindingMock(...args),
   createAgent: (...args: unknown[]) => createAgentMock(...args),
@@ -213,8 +208,6 @@ vi.mock('@electron/utils/agent-config', () => ({
   listAgentsSnapshot: (...args: unknown[]) => listAgentsSnapshotMock(...args),
   listAgentsSnapshotFromConfig: (...args: unknown[]) => listAgentsSnapshotFromConfigMock(...args),
   migrateLegacyChannelWideBinding: (...args: unknown[]) => migrateLegacyChannelWideBindingMock(...args),
-  removeAgentWorkspaceDirectory: (...args: unknown[]) => removeAgentWorkspaceDirectoryMock(...args),
-  resolveAccountIdForAgent: vi.fn((agentId: string) => agentId === 'main' ? 'default' : agentId),
   updateAgentModel: vi.fn(),
   updateAgentName: (...args: unknown[]) => updateAgentNameMock(...args),
 }));
@@ -1675,7 +1668,7 @@ describe('host services', () => {
     expect(gatewayManager.restart).not.toHaveBeenCalled();
   });
 
-  it('deletes agents by awaiting config commit then removing workspace without restarting', async () => {
+  it('reports native deletion without deleting messaging accounts or restarting', async () => {
     const snapshot = {
       agents: [],
       defaultAgentId: 'main',
@@ -1684,9 +1677,7 @@ describe('host services', () => {
       channelOwners: {},
       channelAccountOwners: {},
     };
-    const removedEntry = { id: 'code', workspace: '/tmp/code-workspace' };
-    deleteAgentConfigMock.mockResolvedValue({ snapshot, removedEntry });
-    removeAgentWorkspaceDirectoryMock.mockResolvedValue('/tmp/code-workspace');
+    deleteAgentConfigMock.mockResolvedValue({ ...snapshot, cleanupPending: true });
     const gatewayManager = {
       getStatus: vi.fn(() => ({ state: 'stopped' })),
       restart: vi.fn().mockResolvedValue(undefined),
@@ -1697,20 +1688,18 @@ describe('host services', () => {
       .resolves.toEqual({
         success: true,
         ...snapshot,
-        removedWorkspacePath: '/tmp/code-workspace',
+        cleanupPending: true,
       });
 
     expect(deleteAgentConfigMock).toHaveBeenCalledWith('code');
     expect(gatewayManager.restart).not.toHaveBeenCalled();
-    expect(removeAgentWorkspaceDirectoryMock).toHaveBeenCalledWith(removedEntry);
-    expect(deleteAgentConfigMock.mock.invocationCallOrder[0])
-      .toBeLessThan(removeAgentWorkspaceDirectoryMock.mock.invocationCallOrder[0]);
+    expect(deleteChannelAccountConfigMock).not.toHaveBeenCalled();
+    expect(clearChannelBindingMock).not.toHaveBeenCalled();
   });
 
   it.each([
     { state: 'running', gatewayReady: true },
     { state: 'running' }, // Older Gateway readiness compatibility.
-    { state: 'stopped', gatewayReady: false }, // Offline model configuration.
   ])('updates agent model without scheduling lifecycle work (%j)', async (status) => {
     const snapshot = {
       agents: [{ id: 'main', modelRef: 'custom-enterpri/claude-sonnet-4' }],
@@ -1742,7 +1731,24 @@ describe('host services', () => {
     expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
   });
 
+  it('returns the committed model and warns if provider publication fails', async () => {
+    const { createAgentsApi } = await import('@electron/services/agents-api');
+    const agentConfig = await import('@electron/utils/agent-config');
+    const provider = await import('@electron/services/providers/provider-runtime-sync');
+    const snapshot = { agents: [{ id: 'main', modelRef: 'a/new' }] };
+    vi.mocked(agentConfig.updateAgentModel).mockResolvedValue(snapshot as never);
+    vi.mocked(provider.syncAllProviderAuthToRuntime).mockResolvedValue(undefined);
+    vi.mocked(provider.syncAgentModelOverrideToRuntime).mockRejectedValueOnce(new Error('not available'));
+    const gatewayManager = { getStatus: () => ({ state: 'running', gatewayReady: true }) };
+    const api = createAgentsApi({ gatewayManager: gatewayManager as never });
+    await expect(api.updateModel({ id: 'main', modelRef: 'a/new' })).resolves.toMatchObject({
+      ...snapshot, success: true, publicationIncomplete: true,
+    });
+    expect(agentConfig.updateAgentModel).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
+    { state: 'stopped' },
     { state: 'starting' },
     { state: 'reconnecting' },
     { state: 'running', gatewayReady: false },
@@ -1759,31 +1765,6 @@ describe('host services', () => {
     expect(agentConfig.updateAgentModel).not.toHaveBeenCalled();
     expect(providerRuntimeSync.syncAllProviderAuthToRuntime).not.toHaveBeenCalled();
     expect(providerRuntimeSync.syncAgentModelOverrideToRuntime).not.toHaveBeenCalled();
-  });
-
-  it('assigns agent channels without scheduling lifecycle work', async () => {
-    const snapshot = {
-      agents: [{ id: 'main', channelTypes: ['feishu'] }],
-      defaultAgentId: 'main',
-      defaultModelRef: null,
-      configuredChannelTypes: ['feishu'],
-      channelOwners: { feishu: 'main' },
-      channelAccountOwners: {},
-    };
-    assignChannelToAgentMock.mockResolvedValue(snapshot);
-    const gatewayManager = {
-      getStatus: vi.fn(() => ({ state: 'running' })),
-      debouncedReload: vi.fn(),
-    };
-    const { createAgentsApi } = await import('@electron/services/agents-api');
-
-    await expect(createAgentsApi({ gatewayManager: gatewayManager as never }).assignChannel({
-      id: 'main',
-      channelType: 'feishu',
-    })).resolves.toEqual({ success: true, ...snapshot });
-
-    expect(assignChannelToAgentMock).toHaveBeenCalledWith('main', 'feishu');
-    expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
   });
 
   it('creates and updates agents without scheduling lifecycle work', async () => {
@@ -1831,45 +1812,7 @@ describe('host services', () => {
     await request;
     expect(completed).toBe(true);
     vi.mocked(sync.syncAllProviderAuthToRuntime).mockRejectedValueOnce(new Error('credential sync failed'));
-    await expect(createAgentsApi({ gatewayManager: {} as never }).create({ name: 'Writer' })).rejects.toThrow('credential sync failed');
-  });
-
-  it('removes agent channel bindings without scheduling lifecycle work', async () => {
-    listAgentsSnapshotMock
-      .mockResolvedValueOnce({
-        agents: [{ id: 'writer' }],
-        defaultAgentId: 'main',
-        defaultModelRef: null,
-        configuredChannelTypes: ['feishu'],
-        channelOwners: { feishu: 'writer' },
-        channelAccountOwners: { 'feishu:writer': 'writer' },
-      })
-      .mockResolvedValueOnce({
-        agents: [{ id: 'writer' }],
-        defaultAgentId: 'main',
-        defaultModelRef: null,
-        configuredChannelTypes: [],
-        channelOwners: {},
-        channelAccountOwners: {},
-      });
-    const gatewayManager = {
-      getStatus: vi.fn(() => ({ state: 'running' })),
-      debouncedReload: vi.fn(),
-      debouncedRestart: vi.fn(),
-      restart: vi.fn(),
-    };
-    const { createAgentsApi } = await import('@electron/services/agents-api');
-
-    await createAgentsApi({ gatewayManager: gatewayManager as never }).removeChannel({
-      id: 'writer',
-      channelType: 'feishu',
-    });
-
-    expect(deleteChannelAccountConfigMock).toHaveBeenCalledWith('feishu', 'writer');
-    expect(clearChannelBindingMock).toHaveBeenCalledWith('feishu', 'writer');
-    expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
-    expect(gatewayManager.debouncedRestart).not.toHaveBeenCalled();
-    expect(gatewayManager.restart).not.toHaveBeenCalled();
+    await expect(createAgentsApi({ gatewayManager: {} as never }).create({ name: 'Writer' })).resolves.toMatchObject({ success: true, initializationIncomplete: true });
   });
 
   it('handles channel actions and restarts a running Gateway for a no-change plugin save', async () => {

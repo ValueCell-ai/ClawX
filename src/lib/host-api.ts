@@ -271,11 +271,8 @@ export const hostApi = {
       invokeHost('agents', 'updateModel', { id, modelRef })
     ),
     delete: (id: string) => invokeHost('agents', 'delete', { id }),
-    assignChannel: (id: string, channelType: string) => (
-      invokeHost('agents', 'assignChannel', { id, channelType })
-    ),
-    removeChannel: (id: string, channelType: string) => (
-      invokeHost('agents', 'removeChannel', { id, channelType })
+    saveInstructions: (id: string, previous: string, content: string) => (
+      invokeHost('agents', 'saveInstructions', { id, previous, content })
     ),
   },
   diagnostics: {

@@ -3,7 +3,7 @@
     "subtitle": "Different ways of working for different tasks",
     "refresh": "Refresh",
     "addAgent": "Add Assistant",
-    "gatewayWarning": "The local service is unavailable. Assistant or messaging app changes may take a moment to apply.",
+    "gatewayWarning": "Connect to OpenClaw to create, edit or delete assistants",
     "defaultBadge": "default",
     "inherited": "inherited",
     "none": "none",
@@ -22,9 +22,9 @@
         "boundaryHint": "Creation prepares a separate profile directory and session data. Runtime configuration determines tool permissions and message routing."
     },
     "deleteDialog": {
-        "title": "Permanently delete Assistant?",
-        "message": "Permanently delete \"{{name}}\", its ClawX-managed workspace, and all associated chat history? This action cannot be undone.",
-        "confirm": "Permanently delete"
+        "title": "Delete assistant?",
+        "message": "Deleting “{{name}}” removes its conversations, scheduled tasks and message bindings. Workspace files and messaging accounts are kept.",
+        "confirm": "Delete"
     },
     "settingsDialog": {
         "title": "{{name}}",
@@ -55,7 +55,10 @@
         "channelAssigned": "{{channel}} assigned to assistant",
         "channelAssignFailed": "Failed to assign channel: {{error}}",
         "channelRemoved": "{{channel}} removed",
-        "channelRemoveFailed": "Failed to remove channel: {{error}}"
+        "channelRemoveFailed": "Failed to remove channel: {{error}}",
+        "initializationIncomplete": "Assistant created with incomplete settings. Check its files and model configuration.",
+        "cleanupPending": "Assistant removed. OpenClaw has not confirmed cleanup yet.",
+        "publicationIncomplete": "Default model saved. Check the model service because provider settings could not be synced."
     },
     "card": {
         "moreAccounts": "+{{count}} more",

@@ -15,7 +15,8 @@ import { formatModelRefLabel, resolveConfiguredModelRef } from '@/lib/model-opti
 import { useAgentsStore } from '@/stores/agents';
 import { useAgentModels } from './use-agent-models';
 
-export function CreateAgentDialog({ open, onClose, onCreate }: {
+export function CreateAgentDialog({ writable, open, onClose, onCreate }: {
+  writable: boolean;
   open: boolean;
   onClose: () => void;
   onCreate: (name: string, options: { inheritWorkspace: boolean; instructions: string; modelRef: string }) => Promise<void>;
@@ -40,7 +41,7 @@ export function CreateAgentDialog({ open, onClose, onCreate }: {
   }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving || !name.trim() || !selectedModel) return;
+    if (!writable || saving || !name.trim() || !selectedModel) return;
     setSaving(true);
     try { await onCreate(name.trim(), { inheritWorkspace, instructions: instructions.trim(), modelRef: selectedModel.modelRef }); }
     catch (error) { toast.error(t('toast.agentCreateFailed', { error: String(error) })); }
@@ -53,7 +54,7 @@ export function CreateAgentDialog({ open, onClose, onCreate }: {
       closeLabel={t('profile.close')}
       closeDisabled={saving}
       onClose={onClose}
-      footer={<><Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{t('common:actions.cancel')}</Button><Button type="submit" form="create-agent-form" size="sm" disabled={saving || !name.trim() || !selectedModel}>{saving && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}{saving ? t('creating') : t('createDialog.submit')}</Button></>}
+      footer={<><Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{t('common:actions.cancel')}</Button><Button type="submit" form="create-agent-form" size="sm" disabled={!writable || saving || !name.trim() || !selectedModel}>{saving && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}{saving ? t('creating') : t('createDialog.submit')}</Button></>}
     >
       <form id="create-agent-form" onSubmit={submit}>
         <div className="space-y-5">

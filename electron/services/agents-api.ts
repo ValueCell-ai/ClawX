@@ -1,18 +1,13 @@
 import type { GatewayManager } from '../gateway/manager';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
 import {
-  assignChannelToAgent,
-  clearChannelBinding,
+  saveAgentInstructions,
   createAgent,
   deleteAgentConfig,
   listAgentsSnapshot,
-  removeAgentWorkspaceDirectory,
-  resolveAccountIdForAgent,
   updateAgentModel,
   updateAgentName,
 } from '../utils/agent-config';
-import { deleteChannelAccountConfig } from '../utils/channel-config';
-import { ensureClawXContext } from '../utils/openclaw-workspace';
 import { isRecord } from './payload-utils';
 import { syncAgentModelOverrideToRuntime, syncAllProviderAuthToRuntime } from './providers/provider-runtime-sync';
 
@@ -42,12 +37,21 @@ export function createAgentsApi(ctx: AgentsApiContext): CompleteHostServiceRegis
         throw new Error('modelRef must be a non-empty provider/model reference');
       }
       const snapshot = await createAgent(name, { inheritWorkspace, instructions, ...(modelRef !== undefined ? { modelRef } : {}) });
-      // Do not report a usable Agent while credentials are still being copied.
-      await syncAllProviderAuthToRuntime();
-      void ensureClawXContext({ waitForAllConfiguredWorkspaces: true }).catch((err) => {
-        console.warn('[agents] Failed to ensure ClawX context after agent creation:', err);
-      });
+      // Provider publication is separate from the committed native creation.
+      try {
+        await syncAllProviderAuthToRuntime();
+      } catch (error) {
+        console.warn('[agents] Provider publication after creation failed', error);
+        return { success: true, ...snapshot, initializationIncomplete: true };
+      }
       return { success: true, ...snapshot };
+    },
+    saveInstructions: async (payload) => {
+      const agentId = requireString(payload, 'id');
+      if (typeof payload.previous !== 'string' || typeof payload.content !== 'string') {
+        throw new Error('Expected assistant instructions and previous content');
+      }
+      return saveAgentInstructions(agentId, payload.previous, payload.content);
     },
     update: async (payload) => {
       const agentId = requireString(payload, 'id');
@@ -57,63 +61,31 @@ export function createAgentsApi(ctx: AgentsApiContext): CompleteHostServiceRegis
     },
     updateModel: async (payload) => {
       const agentId = requireString(payload, 'id');
-      const modelRef = isRecord(payload) && typeof payload.modelRef === 'string' ? payload.modelRef : null;
+      if (!isRecord(payload) || (payload.modelRef !== null && typeof payload.modelRef !== 'string')) {
+        throw new Error('modelRef must be a provider/model reference or null');
+      }
+      const modelRef = payload.modelRef;
       const status = ctx.gatewayManager.getStatus();
       // Config hot reload can supersede OpenClaw's background model publication
       // and leave admission permanently failed. Guard before any config/auth
-      // writes, while preserving stopped/offline and older Gateway behavior.
-      if (status.state === 'starting' || status.state === 'reconnecting'
-        || (status.state === 'running' && status.gatewayReady === false)) {
+      // writes, including during reconnect.
+      if (status.state !== 'running' || status.gatewayReady === false) {
         throw new Error(status.error || 'Gateway is still preparing agents. Please wait before switching models.');
       }
       const snapshot = await updateAgentModel(agentId, modelRef);
-      await syncAllProviderAuthToRuntime();
-      await syncAgentModelOverrideToRuntime(agentId);
+      try {
+        await syncAllProviderAuthToRuntime();
+        await syncAgentModelOverrideToRuntime(agentId);
+      } catch (error) {
+        // A publication failure cannot undo the already saved native override.
+        console.warn('[agents] Model saved but provider publication failed', error);
+        return { success: true, ...snapshot, publicationIncomplete: true };
+      }
       return { success: true, ...snapshot };
     },
     delete: async (payload) => {
       const agentId = requireString(payload, 'id');
-      const { snapshot, removedEntry } = await deleteAgentConfig(agentId);
-      const removedWorkspacePath = await removeAgentWorkspaceDirectory(removedEntry).catch((err) => {
-        console.warn('[agents] Failed to remove workspace after agent deletion:', err);
-        return null;
-      });
-      return {
-        success: true,
-        ...snapshot,
-        ...(removedWorkspacePath ? { removedWorkspacePath } : {}),
-      };
-    },
-    assignChannel: async (payload) => {
-      const agentId = requireString(payload, 'id');
-      const channelType = requireString(payload, 'channelType');
-      const snapshot = await assignChannelToAgent(agentId, channelType);
-      return { success: true, ...snapshot };
-    },
-    removeChannel: async (payload) => {
-      const agentId = requireString(payload, 'id');
-      const channelType = requireString(payload, 'channelType');
-      const ownerId = agentId.trim().toLowerCase();
-      const snapshotBefore = await listAgentsSnapshot();
-      const ownedAccountIds = Object.entries(snapshotBefore.channelAccountOwners)
-        .filter(([channelAccountKey, owner]) => {
-          if (owner !== ownerId) return false;
-          return channelAccountKey.startsWith(`${channelType}:`);
-        })
-        .map(([channelAccountKey]) => channelAccountKey.slice(channelAccountKey.indexOf(':') + 1));
-      if (ownedAccountIds.length === 0) {
-        const legacyAccountId = resolveAccountIdForAgent(agentId);
-        if (snapshotBefore.channelAccountOwners[`${channelType}:${legacyAccountId}`] === ownerId) {
-          ownedAccountIds.push(legacyAccountId);
-        }
-      }
-
-      for (const accountId of ownedAccountIds) {
-        await deleteChannelAccountConfig(channelType, accountId);
-        await clearChannelBinding(channelType, accountId);
-      }
-      const snapshot = await listAgentsSnapshot();
-      return { success: true, ...snapshot };
+      return { success: true, ...await deleteAgentConfig(agentId) };
     },
   };
 }

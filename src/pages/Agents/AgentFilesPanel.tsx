@@ -15,7 +15,7 @@ export function AgentFilesPanel({ workspace, active, revision, editingStyle, onE
   active: boolean;
   revision: number;
   editingStyle: boolean;
-  onEdit: () => void;
+  onEdit?: () => void;
   editor: ReactNode;
   editorActions: ReactNode;
   navigationHeader?: ReactNode;
@@ -111,7 +111,7 @@ export function AgentFilesPanel({ workspace, active, revision, editingStyle, onE
       <Suspense fallback={<p className="p-5 text-sm text-muted-foreground">{t('profile.loadingFiles')}</p>}>
         <WorkspacePreview file={selectedFile} active={active} revision={revision} leadingHeader={backButton}
           bodyOverride={selectedSoul && editingStyle ? editor : undefined}
-          trailingHeader={selectedSoul && !workspace?.readOnly && (editingStyle ? editorActions : <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={onEdit}><Pencil className="h-3.5 w-3.5" />{t('profile.editStyle')}</Button>)} />
+          trailingHeader={selectedSoul && !workspace?.readOnly && (editingStyle ? editorActions : <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" disabled={!onEdit} onClick={onEdit}><Pencil className="h-3.5 w-3.5" />{t('profile.editStyle')}</Button>)} />
       </Suspense>
     </> : <div className="flex min-h-0 flex-1 flex-col"><div className="shrink-0 border-b border-border px-3 py-2 sm:hidden">{backButton}</div><div className="flex flex-1 items-center justify-center p-5"><p className="text-sm text-muted-foreground">{t(workspace === undefined ? 'profile.loadingFiles' : workspace.error ? 'profile.filesUnavailable' : 'profile.noFiles')}</p></div></div>}
   </SplitPanelLayout>;

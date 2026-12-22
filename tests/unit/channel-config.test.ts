@@ -468,27 +468,6 @@ describe('WeCom plugin configuration', () => {
     expect((config.channels as Record<string, unknown>).telegram).toBeUndefined();
   });
 
-  it('deletes an agent-owned custom default account without recreating it', async () => {
-    await writeOpenClawJson({
-      channels: {
-        telegram: {
-          accounts: {
-            'agent-a': { botToken: 'telegram-token', enabled: false },
-          },
-          defaultAccount: 'agent-a',
-          enabled: false,
-          botToken: 'telegram-token',
-        },
-      },
-    });
-    const { deleteAgentChannelAccounts } = await import('@electron/utils/channel-config');
-
-    await deleteAgentChannelAccounts('agent-a', new Set(['telegram:agent-a']));
-
-    const config = await readOpenClawJson();
-    expect((config.channels as Record<string, unknown>).telegram).toBeUndefined();
-  });
-
   it('removes legacy plugin account mirrors when deleting a channel account', async () => {
     await writeOpenClawJson({
       channels: {

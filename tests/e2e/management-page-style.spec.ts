@@ -1,7 +1,9 @@
 import { navigateToSection } from './fixtures/navigation';
-import { completeSetup, expect, test } from './fixtures/electron';
+import { completeSetup, expect, installIpcMocks, test } from './fixtures/electron';
 
-test('management actions stay reachable in narrow windows and meet contrast requirements', async ({ page }) => {
+test('management actions stay reachable in narrow windows and meet contrast requirements', async ({ page, electronApp }) => {
+  await installIpcMocks(electronApp, { gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 } });
+  await page.reload();
   await completeSetup(page);
   await page.getByTestId('sidebar-nav-settings').click();
   await navigateToSection(page, 'advanced');

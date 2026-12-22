@@ -34,7 +34,8 @@ export function Agents() {
   const navigate = useNavigate();
   const gatewayStatus = useGatewayStore(state => state.status);
   const refreshProviderSnapshot = useProviderStore(state => state.refreshProviderSnapshot);
-  const lastGatewayStateRef = useRef(gatewayStatus.state);
+  const writable = gatewayStatus.state === 'running' && gatewayStatus.gatewayReady !== false;
+  const wasWritable = useRef(writable);
   const { agents, loading, error, fetchAgents, createAgent, deleteAgent } = useAgentsStore();
   const sessions = useChatStore(state => state.sessions);
   const [channelGroups, setChannelGroups] = useState<ChannelGroupItem[]>([]);
@@ -61,11 +62,11 @@ export function Agents() {
   }, [fetchAgents, fetchChannelAccounts, refreshProviderSnapshot]);
   useEffect(() => hostEvents.onGatewayChannelStatus(() => { void fetchChannelAccounts(); }), [fetchChannelAccounts]);
   useEffect(() => {
-    const previous = lastGatewayStateRef.current;
-    lastGatewayStateRef.current = gatewayStatus.state;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh asynchronous channel data after reconnect
-    if (previous !== 'running' && gatewayStatus.state === 'running') void fetchChannelAccounts();
-  }, [gatewayStatus.state, fetchChannelAccounts]);
+    const reconnected = writable && !wasWritable.current;
+    wasWritable.current = writable;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh after native recovery
+    if (reconnected) void Promise.all([fetchAgents(), fetchChannelAccounts()]);
+  }, [writable, fetchAgents, fetchChannelAccounts]);
   const activeAgent = useMemo(() => agents.find(agent => agent.id === activeAgentId) ?? null, [agents, activeAgentId]);
   const detailAgent = activeAgent || agents.find(agent => agent.id === lastOpenedAgent?.id) || lastOpenedAgent;
   const workspaceFor = (agent: AgentSummary) => snapshots[agent.id]?.workspace === agent.workspace ? snapshots[agent.id] : undefined;
@@ -93,7 +94,7 @@ export function Agents() {
               <RefreshCw className={cn('mr-2 h-3.5 w-3.5', loading && hasCompletedInitialLoad && 'animate-spin')} />
               {t('refresh')}
             </Button>
-            <Button data-testid="agents-add-button" onClick={() => setShowAddDialog(true)} className="h-9 px-3 text-sm shadow-none">
+            <Button disabled={!writable} data-testid="agents-add-button" onClick={() => setShowAddDialog(true)} className="h-9 px-3 text-sm shadow-none">
               <Plus className="mr-2 h-3.5 w-3.5" />
               {t('addAgent')}
             </Button>
@@ -101,26 +102,44 @@ export function Agents() {
         )}
       />
       <div className="clawx-scroll-fade -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+        {!writable && <p role="status" className="mb-4 text-sm text-muted-foreground">{t('gatewayWarning')}</p>}
         {error && <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
         {loading && !hasCompletedInitialLoad ? <div className="flex h-full items-center justify-center"><LoadingSpinner size="lg" /></div> : <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="agents-roster">
-            {agents.map(agent => <AgentCard key={agent.id} agent={agent} providerName={modelOptions.find(option => option.modelRef === agent.modelRef)?.providerName || splitModelRef(agent.modelRef)?.providerKey} sessions={sessions} channelGroups={channelGroups} onManage={trigger => openDetails(agent, trigger)} onStart={() => startTask(agent)} onDelete={() => setAgentToDelete(agent)} />)}
+            {agents.map(agent => <AgentCard writable={writable} key={agent.id} agent={agent} providerName={modelOptions.find(option => option.modelRef === agent.modelRef)?.providerName || splitModelRef(agent.modelRef)?.providerKey} sessions={sessions} channelGroups={channelGroups} onManage={trigger => openDetails(agent, trigger)} onStart={() => startTask(agent)} onDelete={() => setAgentToDelete(agent)} />)}
           </div>
         </>}
       </div>
     </div>
-    <CreateAgentDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onCreate={async (name, options) => { await createAgent(name, options); setShowAddDialog(false); toast.success(t('toast.agentCreated')); }} />
-    {detailAgent && <AgentDetails key={detailVisit} open={!!activeAgent} agent={detailAgent} workspace={workspaceFor(detailAgent)} channelGroups={channelGroups} onClose={() => setActiveAgentId(null)} onReturnFocus={() => returnFocusRef.current?.focus()} onWorkspaceSaved={refreshWorkspaces} />}
+    <CreateAgentDialog writable={writable} open={showAddDialog} onClose={() => setShowAddDialog(false)} onCreate={async (name, options) => {
+      const incomplete = await createAgent(name, options);
+      setShowAddDialog(false);
+      if (incomplete) toast.warning(t('toast.initializationIncomplete'));
+      else toast.success(t('toast.agentCreated'));
+    }} />
+    {detailAgent && <AgentDetails writable={writable} key={detailVisit} open={!!activeAgent} agent={detailAgent} workspace={workspaceFor(detailAgent)} channelGroups={channelGroups} onClose={() => setActiveAgentId(null)} onReturnFocus={() => returnFocusRef.current?.focus()} onWorkspaceSaved={refreshWorkspaces} />}
     <ConfirmDialog open={!!agentToDelete} title={t('deleteDialog.title')} message={agentToDelete ? t('deleteDialog.message', { name: agentToDelete.name }) : ''} confirmLabel={t('deleteDialog.confirm')} cancelLabel={t('common:actions.cancel')} variant="destructive" onCancel={() => setAgentToDelete(null)} onConfirm={async () => {
       if (!agentToDelete) return;
-      try { await deleteAgent(agentToDelete.id); setAgentToDelete(null); if (activeAgentId === agentToDelete.id) setActiveAgentId(null); toast.success(t('toast.agentDeleted')); }
-      catch (error) { toast.error(t('toast.agentDeleteFailed', { error: String(error) })); }
+      if (!writable) {
+        setAgentToDelete(null);
+        toast.warning(t('gatewayWarning'));
+        return;
+      }
+      try {
+        const pending = await deleteAgent(agentToDelete.id);
+        setAgentToDelete(null);
+        if (activeAgentId === agentToDelete.id) setActiveAgentId(null);
+        void fetchChannelAccounts();
+        if (pending) toast.warning(t('toast.cleanupPending'));
+        else toast.success(t('toast.agentDeleted'));
+      } catch (error) { toast.error(t('toast.agentDeleteFailed', { error: String(error) })); }
     }} />
   </div>;
 }
 
-function AgentCard({ agent, providerName, sessions, channelGroups, onManage, onStart, onDelete }: {
+function AgentCard({ writable, agent, providerName, sessions, channelGroups, onManage, onStart, onDelete }: {
   agent: AgentSummary; providerName?: string; sessions: ChatSession[]; channelGroups: ChannelGroupItem[];
+  writable: boolean;
   onManage: (trigger: HTMLElement) => void; onStart: () => void; onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation('agents');
@@ -134,7 +153,7 @@ function AgentCard({ agent, providerName, sessions, channelGroups, onManage, onS
   return <article data-testid={`agent-card-${agent.id}`} className="flex flex-col rounded-xl border border-border bg-surface-modal p-4 transition-colors hover:border-foreground/20">
     <div className="flex min-h-8 min-w-0 items-center gap-2">
       <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-medium"><button type="button" data-testid={`agent-manage-${agent.id}`} className="min-w-0 truncate rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={event => onManage(event.currentTarget)} aria-label={t('card.openDetails', { name: agent.name })}>{agent.name}</button>{agent.isDefault && <Badge variant="secondary" className="shrink-0 gap-1 bg-black/5 px-2 font-normal text-muted-foreground dark:bg-white/10"><Check className="h-3 w-3" />{t('defaultBadge')}</Badge>}</h2>
-      {!agent.isDefault && <Menu.Root><Menu.Trigger asChild><Button ref={menuRef} variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" data-testid={`agent-menu-${agent.id}`} aria-label={t('card.actions', { name: agent.name })} title={t('card.actions', { name: agent.name })}><MoreHorizontal className="h-4 w-4" /></Button></Menu.Trigger><Menu.Portal><Menu.Content align="end" sideOffset={6} className="clawx-menu-list min-w-40 rounded-xl border border-border bg-surface-modal p-1.5 shadow-xl"><Menu.Item data-testid={`agent-delete-${agent.id}`} className="clawx-menu-item flex items-center gap-2 text-sm text-destructive" onSelect={onDelete}><Trash2 className="h-3.5 w-3.5" />{t('deleteAgent')}</Menu.Item></Menu.Content></Menu.Portal></Menu.Root>}
+      {!agent.isDefault && agent.id.toLowerCase() !== 'main' && <Menu.Root><Menu.Trigger asChild><Button disabled={!writable} ref={menuRef} variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" data-testid={`agent-menu-${agent.id}`} aria-label={t('card.actions', { name: agent.name })} title={t('card.actions', { name: agent.name })}><MoreHorizontal className="h-4 w-4" /></Button></Menu.Trigger><Menu.Portal><Menu.Content align="end" sideOffset={6} className="clawx-menu-list min-w-40 rounded-xl border border-border bg-surface-modal p-1.5 shadow-xl"><Menu.Item data-testid={`agent-delete-${agent.id}`} className="clawx-menu-item flex items-center gap-2 text-sm text-destructive" onSelect={onDelete}><Trash2 className="h-3.5 w-3.5" />{t('deleteAgent')}</Menu.Item></Menu.Content></Menu.Portal></Menu.Root>}
     </div>
     <dl className="mt-4 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
       <dt className="text-muted-foreground">{t('settingsDialog.modelLabel')}</dt><dd className="m-0 flex min-w-0 items-center gap-2"><ModelIcon modelName={modelName} testId={`agent-model-icon-${agent.id}`} /><span className="flex min-w-0 items-center gap-1" title={providerName ? `${providerName} / ${modelName}` : modelName}>{providerName && <><span className="min-w-0 max-w-[50%] truncate text-muted-foreground">{providerName}</span><span className="shrink-0 text-muted-foreground"> / </span></>}<span className="min-w-0 truncate">{modelName}</span></span></dd>

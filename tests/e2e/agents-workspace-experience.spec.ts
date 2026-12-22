@@ -26,6 +26,7 @@ test('edits assistant files and models with long localized labels', async ({ lau
       await writeFile(join(root, id, 'IDENTITY.md'), '# Identity\n\nFixture identity.');
       await writeFile(join(root, id, 'MEMORY.md'), '# Memory\n\nFixture memory belongs to this assistant.');
     }
+    const updatedStyle = '# Working style\n\nInvestigate carefully.\n\nPreserve all existing rules.';
     const modelA = 'custom-12345678/model-alpha';
     const modelB = 'custom-12345678/model-beta';
     const agent = (id: string, name: string) => ({ id, name, isDefault: id === 'main', workspace: join(root, id), agentDir: join(root, 'state', id), mainSessionKey: `agent:${id}:main`, modelDisplay: 'model-alpha', modelRef: modelA, overrideModelRef: null, inheritedModel: true, channelTypes: [] });
@@ -36,11 +37,15 @@ test('edits assistant files and models with long localized labels', async ({ lau
     const modelSnapshot = { ...snapshot, agents: [{ ...main, modelRef: modelB, overrideModelRef: modelB, modelDisplay: 'model-beta', inheritedModel: false }, research] };
     const key = (module: string, action: string, payload: unknown = null) => JSON.stringify([module, action, payload]);
     await installIpcMocks(app, {
-      gatewayStatus: { state: 'stopped', port: 18789 },
+      gatewayStatus: { state: 'running', gatewayReady: true, port: 18789 },
       recordHostInvocations: true,
       hostApi: {
         [key('settings', 'getAll')]: { language, theme: 'light', setupComplete: true, chatWorkspacePath: main.workspace },
         [key('agents', 'list')]: snapshot,
+        [key('agents', 'saveInstructions', { content: updatedStyle, id: 'main', previous: originalStyle })]:
+          { conflict: true, content: 'Changed by another editor' },
+        [key('agents', 'saveInstructions', { content: updatedStyle, id: 'main', previous: 'Changed by another editor' })]:
+          { conflict: false },
         [key('agents', 'updateModel', { id: 'main', modelRef: modelB })]: modelSnapshot,
         [key('agents', 'create', { name: 'Planner', inheritWorkspace: true, instructions: plannerStyle, modelRef: modelB })]: { ...modelSnapshot, agents: [...modelSnapshot.agents, planner] },
         [key('channels', 'accounts')]: { success: true, channels: [{ channelType: 'telegram', defaultAccountId: 'one', status: 'connected', accounts: [{ accountId: 'one', name: 'First', agentId: 'main' }, { accountId: 'two', name: 'Second', agentId: 'main' }, { accountId: 'three', name: 'Third', agentId: 'main' }] }] },
@@ -217,7 +222,6 @@ test('edits assistant files and models with long localized labels', async ({ lau
     await expect(editor).toHaveAccessibleName(`${text.profile.workStyle} · SOUL.md`);
     await expect(editor).toHaveValue(originalStyle);
     await expect(fileHeader.getByRole('heading')).toHaveAttribute('aria-description', originalTitle!);
-    const updatedStyle = '# Working style\n\nInvestigate carefully.\n\nPreserve all existing rules.';
     await editor.fill(updatedStyle);
     await files.getByRole('treeitem', { name: text.profile.viewFile.replace('{{file}}', 'AGENTS.md'), exact: true }).click();
     await expect(editor).toHaveCount(0);
@@ -238,8 +242,9 @@ test('edits assistant files and models with long localized labels', async ({ lau
     await editor.fill(updatedStyle);
     await dialog.getByRole('button', { name: I18N_RESOURCES[language].common.actions.save, exact: true }).click();
     await expect(editor).toHaveCount(0);
-    expect(await readFile(join(main.workspace, 'SOUL.md'), 'utf8')).toBe(updatedStyle);
-    await expect(preview).toContainText('Investigate carefully.');
+    expect((await getRecordedHostInvocations(app)).some(call => call.module === 'agents'
+      && call.action === 'saveInstructions' && call.payload?.previous === 'Changed by another editor'
+      && call.payload?.content === updatedStyle)).toBe(true);
     await page.setViewportSize({ width: 960, height: 650 });
     await page.evaluate(() => document.documentElement.classList.add('dark'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

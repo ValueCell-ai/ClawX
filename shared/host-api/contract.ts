@@ -312,15 +312,14 @@ export type DingTalkWorkspaceAuthResult = HostSuccess & {
 export type ChannelConfiguredResult = HostSuccess & { channels?: Array<string | JsonRecord> };
 
 export type AgentSnapshotResult = AgentsSnapshot & OptionalHostSuccess;
-export type AgentDeleteResult = AgentSnapshotResult & {
-  /** Resolved path, present only when Main successfully removed a ClawX-managed workspace directory. */
-  removedWorkspacePath?: string;
-};
+export type AgentMutationResult = AgentSnapshotResult | { success: true; refreshRequired: true };
+export type AgentCreateResult = AgentMutationResult & { initializationIncomplete?: boolean };
+export type AgentDeleteResult = AgentMutationResult & { cleanupPending?: boolean };
 export type AgentCreatePayload = { name: string; inheritWorkspace?: boolean; instructions?: string; modelRef?: string };
 export type AgentUpdatePayload = { id: string; name: string };
 export type AgentUpdateModelPayload = { id: string; modelRef: string | null };
 export type AgentIdPayload = { id: string };
-export type AgentChannelPayload = { id: string; channelType: string };
+export type AgentInstructionsPayload = { id: string; previous: string; content: string };
 
 export type AcpTraceSource = 'main' | 'renderer';
 export type AcpTraceEntry = {
@@ -1039,12 +1038,11 @@ export type HostApiContract = {
   };
   agents: {
     list: () => AgentSnapshotResult;
-    create: (payload: AgentCreatePayload) => AgentSnapshotResult;
-    update: (payload: AgentUpdatePayload) => AgentSnapshotResult;
-    updateModel: (payload: AgentUpdateModelPayload) => AgentSnapshotResult;
+    create: (payload: AgentCreatePayload) => AgentCreateResult;
+    update: (payload: AgentUpdatePayload) => AgentMutationResult;
+    updateModel: (payload: AgentUpdateModelPayload) => AgentMutationResult & { publicationIncomplete?: boolean };
     delete: (payload: AgentIdPayload) => AgentDeleteResult;
-    assignChannel: (payload: AgentChannelPayload) => AgentSnapshotResult;
-    removeChannel: (payload: AgentChannelPayload) => AgentSnapshotResult;
+    saveInstructions: (payload: AgentInstructionsPayload) => { conflict: boolean; content?: string };
   };
   diagnostics: {
     gatewaySnapshot: () => DiagnosticsGatewaySnapshotResult;
