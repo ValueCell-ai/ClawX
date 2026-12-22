@@ -31,7 +31,7 @@ vi.mock('@/lib/host-api', () => ({
 }));
 
 const chatState = {
-  sessions: [{ key: 'main:test' }],
+  sessions: [{ key: 'main:test', workspacePath: '/workspace' }],
   currentSessionKey: 'main:test',
   currentAgentId: 'main',
   sessionLabels: {},
