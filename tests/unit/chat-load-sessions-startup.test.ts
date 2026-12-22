@@ -97,6 +97,31 @@ describe('chat session catalog startup', () => {
     expect(useSettingsStore.getState().chatWorkspacePath).toBe('/repo/research');
   });
 
+  it('retains the chosen workspace and attachments while waiting for a valid roster', async () => {
+    const { useChatStore } = await import('@/stores/chat');
+    const { useComposerDraftStore } = await import('@/stores/composer-drafts');
+    const { useAgentsStore } = await import('@/stores/agents');
+    const { useSettingsStore } = await import('@/stores/settings');
+    const { hostApi } = await import('@/lib/host-api');
+    const draft = useChatStore.getState().currentSessionKey;
+    const attachment = { id: 'a', fileName: 'file', fileSize: 1, mimeType: 'text/plain', sourceKind: 'path' as const, stagedPath: '/tmp/file', preview: null, status: 'ready' as const };
+    const roster = await hostApi.agents.list();
+    vi.mocked(hostApi.agents.list).mockResolvedValueOnce({ ...roster, defaultAgentId: 'missing' });
+    const discovery = useAgentsStore.getState().fetchAgents();
+    useSettingsStore.setState({ chatWorkspacePath: '/chosen' });
+    useComposerDraftStore.getState().setDraft(draft, 'A new message');
+    useComposerDraftStore.getState().setAttachments(draft, [attachment]);
+    await discovery;
+    expect(useAgentsStore.getState().error).toBeTruthy();
+    expect(useChatStore.getState().currentSessionKey).toBe(draft);
+    await useAgentsStore.getState().fetchAgents();
+    const next = useChatStore.getState().currentSessionKey;
+    expect(useChatStore.getState().currentAgentId).toBe('research');
+    expect(useComposerDraftStore.getState().drafts[next]).toBe('A new message');
+    expect(useComposerDraftStore.getState().attachments[next]).toEqual([attachment]);
+    expect(useSettingsStore.getState().chatWorkspacePath).toBe('/chosen');
+  });
+
   it('keeps the startup draft selected through a failed catalog fetch and a retry with existing history', async () => {
     const oldMain = 'agent:main:main';
     gatewayRpcMock.mockRejectedValue(new Error('Gateway not connected'));
@@ -309,6 +334,32 @@ describe('chat session catalog startup', () => {
 
     expect(useChatStore.getState().sessions[0]?.workspacePath).toBe('/Users/alex/workspace/ClawX');
     expect(useChatStore.getState().sessionLastActivity['agent:main:session-a']).toBe(1_700_000_000_000);
+  });
+
+  it('discards a replaced session’s directory and ignores its delayed summary', async () => {
+    const { useChatStore } = await import('@/stores/chat');
+    const key = 'agent:main:reused';
+    const old = deferredSummary();
+    const fresh = deferredSummary();
+    sessionSummariesMock.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+    const row = { key, sessionId: 'old', updatedAt: 10_000 };
+    gatewayRpcMock.mockResolvedValueOnce({ sessions: [row] });
+    await useChatStore.getState().loadSessions({ force: true });
+    const path = () => useChatStore.getState().sessions.find(session => session.key === key)?.workspacePath;
+    useChatStore.getState().handleSessionsChanged({ ts: 1, session: { ...row, workspacePath: '/old' } });
+    expect(path()).toBe('/old');
+
+    gatewayRpcMock.mockResolvedValueOnce({ sessions: [{ ...row, sessionId: 'new' }] });
+    await useChatStore.getState().loadSessions({ force: true });
+    expect(path()).toBeUndefined();
+    const summary = { sessionKey: key, firstUserText: 'Title', lastTimestamp: 10_000 };
+    old.resolve({ success: true, summaries: [{ ...summary, workspacePath: '/stale' }] });
+    await old.promise;
+    expect(path()).toBeUndefined();
+    fresh.resolve({ success: true, summaries: [{ ...summary, workspacePath: '/new' }] });
+    await vi.waitFor(() => expect(path()).toBe('/new'));
+    useChatStore.getState().handleSessionsChanged({ ts: 2, session: { ...row, sessionId: 'next' } });
+    expect(path()).toBeUndefined();
   });
 
   it('does not publish a persisted fallback before its workspace summary resolves', async () => {

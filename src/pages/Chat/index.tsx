@@ -9,7 +9,7 @@ import {
 import { AlertTriangle, ArrowDownToLine, ArrowLeft, BotMessageSquare, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { DEFAULT_SESSION_KEY } from '@shared/chat/types';
+import { DEFAULT_SESSION_KEY, type ChatSession } from '@shared/chat/types';
 import type { AcpSessionFamilyResult } from '@shared/acp-chat/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,7 @@ import { ensureAcpChatSubscriptions, useAcpChatSessionStore } from '@/stores/acp
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { cn } from '@/lib/utils';
 import {
+  DEFAULT_WORKSPACE_CWD,
   getWorkspaceDisplayLabel,
   isDefaultWorkspacePath,
   normalizeWorkspacePath,
@@ -187,37 +188,81 @@ function AcpLoadingState() {
   );
 }
 
+// Sidebar titles and workspaces hydrate in the background. A click can arrive
+// before that batch returns. Read only this session's ACP metadata on demand.
+function useHistoryWorkspace(session: ChatSession | null) {
+  const key = session && !session.createdLocally && session.key !== DEFAULT_SESSION_KEY
+    && !session.workspacePath?.trim() ? session.key : null;
+  const sessionId = session?.sessionId;
+  const [attempt, setAttempt] = useState(0);
+  const request = useMemo(() => ({ key, sessionId, attempt }), [key, sessionId, attempt]);
+  const [result, setResult] = useState<{ request: typeof request; failed: boolean } | null>(null);
+
+  useEffect(() => {
+    const { key } = request;
+    if (!key) return;
+    let stale = false;
+    void hostApi.sessions.getWorkspace(key).then(({ workspacePath }) => {
+      if (stale) return;
+      const chat = useChatStore.getState();
+      const selected = chat.sessions.find(row => row.key === key);
+      if (chat.currentSessionKey !== key || !selected || selected.sessionId !== request.sessionId
+        || selected.createdLocally || selected.workspacePath?.trim()) return;
+      // Only an explicit null confirms absence. Publish a recovered path to the
+      // catalog so the sidebar and new-task shortcut share the composer's cwd.
+      const path = normalizeWorkspacePath(workspacePath);
+      if (path) chat.selectAcpSession(key, path);
+      setResult({ request, failed: !path && workspacePath !== null });
+    }).catch(() => {
+      if (!stale) setResult({ request, failed: true });
+    });
+    return () => { stale = true; };
+  }, [request]);
+
+  const current = result?.request === request ? result : null;
+  return {
+    ready: !key || current?.failed === false,
+    failed: current?.failed === true,
+    retry: () => setAttempt(value => value + 1),
+  };
+}
+
 function WorkspaceUnavailableBanner({
   path,
   readOnly,
   onChooseWorkspace,
+  lookupFailure,
 }: {
   path: string;
   readOnly: boolean;
   onChooseWorkspace?: () => void;
+  lookupFailure?: { message: string; retry: () => void };
 }) {
   const { t } = useTranslation('chat');
   return (
     <div
+      role="alert"
       data-testid="workspace-unavailable-banner"
       className="flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-surface-modal px-4 py-3 text-amber-700 shadow-sm dark:text-amber-400"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{t('workspace.unavailable.title')}</p>
-        <p className="mt-1 break-words text-sm opacity-80">
-          {t(readOnly ? 'workspace.unavailable.boundDescription' : 'workspace.unavailable.description', { path })}
-        </p>
-        {!readOnly && onChooseWorkspace && (
+        <p className="text-sm font-medium">{lookupFailure?.message ?? t('workspace.unavailable.title')}</p>
+        {!lookupFailure && (
+          <p className="mt-1 break-words text-sm opacity-80">
+            {t(readOnly ? 'workspace.unavailable.boundDescription' : 'workspace.unavailable.description', { path })}
+          </p>
+        )}
+        {(lookupFailure || (!readOnly && onChooseWorkspace)) && (
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="mt-3 border-amber-500/30 bg-transparent text-amber-700 hover:bg-black/5 dark:text-amber-400 dark:hover:bg-white/10"
-            onClick={onChooseWorkspace}
+            onClick={lookupFailure?.retry ?? onChooseWorkspace}
           >
-            <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t('workspace.unavailable.chooseAction')}
+            {!lookupFailure && <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />}
+            {lookupFailure ? t('workspace.retry') : t('workspace.unavailable.chooseAction')}
           </Button>
         )}
       </div>
@@ -251,6 +296,7 @@ export function Chat() {
   const removeWorkspace = useSettingsStore((s) => s.removeWorkspace);
   const fetchAgents = useAgentsStore((s) => s.fetchAgents);
   const agents = useAgentsStore((s) => s.agents);
+  const rosterSettled = useAgentsStore((s) => !s.loading && (!!s.error || s.agents.length > 0));
   const [lastPromptAttemptSessionKey, setLastPromptAttemptSessionKey] = useState<string | null>(null);
   const [questionDirectoryOpenSessionKey, setQuestionDirectoryOpenSessionKey] = useState<string | null>(null);
   const [resolvedWorkspaceContext, setResolvedWorkspaceContext] = useState<{
@@ -276,17 +322,20 @@ export function Chat() {
     : currentSession
       ? getSessionDisplayTitle(currentSession, sessionLabels, untitledSession)
       : untitledSession;
-  const effectiveWorkspace = useMemo(
-    () => resolveEffectiveWorkspace({
-      session: currentSession,
-      globalWorkspace: chatWorkspacePath,
-      defaultWorkspace: currentSessionKey === DEFAULT_SESSION_KEY
-        ? currentAgent?.workspace
-        : undefined,
-    }),
-    [chatWorkspacePath, currentAgent?.workspace, currentSession, currentSessionKey],
-  );
-  const cwd = effectiveWorkspace.cwd;
+  const historyWorkspace = useHistoryWorkspace(currentSession);
+  const canonicalMain = currentSessionKey === DEFAULT_SESSION_KEY;
+  const needsAgent = (!hasExistingConversation || canonicalMain) && !currentAgent;
+  const lookupFailure = historyWorkspace.failed
+    ? { message: t('workspace.lookupFailed'), retry: historyWorkspace.retry }
+    : needsAgent && rosterSettled
+      ? { message: t('workspace.agentLookupFailed'), retry: fetchAgents }
+      : undefined;
+  const effectiveWorkspace = resolveEffectiveWorkspace({
+    session: currentSession,
+    globalWorkspace: chatWorkspacePath,
+    defaultWorkspace: canonicalMain ? currentAgent?.workspace || DEFAULT_WORKSPACE_CWD : undefined,
+  });
+  const cwd = historyWorkspace.ready && !(canonicalMain && needsAgent) ? effectiveWorkspace.cwd : '';
   const allWorkspacePaths = useMemo(() => {
     const seen = new Set<string>();
     const paths: string[] = [];
@@ -437,6 +486,12 @@ export function Chat() {
   }, [currentSessionKey, closeArtifactPanel]);
 
   const projectionExecutionCwd = acpActiveSessionKey === currentSessionKey && acpCwd ? acpCwd : cwd;
+  // A catalog gap alone cannot identify a new draft. Only reuse a locally
+  // prepared, empty ACP context when the catalog temporarily omits its row.
+  const destinationKnown = !!currentSession || (
+    acpActiveSessionKey === currentSessionKey && acpTimeline.sessionId === currentSessionKey
+    && !acpTimeline.itemOrder.length && acpWorkspaceRoot === cwd && acpCwd === cwd
+  );
   const workspaceContextKey = currentSessionKey && cwd && projectionExecutionCwd
     ? `${currentSessionKey}\0${cwd}\0${projectionExecutionCwd}`
     : null;
@@ -478,9 +533,8 @@ export function Chat() {
   const workspaceUnavailable = !!workspaceContextKey
     && workspaceContextCheck?.key === workspaceContextKey
     && !workspaceContextCheck.available;
-  const acpPresentationPending = !currentSession?.createdLocally && (
-    acpLoading
-    || (acpTimeline.sessionId !== currentSessionKey && !workspaceUnavailable)
+  const acpPresentationPending = !currentSession?.createdLocally && !lookupFailure && (
+    acpLoading || !cwd || (acpTimeline.sessionId !== currentSessionKey && !workspaceUnavailable)
   );
 
   useEffect(() => {
@@ -705,7 +759,7 @@ export function Chat() {
     setComposerDraft(currentSessionKey, update);
   }, [currentSessionKey, setComposerDraft]);
 
-  const isWelcome = !acpPresentationPending && visibleAcpTimeline.itemOrder.length === 0
+  const isWelcome = !acpPresentationPending && !(hasExistingConversation && lookupFailure) && visibleAcpTimeline.itemOrder.length === 0
     && !isCurrentSessionSubagent && !acpSending && !acpCancelling;
 
   return (
@@ -777,7 +831,7 @@ export function Chat() {
         </div>
 
         <div className={cn('flex min-h-0 flex-1 flex-col', isWelcome && 'clawx-scroll-fade overflow-y-auto pt-6 pb-[clamp(1.5rem,12vh,7rem)]')} data-testid="chat-content-layout">
-          <div className={cn('relative min-h-0 px-4 py-4', isWelcome ? (workspaceUnavailable || visibleAcpError ? 'shrink-0' : 'hidden') : 'flex-1 overflow-hidden')}>
+          <div className={cn('relative min-h-0 px-4 py-4', isWelcome ? (lookupFailure || workspaceUnavailable || visibleAcpError ? 'shrink-0' : 'hidden') : 'flex-1 overflow-hidden')}>
             <div className="relative mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col">
               <div data-testid="chat-scroll-column" className="relative min-h-0 min-w-0 flex-1">
                 <div
@@ -792,9 +846,10 @@ export function Chat() {
                   data-testid="chat-scroll-container"
                 >
                   <div ref={contentRef} className="mx-auto max-w-4xl space-y-4">
-                    {workspaceUnavailable && (
+                    {(lookupFailure || workspaceUnavailable) && (
                       <WorkspaceUnavailableBanner
                         path={cwd}
+                        lookupFailure={lookupFailure}
                         readOnly={effectiveWorkspace.readOnly}
                         onChooseWorkspace={effectiveWorkspace.readOnly ? undefined : () => void chooseReplacementWorkspace()}
                       />
@@ -871,7 +926,7 @@ export function Chat() {
             isPromptInTimeline={(id) => !acpPresentationPending && !!visibleAcpTimeline.itemsById[`${id}:0`]}
             onDraftChange={handleComposerDraftChange}
             onSend={async (text: string, attachments?: FileAttachment[], targetAgentId?: string | null) => {
-              if (!currentSessionKey || !cwd || !workspaceContextAvailable) return false;
+              if (!destinationKnown || needsAgent || !currentSessionKey || !cwd || !workspaceContextAvailable) return false;
               const targetAgent = targetAgentId
                 ? agents.find((agent) => agent.id === targetAgentId) ?? null
                 : null;
@@ -985,7 +1040,8 @@ export function Chat() {
               }
             }}
             onStop={() => void cancelAcp()}
-            disabled={acpLoading || acpCancelling || !cwd || !workspaceContextAvailable}
+            sendDisabled={!destinationKnown || needsAgent || !workspaceContextAvailable}
+            disabled={acpLoading || acpCancelling || workspaceUnavailable || (!currentSession?.createdLocally && !workspaceContextAvailable)}
             sending={isCurrentSessionSubagent ? currentSubagentBusy : acpSending || acpCancelling}
             statusOnly={isCurrentSessionSubagent}
             imageGenerating={imageGenerationPending}
@@ -1002,7 +1058,7 @@ export function Chat() {
         </div>
       </div>
 
-      {panelOpen && splitContainer && (
+      {panelOpen && splitContainer && cwd && (
         <Suspense fallback={null}>
           <ResponsiveArtifactPanelLazy
             container={splitContainer}

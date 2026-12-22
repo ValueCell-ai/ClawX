@@ -243,6 +243,9 @@
         }
     },
     "workspace": {
+        "lookupFailed": "无法读取会话的工作目录",
+        "agentLookupFailed": "无法确认当前助手",
+        "retry": "重试",
         "title": "工作空间",
         "defaultLabel": "默认工作空间",
         "empty": "工作空间为空或无法访问",

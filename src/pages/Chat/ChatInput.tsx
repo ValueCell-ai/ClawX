@@ -78,6 +78,8 @@ interface ChatInputProps {
   draftKey?: string;
   onDraftChange?: (update: SetStateAction<string>) => void;
   disabled?: boolean;
+  /** Permit editing while the initial destination is still being resolved. */
+  sendDisabled?: boolean;
   sending?: boolean;
   statusOnly?: boolean;
   imageGenerating?: boolean;
@@ -241,6 +243,7 @@ export function ChatInput({
   draftKey,
   onDraftChange,
   disabled = false,
+  sendDisabled = false,
   sending = false,
   statusOnly = false,
   imageGenerating = false,
@@ -675,7 +678,7 @@ export function ChatInput({
 
   const allReady = attachments.length === 0 || attachments.every(a => a.status === 'ready');
   const hasFailedAttachments = attachments.some((a) => a.status === 'error');
-  const sendEnabled = !inputDisabled && !sessionModel.writing && !submissionPending && !sending && !imageGenerating;
+  const sendEnabled = !sendDisabled && !inputDisabled && !sessionModel.writing && !submissionPending && !sending && !imageGenerating;
   const clipboardRecoveryKey = draftKey ?? '';
   const canSend = sendEnabled && allReady && !clipboardRecoveryCounts[clipboardRecoveryKey] && (input.trim() || attachments.length > 0);
   const canStop = sending && !inputDisabled && !!onStop;

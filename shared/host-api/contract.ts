@@ -1124,6 +1124,7 @@ export type HostApiContract = {
     setModel: (payload: SessionSetModelPayload) => SessionModelSelection;
     delete: (payload: SessionDeletePayload) => HostSuccess;
     rename: (payload: SessionRenamePayload) => HostSuccess;
+    getWorkspace: (payload: { sessionKey: string }) => { workspacePath: string | null };
     summaries: (payload?: SessionSummariesPayload) => SessionSummariesResult;
     history: (payload: SessionHistoryPayload) => SessionHistoryResult;
     turnTimings: (payload: SessionTurnTimingsPayload) => SessionTurnTimingsResult;

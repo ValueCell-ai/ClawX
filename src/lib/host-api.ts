@@ -412,6 +412,7 @@ export const hostApi = {
     rename: (id: string, title: string) => (
       invokeHost('sessions', 'rename', { id, title })
     ),
+    getWorkspace: (sessionKey: string) => invokeHost('sessions', 'getWorkspace', { sessionKey }),
     summaries: (input?: { sessionKeys?: string[]; limit?: number }) => invokeHost('sessions', 'summaries', input),
     history: (input: { sessionKey?: string; agentId?: string; sessionId?: string; limit?: number }) => (
       invokeHost('sessions', 'history', input)

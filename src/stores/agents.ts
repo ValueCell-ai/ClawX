@@ -48,7 +48,8 @@ function reconcileChatAgentSnapshot(snapshot: AgentsSnapshot | undefined): void 
   const drafts = useComposerDraftStore.getState();
   if (!chat.sessions.some(session => session.key === key && session.createdLocally)
     || drafts.submissions[key]?.length || drafts.failedPrompts[key]?.length) return;
-  const agent = agents.find(candidate => candidate.id === snapshot.defaultAgentId) ?? agents[0]!;
+  const agent = agents.find(candidate => candidate.id === snapshot.defaultAgentId);
+  if (!agent || agent.id === chat.currentAgentId) return;
   const settings = useSettingsStore.getState();
   if (agent.workspace && isDefaultWorkspacePath(settings.chatWorkspacePath)) {
     settings.setChatWorkspacePath(agent.workspace);
@@ -98,11 +99,16 @@ export const useAgentsStore = create<AgentsState>((set) => ({
         requestId !== latestListRequestId
         || mutationGeneration !== authoritativeMutationGeneration
       ) return;
+      // A valid existing selection stays selected. If main is absent only the
+      // declared default may take over an unsent draft, never the first row.
+      if (!snapshot?.agents?.some(agent => agent.id === 'main' || (agent.id && agent.id === snapshot.defaultAgentId))) {
+        throw new Error('OpenClaw did not return a usable assistant roster');
+      }
+      reconcileChatAgentSnapshot(snapshot);
       set({
         ...applySnapshot(snapshot),
         loading: false,
       });
-      reconcileChatAgentSnapshot(snapshot);
     } catch (error) {
       if (
         requestId !== latestListRequestId

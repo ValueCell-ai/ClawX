@@ -149,6 +149,8 @@ requiredRules:
   - docs-sync
 ---
 
+Open a historical conversation before sidebar summaries finish. Check that only the resolved directory reaches ACP, including after a lookup retry or a rapid selection change. During cold start with a roster omitting main, type a draft and try Enter before discovery completes. The draft must remain editable and unsent until the default assistant is confirmed and the user submits again.
+
 Verify that a recreated chat store restores sidebar titles and workspace groups from Main-owned summaries. Check that the sidebar and search use the same readable title, scheduled sessions show a clock, and a mixed heartbeat conversation keeps its selection. A pending or missing title uses localized placeholder text and starts with a blank rename field.
 
 File New Chat and CmdOrCtrl+N reuse the sidebar's session action in the existing

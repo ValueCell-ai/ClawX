@@ -38,7 +38,8 @@ export function createSessionLabelHydration() {
     const incarnation = incarnationByKey.get(session.key) ?? 0;
     const activityVersion = session.updatedAt ?? sessionLastActivity[session.key] ?? 'none';
     const backendLabel = normalizeLabelValue(session.label) ?? normalizeLabelValue(session.derivedTitle) ?? '';
-    return `${incarnation}|${activityVersion}|${backendLabel}`;
+    // A reset can replace the transcript without changing the key, activity or title.
+    return `${incarnation}|${session.sessionId ?? ''}|${activityVersion}|${backendLabel}`;
   }
 
   function isSessionLabelHydrationVersionCurrent(sessionKey: string, version: string): boolean {

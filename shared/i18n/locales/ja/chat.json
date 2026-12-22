@@ -243,6 +243,9 @@
         }
     },
     "workspace": {
+        "lookupFailed": "会話の作業ディレクトリを取得できませんでした",
+        "agentLookupFailed": "選択したアシスタントを確認できませんでした",
+        "retry": "再試行",
         "title": "ワークスペース",
         "defaultLabel": "既定のワークスペース",
         "empty": "ワークスペースが空、またはアクセスできません",

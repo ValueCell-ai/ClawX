@@ -613,7 +613,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
             );
             const mergedSessions = dedupedSessions.map((session) => {
               const localSession = localSessionByKey.get(session.key);
-              const workspacePath = session.workspacePath ?? localSession?.workspacePath;
+              const replaced = localSession?.sessionId && session.sessionId && localSession.sessionId !== session.sessionId;
+              const workspacePath = session.workspacePath ?? (replaced ? undefined : localSession?.workspacePath);
               const preserveLocalDraft = localSession?.createdLocally === true
                 && localDraftSessionKeys.has(session.key);
               if (!preserveLocalDraft && workspacePath === session.workspacePath) return session;

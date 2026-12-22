@@ -767,6 +767,24 @@ describe('ChatInput execution agent and composer', () => {
     expect(screen.queryByTestId('acp-subagent-session-row')).not.toBeInTheDocument();
   });
 
+  it('accepts draft input without registering a submission while the destination is unresolved', async () => {
+    const send = vi.fn();
+    const composer = (pending: boolean) => (
+      <TooltipProvider><ChatInput sendDisabled={pending} onSend={send} /></TooltipProvider>
+    );
+    const { rerender } = render(composer(true));
+    const input = screen.getByTestId('chat-composer-input');
+    fillComposer(input, 'Keep this draft');
+    expect(screen.getByTestId('chat-composer-send')).toBeDisabled();
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(send).not.toHaveBeenCalled();
+    expect(useComposerDraftStore.getState().submissions[chatState.currentSessionKey]).toBeUndefined();
+
+    rerender(composer(false));
+    fireEvent.click(screen.getByTestId('chat-composer-send'));
+    await waitFor(() => expect(send).toHaveBeenCalledWith('Keep this draft', undefined));
+  });
+
   it('shows an image-generation indicator without locking the composer for background work', () => {
     render(
       <TooltipProvider>

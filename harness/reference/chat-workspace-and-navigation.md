@@ -32,7 +32,11 @@ OpenClaw's persisted ACP `cwd` is authoritative for a bound session. The global 
 
 1. Recoverable session `workspacePath` projected from OpenClaw ACP metadata.
 2. Global workspace for a new or local unbound session.
-3. `~/.openclaw/workspace` when a historical session has no recoverable cwd.
+3. `~/.openclaw/workspace` when a historical session has confirmed absence of an ACP cwd.
+
+A missing path in the sidebar catalog is inconclusive. For the selected historical row, `sessions.getWorkspace` reads only ACP metadata, independently of transcript scans. It prefers replay cwd, then runtime options, then legacy cwd. A legacy profile may have no ACP database or tables. An actual lookup failure blocks loading and sending until retry or successful hydration. A changed transcript ID invalidates the previous directory and late summaries. The canonical `agent:main:main` uses the confirmed main workspace even if an old replay lists another path.
+
+A local draft accepts input before the roster arrives. Confirm the selected assistant before submission tracking or extension callbacks. If main is missing, only the confirmed default can take over the unsubmitted startup draft. An incomplete roster allows retry. Never automatically send a waiting draft.
 
 The effective workspace is shared by ACP load/prompt, the composer, sidebar grouping, the right-side workspace browser, and tool-derived file activity. A bound session is read-only in the composer and is not moved when the global selection changes. Missing or unreadable bound paths show unavailable/error state instead of silently changing roots.
 

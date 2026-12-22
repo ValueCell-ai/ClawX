@@ -243,6 +243,9 @@
         }
     },
     "workspace": {
+        "lookupFailed": "Could not load the conversation’s workspace",
+        "agentLookupFailed": "Could not confirm the selected agent",
+        "retry": "Retry",
         "title": "Workspace",
         "defaultLabel": "Default workspace",
         "empty": "Workspace is empty or inaccessible",

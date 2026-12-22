@@ -458,6 +458,19 @@ describe('sessions API workspace summaries', () => {
     });
   });
 
+  it('distinguishes unbound history from a broken workspace database on selection', async () => {
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const api = createSessionsApi();
+    const sessionKey = 'agent:main:project';
+    seedAcpReplayCwd(sessionKey, '/workspace/project');
+    await expect(api.getWorkspace({ sessionKey })).resolves.toEqual({ workspacePath: '/workspace/project' });
+    await expect(api.getWorkspace({ sessionKey: 'agent:main:other' })).resolves.toEqual({ workspacePath: null });
+
+    writeFileSync(join(testOpenClawDir, 'state', 'openclaw.sqlite'), 'broken');
+    await expect(api.getWorkspace({ sessionKey })).rejects.toThrow();
+    await expect(api.summaries({ sessionKeys: [sessionKey] })).resolves.toMatchObject({ success: true });
+  });
+
   it('returns null workspacePath when OpenClaw cwd is unavailable', async () => {
     const { createSessionsApi } = await import('@electron/services/sessions-api');
     const api = createSessionsApi();
