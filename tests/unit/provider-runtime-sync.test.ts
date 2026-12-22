@@ -82,6 +82,7 @@ vi.mock('@electron/utils/logger', () => ({
 }));
 
 import {
+  applyProviderFallbackEdit,
   syncAgentModelOverrideToRuntime,
   syncDefaultProviderToRuntime,
   syncDeletedProviderApiKeyToRuntime,
@@ -373,11 +374,36 @@ describe('provider-runtime-sync config delivery', () => {
     expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
   });
 
+  it('publishes agent models after a combined fallback, endpoint and key update', async () => {
+    const previous = createProvider({ id: 'custom-12345678', type: 'custom', baseUrl: 'https://old.test', model: 'a' });
+    const next = { ...previous, baseUrl: 'https://new.test', fallbackModels: ['b'] };
+    mocks.getAllProviders.mockResolvedValue([previous]);
+    mocks.getApiKey.mockResolvedValue('old-key');
+    mocks.listAgentsSnapshot.mockResolvedValue({ agents: [{ id: 'main', modelRef: 'custom-12345678/a' }] });
+    await applyProviderFallbackEdit(previous, next, 'new-key');
+    expect(mocks.updateSingleAgentModelProvider).not.toHaveBeenCalled();
+    expect(mocks.saveProviderKeyToOpenClaw).not.toHaveBeenCalled();
+    mocks.getApiKey.mockResolvedValue('new-key');
+    await syncUpdatedProviderToRuntime(next, 'new-key', undefined, { configAlreadyApplied: true });
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledTimes(1);
+    expect(mocks.updateSingleAgentModelProvider).toHaveBeenCalledWith('main', previous.id,
+      expect.objectContaining({ baseUrl: 'https://new.test', apiKey: 'new-key' }));
+  });
+
+  it.each(['minimax-portal', 'minimax-portal-cn'] as const)('keeps a migrated %s API key on rename', async (type) => {
+    mocks.getProviderAccount.mockResolvedValue({ authMode: 'oauth_device' });
+    mocks.getProviderSecret.mockResolvedValue({ type: 'api_key', apiKey: 'sk-test' });
+    mocks.getProviderConfig.mockReturnValue({ api: 'anthropic-messages', apiKeyEnv: 'MINIMAX_API_KEY' });
+    await syncUpdatedProviderToRuntime(createProvider({ type, name: 'New name' }), undefined);
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('minimax-portal', expect.any(String),
+      expect.objectContaining({ apiKeyEnv: 'MINIMAX_API_KEY', authHeader: undefined }));
+  });
+
   it('retains device OAuth credentials when editing MiniMax fallbacks', async () => {
     const account = createProvider({ id: 'mini', type: 'minimax-portal-cn', model: 'm3' });
     mocks.getProviderAccount.mockResolvedValue({ authMode: 'oauth_device' });
     mocks.getProviderConfig.mockReturnValue({ baseUrl: 'https://api.minimaxi.com/anthropic', api: 'anthropic-messages', apiKeyEnv: 'MINIMAX_API_KEY' });
-    await syncUpdatedProviderToRuntime({ ...account, fallbackModels: ['backup'] }, undefined, undefined, { previousFallbackConfig: account });
+    await applyProviderFallbackEdit(account, { ...account, fallbackModels: ['backup'] });
     expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('minimax-portal', 'm3', expect.objectContaining({
       authHeader: true, apiKeyEnv: 'minimax-oauth', fallbackEdit: { previous: [], next: ['minimax-portal/backup'] },
     }));
@@ -642,9 +668,7 @@ describe('provider-runtime-sync config delivery', () => {
       { id: 'codex', authMode: 'oauth_browser', vendorId: 'openai', model: 'openai-codex/gpt-5' },
     ]);
 
-    await syncUpdatedProviderToRuntime(provider, undefined, undefined, {
-      previousFallbackConfig: createProvider({ fallbackModels: ['old'] }),
-    });
+    await applyProviderFallbackEdit(createProvider({ fallbackModels: ['old'] }), provider);
 
     expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('moonshot', 'kimi-k2.6', expect.objectContaining({
       fallbackEdit: {
@@ -658,9 +682,7 @@ describe('provider-runtime-sync config delivery', () => {
   it('applies an explicit clear even when the account preference refers to another provider', async () => {
     mocks.getDefaultProvider.mockResolvedValue('another-service');
     const provider = createProvider({ id: 'custom-12345678', type: 'custom', model: 'alpha', baseUrl: 'https://example.com/v1' });
-    await syncUpdatedProviderToRuntime({ ...provider, fallbackModels: [] }, undefined, undefined, {
-      previousFallbackConfig: { ...provider, fallbackModels: ['beta'] },
-    });
+    await applyProviderFallbackEdit({ ...provider, fallbackModels: ['beta'] }, { ...provider, fallbackModels: [] });
 
     expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('custom-12345678', 'alpha', expect.objectContaining({
       fallbackEdit: { previous: ['custom-12345678/beta'], next: [] },

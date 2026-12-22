@@ -1,12 +1,14 @@
 import type { ProviderConfig } from '../../shared/providers/types';
 import {
   getDefaultProviderAccountId,
+  listProviderAccounts,
   providerConfigToAccount,
   saveProviderAccount,
 } from './provider-store';
 import { getClawXProviderStore } from './store-instance';
+import { isMiniMaxPortal, miniMaxAuthMode } from './minimax-auth';
 
-const PROVIDER_STORE_SCHEMA_VERSION = 2;
+const PROVIDER_STORE_SCHEMA_VERSION = 3;
 
 export async function ensureProviderStoreMigrated(): Promise<void> {
   const store = await getClawXProviderStore();
@@ -41,6 +43,14 @@ export async function ensureProviderStoreMigrated(): Promise<void> {
   // we clear it to prevent stale entries from causing issues.
   if (schemaVersion < 2) {
     store.set('providers', {});
+  }
+
+  // v2 → v3: older imports assigned MiniMax's default device OAuth mode even
+  // to accounts with a stored API key. Keep ambiguous accounts unchanged.
+  for (const account of await listProviderAccounts()) {
+    if (!isMiniMaxPortal(account.vendorId)) continue;
+    const authMode = await miniMaxAuthMode(account.id, account.authMode);
+    if (authMode !== account.authMode) await saveProviderAccount({ ...account, authMode });
   }
 
   store.set('schemaVersion', PROVIDER_STORE_SCHEMA_VERSION);

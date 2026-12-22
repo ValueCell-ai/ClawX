@@ -11,6 +11,7 @@ import { logger } from '../utils/logger';
 import { getProviderService } from './providers/provider-service';
 import { providerAccountToConfig } from './providers/provider-store';
 import {
+  applyProviderFallbackEdit,
   getOpenClawProviderKey,
   syncDefaultProviderToRuntime,
   syncDeletedProviderApiKeyToRuntime,
@@ -260,32 +261,32 @@ async function updateProviderWithKey(payload: ProviderPayload<'updateWithKey'>, 
     // A rejected policy edit must not enter legacy key rollback. OAuth accounts
     // have no previous API key and rollback would remove their provider.
     try {
-      await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager, { previousFallbackConfig: existing });
+      await applyProviderFallbackEdit(existing, nextConfig, apiKey);
     } catch (error) {
       return { success: false, error: String(error) };
     }
   }
 
   try {
-    const ock = getOpenClawProviderKey(nextConfig.type, providerId);
     await providerService._saveProviderInternal(nextConfig);
 
     if (apiKey !== undefined) {
       const trimmedKey = apiKey.trim();
       if (trimmedKey) {
-        await providerService._setProviderApiKeyInternal(providerId, trimmedKey);
-        await syncProviderApiKeyToRuntime(nextConfig.type, providerId, trimmedKey);
-      } else {
-        await providerService._deleteProviderApiKeyInternal(providerId);
-        await removeProviderFromOpenClaw(ock);
+        if (!await providerService._setProviderApiKeyInternal(providerId, trimmedKey)) {
+          throw new Error('Failed to store provider key');
+        }
+      } else if (!await providerService._deleteProviderApiKeyInternal(providerId)) {
+        throw new Error('Failed to clear provider key');
       }
     }
 
-    if (!fallbacksChanged) {
-      await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager);
-    }
+    await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager, { configAlreadyApplied: fallbacksChanged });
     return { success: true };
   } catch (error) {
+    // Once the native chain has changed, legacy rollback would restore a stale
+    // owner (or remove an OAuth provider entirely). Surface the sync failure.
+    if (fallbacksChanged) return { success: false, error: String(error) };
     try {
       await providerService._saveProviderInternal(existing);
       if (previousKey) {
@@ -365,15 +366,16 @@ async function updateAccount(payload: ProviderPayload<'updateAccount'>, gatewayM
     // Confirm the runtime still owns this service's fallback chain before caching
     // the new policy. A rejected edit must remain retryable with the same values.
     if (fallbacksChanged) {
-      await syncUpdatedProviderToRuntime(
-        providerAccountToConfig({ ...existing, ...updates, id: accountId }), apiKey, gatewayManager,
-        { previousFallbackConfig: providerAccountToConfig(existing) },
+      await applyProviderFallbackEdit(
+        providerAccountToConfig(existing),
+        providerAccountToConfig({ ...existing, ...updates, id: accountId }),
+        apiKey,
       );
     }
     const account = await providerService.updateAccount(accountId, updates, apiKey);
-    if (!fallbacksChanged) {
-      await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager);
-    }
+    await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager, {
+      configAlreadyApplied: fallbacksChanged,
+    });
     return { success: true, account };
   } catch (error) {
     return { success: false, error: String(error) };

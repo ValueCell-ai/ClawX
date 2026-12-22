@@ -31,6 +31,7 @@ touchedAreas:
   - shared/host-api/contract.ts
   - shared/i18n/**
   - shared/types/channel.ts
+  - shared/model-id.ts
   - src/App.tsx
   - src/assets/**
   - src/components/channels/**
@@ -134,7 +135,10 @@ requiredTests:
   - tests/unit/main-layout.test.tsx
   - tests/unit/markdown-preview.test.tsx
   - tests/unit/menu.test.ts
+  - tests/unit/model-options.test.ts
   - tests/unit/model-selection-service.test.ts
+  - tests/unit/provider-service-stale-cleanup.test.ts
+  - tests/unit/provider-account-compat.test.ts
   - tests/unit/models-page.test.tsx
   - tests/unit/openclaw-auth.test.ts
   - tests/unit/provider-runtime-sync.test.ts
@@ -285,6 +289,9 @@ layout. The checks below cover the workflows shared by this change.
 - Edit same-service and cross-service fallbacks in provider settings. Preserve
   existing global and assistant chains, explicit empty chains, unknown fields
   and external references through unrelated saves and upgrades.
+- Reject stale fallback edits before changing credentials. Publish the edited
+  service and secret consistently to agent models. Distinguish legacy MiniMax
+  API keys from OAuth and canonicalize the historical OpenAI Codex prefix.
 - Scope usage totals, charts and details to the selected range. Include empty
   dates and proportional bars. Resolve display names without changing recorded
   keys. Keep valid pagination and reading position through chart changes and

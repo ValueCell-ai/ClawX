@@ -24,6 +24,13 @@ describe('model selection ownership in Main', () => {
     expect(mocks.snapshot.mock.invocationCallOrder[0]).toBeLessThan(mocks.setDefault.mock.invocationCallOrder[0]);
     expect(await mocks.account()).toEqual(account);
   });
+  it('accepts canonical choices for a legacy Codex model without a double prefix', async () => {
+    mocks.account.mockResolvedValue({ id: 'codex', vendorId: 'openai', enabled: true, model: 'openai-codex/gpt-5' });
+    mocks.snapshot.mockResolvedValue({ defaultModelRef: 'openai/gpt-5' });
+    await expect(setGlobalDefaultModel({ accountId: 'codex', modelId: 'gpt-5' }))
+      .resolves.toEqual({ success: true, modelRef: 'openai/gpt-5' });
+    expect(mocks.write).toHaveBeenCalledWith('codex', undefined, 'gpt-5');
+  });
   it('never reports success or changes the account preference when runtime did not change', async () => {
     mocks.snapshot.mockResolvedValue({ defaultModelRef: 'old/model' });
     expect((await setGlobalDefaultModel({ accountId: account.id, modelId: 'provider/model-b' })).success).toBe(false);

@@ -12,9 +12,14 @@ const mocks = vi.hoisted(() => ({
   getAliasSourceTypes: vi.fn(),
   getProviderDefinition: vi.fn(),
   getApiKey: vi.fn(),
+  getProviderSecret: vi.fn(),
   hasApiKey: vi.fn(),
   loggerWarn: vi.fn(),
   loggerInfo: vi.fn(),
+}));
+
+vi.mock('@electron/services/secrets/secret-store', () => ({
+  getProviderSecret: mocks.getProviderSecret,
 }));
 
 vi.mock('@electron/services/providers/provider-migration', () => ({
@@ -567,6 +572,29 @@ describe('ProviderService.listAccounts (openclaw.json as sole source of truth)',
     expect(ids).toContain('openrouter-uuid');
     expect(ids).toContain('minimax-portal-cn-uuid');
   });
+
+  it('repairs a previously imported MiniMax API key account without overriding a device login', async () => {
+    mocks.listProviderAccounts.mockResolvedValue([
+      makeAccount({ id: 'minimax-portal', vendorId: 'minimax-portal', authMode: 'oauth_device' }),
+    ]);
+    mocks.getActiveOpenClawProviders.mockResolvedValue(new Set(['minimax-portal']));
+    mocks.getOpenClawProvidersConfig.mockResolvedValue({ providers: { 'minimax-portal': {} } });
+    mocks.getProviderApiKeyFromOpenClaw.mockResolvedValue('native-key');
+    expect((await service.listAccounts())[0].authMode).toBe('api_key');
+    mocks.getProviderSecret.mockResolvedValueOnce({ type: 'oauth' });
+    expect((await service.listAccounts())[0].authMode).toBe('oauth_device');
+  });
+
+  it.each([['MINIMAX_API_KEY', 'api_key'], ['minimax-oauth', 'oauth_device']])(
+    'imports MiniMax authentication from the native credential marker %s',
+    async (apiKey, authMode) => {
+      mocks.listProviderAccounts.mockResolvedValue([]);
+      mocks.getActiveOpenClawProviders.mockResolvedValue(new Set(['minimax-portal']));
+      mocks.getOpenClawProvidersConfig.mockResolvedValue({ providers: { 'minimax-portal': { apiKey } } });
+      mocks.getProviderDefinition.mockReturnValue({ defaultAuthMode: 'oauth_device' });
+      expect((await service.listAccounts())[0].authMode).toBe(authMode);
+    },
+  );
 
   it('seeds a MiniMax CN account when minimax-portal baseUrl points at the CN endpoint', async () => {
     mocks.listProviderAccounts.mockResolvedValue([]);

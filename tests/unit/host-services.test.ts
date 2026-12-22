@@ -42,6 +42,7 @@ const {
   syncDefaultProviderToRuntimeMock,
   syncDeletedProviderToRuntimeMock,
   syncSavedProviderToRuntimeMock,
+  applyProviderFallbackEditMock,
   syncUpdatedProviderToRuntimeMock,
   syncLaunchAtStartupSettingFromStoreMock,
   syncProxyConfigToOpenClawMock,
@@ -125,6 +126,7 @@ const {
   syncDefaultProviderToRuntimeMock: vi.fn(),
   syncDeletedProviderToRuntimeMock: vi.fn(),
   syncSavedProviderToRuntimeMock: vi.fn(),
+  applyProviderFallbackEditMock: vi.fn(),
   syncUpdatedProviderToRuntimeMock: vi.fn(),
   syncLaunchAtStartupSettingFromStoreMock: vi.fn(),
   syncProxyConfigToOpenClawMock: vi.fn(),
@@ -242,6 +244,7 @@ vi.mock('@electron/services/providers/provider-runtime-sync', () => ({
   syncDeletedProviderToRuntime: (...args: unknown[]) => syncDeletedProviderToRuntimeMock(...args),
   syncProviderApiKeyToRuntime: vi.fn(),
   syncSavedProviderToRuntime: (...args: unknown[]) => syncSavedProviderToRuntimeMock(...args),
+  applyProviderFallbackEdit: (...args: unknown[]) => applyProviderFallbackEditMock(...args),
   syncUpdatedProviderToRuntime: (...args: unknown[]) => syncUpdatedProviderToRuntimeMock(...args),
   getOpenClawProviderKey: vi.fn((type: string) => type),
 }));
@@ -555,13 +558,18 @@ describe('host services', () => {
 
     expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: account.id }), undefined, gatewayManager,
-      ...(fallbacksChanged ? [{ previousFallbackConfig: expect.objectContaining({ id: account.id }) }] : []),
+      { configAlreadyApplied: fallbacksChanged },
     );
+    expect(applyProviderFallbackEditMock).toHaveBeenCalledTimes(Number(fallbacksChanged));
+    if (fallbacksChanged) {
+      expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock.updateAccount);
+      expect(providerServiceMock.updateAccount).toHaveBeenCalledBefore(syncUpdatedProviderToRuntimeMock);
+    }
   });
 
   it('keeps the prior account settings when the native fallback owner changed during editing', async () => {
     providerServiceMock.getAccount.mockResolvedValue({ id: 'a', vendorId: 'zai', fallbackModels: ['saved'] });
-    syncUpdatedProviderToRuntimeMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    applyProviderFallbackEditMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
     const { createProvidersApi } = await import('@electron/services/providers-api');
     const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
     await expect(api.updateAccount({ accountId: 'a', updates: { fallbackModels: ['new'] } }))
@@ -572,7 +580,7 @@ describe('host services', () => {
   it('does not run destructive key rollback for a rejected legacy fallback edit', async () => {
     providerServiceMock._getProviderInternal.mockResolvedValue({ id: 'a', type: 'openai' });
     providerServiceMock._getProviderApiKeyInternal.mockResolvedValue(undefined);
-    syncUpdatedProviderToRuntimeMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    applyProviderFallbackEditMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
     const { createProvidersApi } = await import('@electron/services/providers-api');
     const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
     await expect(api.updateWithKey({ providerId: 'a', updates: { fallbackModels: ['new'] } }))
@@ -596,8 +604,13 @@ describe('host services', () => {
 
     expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: provider.id }), undefined, gatewayManager,
-      ...(fallbacksChanged ? [{ previousFallbackConfig: provider }] : []),
+      { configAlreadyApplied: fallbacksChanged },
     );
+    expect(applyProviderFallbackEditMock).toHaveBeenCalledTimes(Number(fallbacksChanged));
+    if (fallbacksChanged) {
+      expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock._saveProviderInternal);
+      expect(providerServiceMock._saveProviderInternal).toHaveBeenCalledBefore(syncUpdatedProviderToRuntimeMock);
+    }
   });
 
   it('validates provider keys using account metadata and caller options', async () => {

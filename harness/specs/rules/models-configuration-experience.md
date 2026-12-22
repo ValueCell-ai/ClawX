@@ -52,6 +52,12 @@ editable fallback controls. Recheck ownership during the native write and retain
 references outside the account's settings. Unrelated service edits and OAuth
 setup preserve both the native primary and the fallback chain. Register OAuth
 models and their authentication protocol without selecting the account.
+
+For MiniMax, prefer the actual credential type over a cached vendor default.
+Keep device OAuth credentials intact when migrating API key accounts. Check
+fallback ownership before persisting an edit. A rejected edit must leave cached
+settings and secrets intact. After acceptance, sync agent model files using the
+saved key and endpoint, even when the same edit also changed fallbacks.
 Keep the bundled OpenClaw implicit chat resolver from selecting the ClawX
 image-only relay, including when that relay was registered before chat services.
 Explicit task model selection retains OpenClaw's strict selection policy.

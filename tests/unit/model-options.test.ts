@@ -57,6 +57,13 @@ const vendors: ProviderVendorInfo[] = [
 ];
 
 describe('model option helpers', () => {
+  it('canonicalizes legacy OpenAI references without rewriting other namespaces', () => {
+    const codex = account({ id: 'codex', vendorId: 'openai', authMode: 'oauth_browser', model: 'openai-codex/gpt-5' });
+    expect(buildConfiguredModelOptions([codex], [], vendors, null)[0]).toMatchObject({
+      modelId: 'gpt-5', modelRef: 'openai/gpt-5',
+    });
+    expect(normalizeModelIdForRuntimeProvider('openai-codex/gpt-5', 'openrouter')).toBe('openai-codex/gpt-5');
+  });
   it('formats model refs using only the text after the provider prefix', () => {
     expect(formatModelRefLabel('openrouter/openai/gpt-5.5')).toBe('openai/gpt-5.5');
     expect(formatModelRefLabel('custom-alpha1234/model-alpha')).toBe('model-alpha');
