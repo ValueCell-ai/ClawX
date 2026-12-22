@@ -34,6 +34,8 @@ absent and explicit values remain user-owned.
 
 For the exact IDs `gpt-6.2-astra` and `gpt-6.3-astra` on OpenAI-compatible routes, ClawX supplies Responses reasoning metadata during provider delivery and startup repair. Preserve explicit effort lists, deployment limits and subscription transports. Skip the legacy Completions default for both models and remove any previously generated `none` or `low` body effort when applying this profile.
 
+Only `custom-enterpri/gpt-6.3-astra` on Responses defaults to the Gateway's session cache key and developer input. Apply a 30-minute lifetime only to existing catalog entries without a retention policy. Preserve explicit overrides during startup and same-endpoint catalog refresh. Creating model references for caching can change legacy allowlists. Keep cache measurement status separate from numeric token counts and do not infer it from historical zeroes.
+
 For `qwen4-max` on supported custom routes on Chat Completions and Responses, replace the legacy non-reasoning fallback with the model's [native effort levels](https://help.aliyun.com/zh/model-studio/qwen4-max). Respect explicit compatibility settings, effort lists and other providers. Map off to `none` and let the Gateway resolve Ultra to `xhigh`.
 
 Supported deployments of DeepSeek V4.1 Flash and its 1017 alias use the native DeepSeek Chat Completions toggle. Project capabilities onto existing model rows during delivery and repair. Other custom routes can declare the DeepSeek wire format explicitly. Preserve alternate protocols and explicit compatibility settings. Keep per-turn thinking choices out of provider defaults and per-account storage.

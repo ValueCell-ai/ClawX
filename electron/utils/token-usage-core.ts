@@ -6,6 +6,7 @@ export interface TokenUsageHistoryEntry {
   provider?: string;
   content?: string;
   usageStatus: 'available' | 'missing' | 'error';
+  cacheReadStatus?: 'available' | 'unavailable';
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -27,6 +28,7 @@ interface TranscriptUsageShape {
   input?: number;
   output?: number;
   total?: number;
+  cacheTelemetry?: { state?: unknown };
   cacheRead?: number;
   cacheWrite?: number;
   promptTokens?: number;
@@ -62,6 +64,7 @@ interface TranscriptUsageShape {
 type UsageRecordStatus = 'available' | 'missing' | 'error';
 
 interface ParsedUsageTokens {
+  cacheReadStatus?: TokenUsageHistoryEntry['cacheReadStatus'];
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -142,6 +145,9 @@ function parseUsageFromShape(usage: unknown): ParsedUsageTokens | undefined {
     'cacheReadTokenCount',
     'cache_read_token_count',
   ]);
+  // Old transcripts normalize both missing and measured reads to zero.
+  // Only an explicit telemetry state can disambiguate those records.
+  const cacheReadStatus = usageShape.cacheTelemetry?.state;
   const cacheWriteTokens = firstUsageNumber(usageShape, [
     'cacheWrite',
     'cache_write',
@@ -188,6 +194,9 @@ function parseUsageFromShape(usage: unknown): ParsedUsageTokens | undefined {
     usageStatus: 'available',
     inputTokens: inputTokens ?? 0,
     outputTokens: outputTokens ?? 0,
+    ...(cacheReadStatus === 'unavailable' || (cacheReadStatus === 'available' && cacheReadTokens !== undefined)
+      ? { cacheReadStatus }
+      : {}),
     cacheReadTokens: cacheReadTokens ?? 0,
     cacheWriteTokens: cacheWriteTokens ?? 0,
     totalTokens,

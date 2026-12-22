@@ -159,6 +159,8 @@ Use the model picker in a conversation to choose a specific model for its next m
 
 For configured OpenAI-compatible providers, ClawX uses the Responses API for `gpt-6.2-astra` and `gpt-6.3-astra` and offers thinking levels from low through max.
 
+For enterprise `gpt-6.3-astra`, ClawX sends a stable prompt cache key per conversation and requests a 30-minute lifetime for existing model entries by default. Explicit cache settings take precedence. Upgrading keeps your model access and chat history. In Models, the chart combines cache reads and writes. New Responses records distinguish a measured zero from a missing read count. Older records keep their original values.
+
 On supported OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
 
 Open **Thinking strength** beside the model picker and drag the slider. Release to apply the level to the conversation. OpenClaw supplies the choices for the selected model and runtime. Choose **Default** to restore automatic selection.

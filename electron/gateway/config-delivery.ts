@@ -275,8 +275,9 @@ async function applyMutator(
   const previous = isRecord(baseline.models) && isRecord(baseline.models.providers) ? baseline.models.providers : {};
   if (isRecord(providers)) {
     for (const [key, provider] of Object.entries(providers)) {
-      if (isRecord(provider) && (provider !== originalProviders[key] || !isDeepStrictEqual(provider, previous[key]))) {
-        applyProviderModelCompatibility(provider, key, config.agents);
+      const replaced = provider !== originalProviders[key];
+      if (isRecord(provider) && (replaced || !isDeepStrictEqual(provider, previous[key]))) {
+        applyProviderModelCompatibility(provider, key, config.agents, replaced ? previous[key] : undefined);
       }
     }
   }

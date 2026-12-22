@@ -149,6 +149,8 @@ concrete model explicitly pins it to the destination conversation.
 Conversation thinking choices use the destination session projection and the configured model catalog for drafts. See [session thinking levels](../tasks/session-thinking-level.md).
 For [GPT-6.2 and GPT-6.3 Astra](../tasks/astra-qwen-thinking.md), new and upgraded OpenAI-compatible providers must expose the same Responses thinking levels without a stale Chat Completions effort overriding the selection. Qwen4-Max on supported custom providers must retain its OpenAI transport and send its selected native effort, including when switching from Ultra to off.
 
+[Enterprise Astra 6.3 prompt caching](../tasks/astra63-prompt-cache.md) must preserve existing grants and explicit overrides across upgrades. Verify the serialized Responses request with the pinned transport, including session isolation and cache opt-out. Missing read counts and explicit zeroes should remain distinguishable in new usage records without rewriting historical totals.
+
 See [Conversation model selection](../../reference/acp-chat.md#conversation-model-selection).
 
 Coordinator-owned OpenClaw config mutations, including model-switch retries after a confirmed publication rollback, and their `config.get`/`config.set` transaction contract are documented in `harness/reference/openclaw-config-delivery.md`.

@@ -74,6 +74,38 @@ describe('parseUsageEntriesFromJsonl', () => {
     ]);
   });
 
+  it.each([
+    { state: 'unavailable', read: 0, status: 'unavailable' },
+    { state: 'available', read: 0, status: 'available' },
+    { state: 'available', read: 48, status: 'available' },
+    { state: undefined, read: 0, status: undefined },
+    { state: undefined, read: 48, status: undefined },
+    { state: 'invalid', read: 0, status: undefined },
+    { state: 'available', read: undefined, status: undefined },
+  ])('preserves cache read evidence and totals for state=$state read=$read', ({ state, read, status }) => {
+    const line = JSON.stringify({
+      type: 'message',
+      timestamp: '2026-02-28T10:00:00.000Z',
+      message: {
+        role: 'assistant',
+        api: 'openai-responses',
+        usage: {
+          input: 80, output: 12, cacheRead: read, cacheWrite: 8,
+          cacheTelemetry: state ? { state } : undefined,
+        },
+      },
+    });
+    const [entry] = parseUsageEntriesFromJsonl(line, { sessionId: 'abc', agentId: 'default' });
+    expect(entry).toMatchObject({
+      usageStatus: 'available',
+      cacheReadTokens: read ?? 0,
+      cacheWriteTokens: 8,
+      totalTokens: 100 + (read ?? 0),
+    });
+    if (status) expect(entry.cacheReadStatus).toBe(status);
+    else expect(entry).not.toHaveProperty('cacheReadStatus');
+  });
+
   it('skips lines without assistant usage', () => {
     const jsonl = [
       JSON.stringify({ type: 'message', timestamp: '2026-02-28T10:00:00.000Z', message: { role: 'assistant' } }),

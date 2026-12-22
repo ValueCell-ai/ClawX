@@ -152,10 +152,41 @@ describe('OpenClaw config delivery coordinator', () => {
       expect(changed).toBe(shouldCommit);
       expect(replacement.models[0]).toMatchObject({ reasoning: true, compat: { thinkingFormat: 'deepseek' } });
       expect(replacement.models[1]).toMatchObject({ reasoning: true, compat: { defaultThinkingLevel: 'high' } });
-      expect(replacement.models[2]).toMatchObject({ reasoning: true, api: 'openai-responses' });
+      expect(replacement.models[2]).toMatchObject({
+        reasoning: true, api: 'openai-responses', compat: { supportsPromptCacheKey: true, supportsInstructions: false },
+      });
+      expect(JSON.parse(raw)).not.toHaveProperty('agents');
       expect(JSON.parse(raw).models.providers[key]).toEqual(replacement);
     }
     expect(gateway.rpc.mock.calls.filter(([name]) => name === 'config.set')).toHaveLength(1);
+  });
+
+  it('preserves enterprise cache opt-outs on catalog replacement without leaking them to a new endpoint', async () => {
+    const key = 'custom-enterpri';
+    const id = 'gpt-6.3-astra';
+    const ref = `${key}/${id}`;
+    const baseUrl = 'https://first.invalid/v1';
+    const overrides = { supportsPromptCacheKey: false, supportsLongCacheRetention: false, supportsInstructions: true };
+    const defaults = { models: { [ref]: { alias: 'Astra' } } };
+    await writeFile(configPath, JSON.stringify({
+      agents: { defaults },
+      models: { providers: { [key]: { baseUrl, api: 'openai-responses', models: [{ id, compat: overrides }] } } },
+    }));
+    for (const endpoint of [baseUrl, 'https://second.invalid/v1']) {
+      const row = { id, compat: { supportsUsageInStreaming: false } };
+      await mutateOpenClawConfig(config => {
+        config.models = { providers: { [key]: { baseUrl: endpoint, api: 'openai-completions', models: [row] } } };
+      });
+      const saved = JSON.parse(await readFile(configPath, 'utf8'));
+      expect(row.compat).toEqual({
+        supportsUsageInStreaming: false,
+        ...(endpoint === baseUrl ? overrides : { supportsPromptCacheKey: true, supportsInstructions: false }),
+      });
+      expect(saved.models.providers[key].models[0]).toEqual(row);
+      expect(saved.agents.defaults.models[ref]).toEqual(endpoint === baseUrl
+        ? { alias: 'Astra' }
+        : { alias: 'Astra', params: { cacheRetention: 'long' } });
+    }
   });
 
   it('reads the running Gateway snapshot instead of a stale local file', async () => {

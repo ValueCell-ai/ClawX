@@ -901,6 +901,7 @@ export type UsageHistoryEntry = {
   provider?: string;
   content?: string;
   usageStatus?: 'available' | 'missing' | 'error';
+  cacheReadStatus?: 'available' | 'unavailable';
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;

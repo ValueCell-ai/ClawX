@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { completeSetup, expect, test } from './fixtures/electron';
+import { completeSetup, expect, installIpcMocks, test } from './fixtures/electron';
 
 const TEST_AGENT_ID = 'agent';
 const ZERO_TOKEN_SESSION_ID = 'agent-session-zero-token';
@@ -141,22 +141,45 @@ test.describe('ClawX token usage history', () => {
     expect(nonzeroEntry?.provider).toBe('kimi');
   });
 
-  // TODO: This test needs a reliable way to inject mocked gateway status into
-  // the renderer's Zustand store in CI (where no real OpenClaw runtime exists).
-  // The IPC mock + page.reload approach fails because the reload
-  // re-triggers setup flow. Skipping until we add an E2E-aware store hook.
-  test.skip('hides gateway internal usage rows from the usage list overview', async ({ page, homeDir }) => {
+  test('distinguishes unreported cache reads from measured zero and hides internal rows', async ({
+    electronApp, page, homeDir,
+  }) => {
     await seedTokenUsageTranscripts(homeDir);
+    const sessionDir = join(homeDir, '.openclaw', 'agents', TEST_AGENT_ID, 'sessions');
+    for (const [session, state, cacheRead] of [
+      ['unreported', 'unavailable', 0],
+      ['measured-zero', 'available', 0],
+      ['cache-hit', 'available', 48],
+    ] as const) {
+      await writeFile(join(sessionDir, `${session}.jsonl`), JSON.stringify({
+        type: 'message',
+        timestamp: new Date().toISOString(),
+        message: {
+          role: 'assistant', model: 'gpt-6.3-astra', api: 'openai-responses',
+          usage: { input: 80, output: 12, cacheRead, cacheWrite: 8, cacheTelemetry: { state } },
+        },
+      }));
+    }
     await completeSetup(page);
-    await validateUsageHistory(page);
-
     await page.getByTestId('sidebar-nav-models').click();
     await expect(page.getByTestId('models-page')).toBeVisible();
 
-    const usageEntryRows = page.getByTestId('token-usage-entry');
-    await expect.poll(async () => await usageEntryRows.count()).toBe(2);
+    // Drive the normal renderer subscription while reading the real test transcripts.
+    const gatewayStatus = { state: 'running', port: 18789, gatewayReady: true, pid: 12345, connectedAt: Date.now() };
+    await installIpcMocks(electronApp, { gatewayStatus });
+    await electronApp.evaluate(({ BrowserWindow }, status) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('gateway:status-changed', status);
+    }, gatewayStatus);
 
-    await expect(page.locator('[data-testid="token-usage-entry"]', { hasText: GATEWAY_INJECTED_SESSION_ID })).toHaveCount(0);
-    await expect(page.locator('[data-testid="token-usage-entry"]', { hasText: DELIVERY_MIRROR_SESSION_ID })).toHaveCount(0);
+    const rows = page.getByTestId('token-usage-entry');
+    const row = (session: string) => rows.filter({ hasText: session });
+    await expect(rows).toHaveCount(5);
+    await expect(row('unreported')).toContainText('Cache reads not reported');
+    await expect(row('unreported')).toContainText('Cache write 8');
+    await expect(row('measured-zero')).toContainText('Cache read 0');
+    await expect(row('cache-hit')).toContainText('Cache read 48');
+    await expect(row(ZERO_TOKEN_SESSION_ID)).not.toContainText('Cache read');
+    await expect(row(GATEWAY_INJECTED_SESSION_ID)).toHaveCount(0);
+    await expect(row(DELIVERY_MIRROR_SESSION_ID)).toHaveCount(0);
   });
 });

@@ -517,7 +517,9 @@ export function Models() {
                                   value: formatTokenCount(entry.outputTokens),
                                 })}
                               </span>
-                              {entry.cacheReadTokens > 0 && (
+                              {entry.cacheReadStatus === 'unavailable' ? (
+                                <span>{t('dashboard:recentTokenHistory.cacheReadUnavailable')}</span>
+                              ) : (entry.cacheReadTokens > 0 || entry.cacheReadStatus === 'available') && (
                                 <span className="flex items-center gap-1.5">
                                   <div className="w-2 h-2 rounded-full bg-usage-cache"></div>
                                   {t('dashboard:recentTokenHistory.cacheRead', {

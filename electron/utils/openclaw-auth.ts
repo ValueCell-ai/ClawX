@@ -28,7 +28,7 @@ import {
   isOAuthProviderType,
   isOpenClawOAuthPluginProviderKey,
 } from './provider-keys';
-import { applyProviderModelCompatibility, isAstraResponsesModel } from '../shared/providers/model-compat';
+import { applyProviderModelCompatibility, isAstraResponsesModel, mergeAgentAstraCacheFlags } from '../shared/providers/model-compat';
 import { normalizePiAiModelCost, type PiAiModelCostRates } from '../shared/pi-ai-model-cost';
 import {
   mutateOpenClawConfig,
@@ -3242,9 +3242,11 @@ async function updateModelsJsonProviderEntriesForAgents(
       ? (existing.models as Array<Record<string, unknown>>)
       : [];
 
+    const endpointChanged = entry.baseUrl !== undefined && existing.baseUrl !== undefined && entry.baseUrl !== existing.baseUrl;
     const mergedModels = (entry.models ?? []).map((m) => {
       const prev = existingModels.find((e) => e.id === m.id);
       const base = prev ? { ...prev, id: m.id, name: m.name } : { ...m };
+      if (prev) mergeAgentAstraCacheFlags(providerType, base, m, entry.api ?? existing.api, endpointChanged);
       return {
         ...base,
         input: base.input ?? m.input ?? inferCustomModelInputModalities(m.id),

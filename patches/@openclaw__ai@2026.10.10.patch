@@ -1,0 +1,29 @@
+diff --git a/dist/diagnostics-Cv7cW3pS.mjs b/dist/diagnostics-Cv7cW3pS.mjs
+--- a/dist/diagnostics-Cv7cW3pS.mjs
++++ b/dist/diagnostics-Cv7cW3pS.mjs
+@@ -111,7 +111,8 @@
+ */
+ function mapResponsesTerminalUsage(usage) {
+ 	if (!usage) return;
+-	const cacheRead = readCount(usage.input_tokens_details?.cached_tokens);
++	const reportedRead = asNonNegativeFiniteNumber(usage.input_tokens_details?.cached_tokens);
++	const cacheRead = reportedRead ?? 0;
+ 	const cacheWrite = readCount(usage.input_tokens_details?.cache_write_tokens);
+ 	const input = Math.max(0, readCount(usage.input_tokens) - cacheRead - cacheWrite);
+ 	const output = readCount(usage.output_tokens);
+@@ -120,11 +121,15 @@
+ 	const reportedInput = asNonNegativeFiniteNumber(usage.input_tokens);
+ 	const reportedOutput = asNonNegativeFiniteNumber(usage.output_tokens);
+ 	const reportedTotal = asNonNegativeFiniteNumber(usage.total_tokens);
++	// Keep the numeric buckets for older readers. Only trust coherent read counts.
++	const cacheTelemetry = reportedRead === void 0 ? { state: "unavailable" }
++		: reportedInput === void 0 || cacheRead + cacheWrite <= reportedInput ? { state: "available" } : void 0;
+ 	return {
+ 		input,
+ 		output,
+ 		cacheRead,
+ 		cacheWrite,
++		...cacheTelemetry ? { cacheTelemetry } : {},
+ 		contextUsage: reportedInput !== void 0 && (reportedOutput !== void 0 || reportedTotal !== void 0 && reportedTotal >= reportedInput) && cacheRead + cacheWrite <= reportedInput ? {
+ 			state: "available",
+ 			promptTokens: reportedInput,

@@ -1913,6 +1913,71 @@ describe('syncProviderConfigToOpenClaw', () => {
     expect(updated.agents).not.toHaveProperty(['defaults', 'models', ref, 'params', 'extra_body', 'reasoning_effort']);
   });
 
+  it('upgrades existing enterprise Astra cache settings in place without changing model access', async () => {
+    const { sanitizeOpenClawConfig } = await import('@electron/utils/openclaw-auth');
+    const key = 'custom-enterpri';
+    const id = 'gpt-6.3-astra';
+    const ref = `${key}/${id}`;
+    const row = { id, api: 'openai-responses', reasoning: true, contextWindow: 99000, compat: { supportsUsageInStreaming: false } };
+    const provider = { api: 'openai-completions', baseUrl: 'https://router.invalid/v1', models: [row] };
+    const defaults = {
+      model: { primary: ref },
+      models: {
+        [ref]: { alias: 'Astra', params: { extra_body: { reasoning_effort: 'low', keep: true } } },
+        'other/model': { alias: 'Other' },
+      },
+    };
+    await writeOpenClawJson({ models: { providers: { [key]: provider } }, agents: { defaults } });
+    await sanitizeOpenClawConfig();
+    const migrated = await readOpenClawJson();
+    expect(migrated).toMatchObject({
+      models: { providers: { [key]: { models: [{
+        ...row, compat: { ...row.compat, supportsPromptCacheKey: true, supportsInstructions: false },
+      }] } } },
+      agents: { defaults: { model: defaults.model } },
+    });
+    expect(migrated).toHaveProperty(['agents', 'defaults', 'models'], {
+      ...defaults.models, [ref]: { alias: 'Astra', params: { cacheRetention: 'long', extra_body: { keep: true } } },
+    });
+    await sanitizeOpenClawConfig();
+    expect(await readOpenClawJson()).toEqual(migrated);
+
+    // On pre-policy installations, adding an entry here could grant the model.
+    const restricted = { 'other/model': { alias: 'Other' } };
+    await writeOpenClawJson({ models: { providers: { [key]: provider } }, agents: { defaults: { models: restricted } } });
+    await sanitizeOpenClawConfig();
+    expect(await readOpenClawJson()).toHaveProperty(['agents', 'defaults', 'models'], restricted);
+  });
+
+  it('updates stale agent Astra cache flags while retaining local metadata and isolating endpoints', async () => {
+    const { updateAgentModelProvider } = await import('@electron/utils/openclaw-auth');
+    const key = 'custom-enterpri';
+    const id = 'gpt-6.3-astra';
+    const baseUrl = 'https://first.invalid/v1';
+    const model = { id, name: 'Astra' };
+    const optOut = { supportsPromptCacheKey: false, supportsLongCacheRetention: false, supportsInstructions: true };
+    await writeOpenClawJson({ agents: { list: [{ id: 'main' }] } });
+    const dir = join(testHome, '.openclaw', 'agents', 'main', 'agent');
+    const file = join(dir, 'models.json');
+    await mkdir(dir, { recursive: true });
+    const legacy = { ...model, contextWindow: 99000, compat: { supportsUsageInStreaming: false } };
+    await writeFile(file, JSON.stringify({ providers: { [key]: { baseUrl, api: 'openai-completions', models: [legacy] } } }));
+
+    for (const [endpoint, row] of [
+      [baseUrl, { ...model, compat: optOut }],
+      [baseUrl, model],
+      ['https://second.invalid/v1', model],
+    ] as const) {
+      await updateAgentModelProvider(key, { baseUrl: endpoint, api: 'openai-completions', models: [row] });
+      const [saved] = JSON.parse(await readFile(file, 'utf8')).providers[key].models;
+      expect(saved.contextWindow).toBe(legacy.contextWindow);
+      expect(saved.compat).toEqual({
+        ...legacy.compat,
+        ...(endpoint === baseUrl ? optOut : { supportsPromptCacheKey: true, supportsInstructions: false }),
+      });
+    }
+  });
+
   it('repairs legacy enterprise DeepSeek rows and isolates the next login using the same provider key', async () => {
     const { createRequire } = await import('node:module');
     const { mutateOpenClawConfig } = await import('@electron/gateway/config-delivery');

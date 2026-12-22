@@ -1,18 +1,6 @@
-export type UsageHistoryEntry = {
-  timestamp: string;
-  sessionId: string;
-  agentId: string;
-  model?: string;
-  provider?: string;
-  content?: string;
-  usageStatus?: 'available' | 'missing' | 'error';
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  totalTokens: number;
-  costUsd?: number;
-};
+import type { UsageHistoryEntry } from '@/lib/host-api';
+
+export type { UsageHistoryEntry };
 
 export type UsageWindow = '7d' | '30d' | 'all';
 export type UsageGroupBy = 'model' | 'day';
