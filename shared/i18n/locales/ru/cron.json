@@ -71,6 +71,7 @@
         "cronPlaceholder": "Cron-выражение (напр., 0 9 * * *)",
         "deliveryTitle": "Доставка",
         "deliveryModeNone": "Только ClawX",
+        "deliveryModeWebhook": "Внешний вебхук",
         "deliveryModeAnnounce": "Мессенджер",
         "deliveryChannel": "Канал",
         "channelUnsupportedTag": "Не поддерживается",

@@ -71,6 +71,7 @@
         "cronPlaceholder": "Cron式（例：0 9 * * *）",
         "deliveryTitle": "結果の送信先",
         "deliveryModeNone": "ClawX のみ",
+        "deliveryModeWebhook": "外部 Webhook",
         "deliveryModeAnnounce": "メッセージアプリ",
         "deliveryChannel": "チャンネル",
         "channelUnsupportedTag": "未対応",

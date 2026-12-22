@@ -71,6 +71,7 @@
         "cronPlaceholder": "Cron expression (e.g., 0 9 * * *)",
         "deliveryTitle": "Delivery",
         "deliveryModeNone": "ClawX only",
+        "deliveryModeWebhook": "External webhook",
         "deliveryModeAnnounce": "Messaging app",
         "deliveryChannel": "Channel",
         "channelUnsupportedTag": "Unsupported",

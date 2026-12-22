@@ -199,6 +199,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   const [selectedAgentId, setSelectedAgentId] = useState(job?.agentId || useChatStore.getState().currentAgentId);
   const [scheduleForm, setScheduleForm] = useState<ScheduleFormState>(() => parseScheduleToForm(job));
   const [enabled, setEnabled] = useState(job?.enabled ?? true);
+  const webhook = job?.delivery?.mode === 'webhook';
   const [deliveryMode, setDeliveryMode] = useState<'none' | 'announce'>(
     job?.delivery?.mode === 'announce' ? 'announce' : 'none',
   );
@@ -442,8 +443,9 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
 
     setSaving(true);
     try {
-      const finalDelivery =
-        deliveryMode === 'announce'
+      const finalDelivery = webhook
+        ? undefined
+        : deliveryMode === 'announce'
           ? {
               mode: 'announce' as const,
               channel: effectiveDeliveryChannel.trim(),
@@ -452,7 +454,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             }
           : { mode: 'none' as const };
 
-      if (finalDelivery.mode === 'announce') {
+      if (finalDelivery?.mode === 'announce') {
         if (!finalDelivery.channel) {
           toast.error(t('toast.channelRequired'));
           return;
@@ -471,7 +473,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
         name: name.trim(),
         message: message.trim(),
         schedule: finalSchedule,
-        delivery: finalDelivery,
+        ...(finalDelivery ? { delivery: finalDelivery } : {}),
         enabled,
         agentId: selectedAgentId,
       });
@@ -791,24 +793,28 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             {/* Delivery */}
             <div ref={deliveryRef} className="scroll-my-5 space-y-3">
               <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
-              <div className={cronSegmentTrackClass}>
-                {(['none', 'announce'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={deliveryMode === mode}
-                    onClick={() => {
-                      revealDelivery.current = mode === 'announce' && deliveryMode !== mode;
-                      setDeliveryMode(mode);
-                    }}
-                    className={cronSegmentClass}
-                  >
-                    {t(mode === 'none' ? 'dialog.deliveryModeNone' : 'dialog.deliveryModeAnnounce')}
-                  </button>
-                ))}
-              </div>
+              {webhook ? (
+                <p className="text-sm">{t('dialog.deliveryModeWebhook')}</p>
+              ) : (
+                <div className={cronSegmentTrackClass}>
+                  {(['none', 'announce'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={deliveryMode === mode}
+                      onClick={() => {
+                        revealDelivery.current = mode === 'announce' && deliveryMode !== mode;
+                        setDeliveryMode(mode);
+                      }}
+                      className={cronSegmentClass}
+                    >
+                      {t(mode === 'none' ? 'dialog.deliveryModeNone' : 'dialog.deliveryModeAnnounce')}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              {deliveryMode === 'announce' && (
+              {!webhook && deliveryMode === 'announce' && (
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="delivery-channel" className="text-sm font-medium">

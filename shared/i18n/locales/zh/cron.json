@@ -71,6 +71,7 @@
         "cronPlaceholder": "Cron 表达式 (例如：0 9 * * *)",
         "deliveryTitle": "结果投递",
         "deliveryModeNone": "仅 ClawX",
+        "deliveryModeWebhook": "外部 Webhook",
         "deliveryModeAnnounce": "消息遥控",
         "deliveryChannel": "通道",
         "channelUnsupportedTag": "暂不支持",

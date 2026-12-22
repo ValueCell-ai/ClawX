@@ -8,6 +8,7 @@ export function channelName(id: string, t: TFunction<'cron'>): string {
 
 export function deliveryDestination(job: CronJob, t: TFunction<'cron'>): string {
   const delivery = job.delivery;
+  if (delivery?.mode === 'webhook') return t('dialog.deliveryModeWebhook');
   if (delivery?.mode !== 'announce') return '';
   const channel = delivery.channel ? channelName(delivery.channel, t) : t('dialog.deliveryModeAnnounce');
   return delivery.to ? `${channel} · ${delivery.to}` : channel;

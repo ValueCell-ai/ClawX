@@ -429,7 +429,8 @@ function buildCronUpdatePatch(input: Record<string, unknown>): Record<string, un
     patch.payload = { kind: 'agentTurn', message: patch.message };
     delete patch.message;
   }
-  if ('delivery' in patch) patch.delivery = normalizeCronDeliveryPatch(patch.delivery);
+  if (isRecord(patch.delivery) && patch.delivery.mode === 'webhook') delete patch.delivery;
+  else if ('delivery' in patch) patch.delivery = normalizeCronDeliveryPatch(patch.delivery);
   if ('agentId' in patch) {
     patch.agentId = typeof patch.agentId === 'string' && patch.agentId.trim() ? patch.agentId.trim() : 'main';
   }
@@ -438,7 +439,8 @@ function buildCronUpdatePatch(input: Record<string, unknown>): Record<string, un
 
 function transformCronJob(job: GatewayCronJob): CronJob {
   const message = job.payload?.message || job.payload?.text || '';
-  const gatewayDelivery = normalizeCronDelivery(job.delivery);
+  const webhook = job.delivery?.mode === 'webhook';
+  const gatewayDelivery = normalizeCronDelivery(webhook ? undefined : job.delivery);
   const channelType = gatewayDelivery.channel ? toUiChannelType(gatewayDelivery.channel) : undefined;
   const delivery = channelType ? { ...gatewayDelivery, channel: channelType } : gatewayDelivery;
   const target = channelType
@@ -453,7 +455,9 @@ function transformCronJob(job: GatewayCronJob): CronJob {
     ? {
       time: new Date(job.state.lastRunAtMs).toISOString(),
       success: job.state.lastStatus === 'ok',
-      error: job.state.lastError,
+      error: webhook && job.delivery?.to
+        ? job.state.lastError?.replaceAll(job.delivery.to, '[Webhook]')
+        : job.state.lastError,
       duration: job.state.lastDurationMs,
     }
     : undefined;
@@ -465,7 +469,7 @@ function transformCronJob(job: GatewayCronJob): CronJob {
     name: job.name,
     message,
     schedule: normalizeCronSchedule(job.schedule),
-    delivery,
+    delivery: webhook ? { mode: 'webhook' } : delivery,
     target,
     enabled: job.enabled,
     createdAt: new Date(job.createdAtMs).toISOString(),
@@ -661,10 +665,12 @@ export function createCronApi({ gatewayManager }: { gatewayManager: GatewayManag
     delete: async (payload) => gatewayManager.rpc('cron.remove', { id: getId(payload) }),
     toggle: async (payload) => {
       const body = payload;
-      return gatewayManager.rpc('cron.update', {
+      // cron.update returns the native job, including any private delivery URL.
+      await gatewayManager.rpc('cron.update', {
         id: getId(body),
         patch: { enabled: body.enabled === true },
       });
+      return { success: true };
     },
     trigger: async (payload) => gatewayManager.rpc('cron.run', { id: getId(payload), mode: 'force' }),
     sessionHistory: async (payload) => {

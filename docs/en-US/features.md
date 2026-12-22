@@ -60,6 +60,8 @@ To connect WeChat, scan the QR code using Tencent’s bundled WeChat plugin. Sen
 
 Keep the computer awake and the local service running. **Run Now** asks you to confirm the task and destination. A one-off run won’t resume a paused schedule.
 
+For tasks configured in OpenClaw to deliver results by webhook, ClawX shows “External webhook”. Editing the task keeps the destination. Change the URL in OpenClaw.
+
 To send results to a messaging app, select the channel, sending account, and destination in the task form. ClawX finds recipients in the app directory or existing conversations. To reuse a skill, type `/` in the task instructions and choose a skill available to the selected assistant.
 
 The schedule picker is split into **Recurring** and **Once** tabs. Recurring offers Hourly, Daily, Weekdays, Weekly, and Custom raw cron frequencies with inline time and weekday controls. Once runs the task a single time at a chosen date, with the weekday shown, and time. One-time tasks must be scheduled for a future moment and are automatically removed by the runtime once they finish.

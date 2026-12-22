@@ -51,7 +51,8 @@ export interface CronJob {
   name: string;
   message: string;
   schedule: string | CronSchedule;
-  delivery?: CronJobDelivery;
+  /** OpenClaw owns webhook destinations. They are read-only and never sent to the renderer. */
+  delivery?: CronJobDelivery | { mode: 'webhook'; channel?: never; to?: never; accountId?: never };
   target?: CronJobTarget;
   enabled: boolean;
   createdAt: string;

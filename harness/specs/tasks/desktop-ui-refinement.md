@@ -31,6 +31,7 @@ touchedAreas:
   - shared/host-api/contract.ts
   - shared/i18n/**
   - shared/types/channel.ts
+  - shared/types/cron.ts
   - shared/model-id.ts
   - src/App.tsx
   - src/assets/**
@@ -113,6 +114,8 @@ requiredTests:
   - tests/unit/channels-page.test.tsx
   - tests/unit/chat-acp-page.test.tsx
   - tests/unit/chat-input.test.tsx
+  - tests/unit/cron-schedule.test.ts
+  - tests/unit/cron-webhook.test.tsx
   - tests/unit/chat-load-sessions-startup.test.ts
   - tests/unit/chat-store-session-label-fetch.test.ts
   - tests/unit/clipboard-file-paths.test.ts
@@ -344,6 +347,8 @@ layout. The checks below cover the workflows shared by this change.
   time picker scrolling, assistant choice, skill insertion and delivery targets.
   Keep the instruction editor usable when zoomed or in narrow windows.
   Preserve identifiers and distinguish empty selections from real options.
+  Identify externally configured webhook delivery without exposing its URL.
+  Preserve it on edit and warn before running. Do not offer webhook setup.
 - Show Computer Use enablement, runtime and permissions independently. Require
   explicit permission requests. Offer retry for startup failure or unexpected exit.
   Ignore stale polling results and clean up listeners on unmount.

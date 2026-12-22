@@ -140,6 +140,11 @@ Gateway `cron` completion notifications reconcile task state and force a fresh
 session catalog read so new internal results appear in the sidebar. See
 [scheduled-task result discovery](../tasks/fix-cron-result-discovery.md).
 
+Keep existing OpenClaw webhook deliveries read-only in ClawX. Expose the
+delivery mode without its private URL and omit `delivery` from edits so
+OpenClaw preserves its destination. A manual run must identify the external
+delivery before confirmation.
+
 Scheduled external delivery discovers recipients from account-scoped persisted
 session metadata, including OpenClaw's canonical nested delivery state after a
 SQLite migration. It must preserve opaque recipient IDs and must not revive
