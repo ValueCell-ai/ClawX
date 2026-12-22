@@ -1,10 +1,33 @@
 ---
 id: fix-agent-deletion-session-catalog
-title: Reconcile chat sessions after agent deletion
+title: Delegate assistant lifecycle to OpenClaw and reconcile native changes
 scenario: gateway-backend-communication
 taskType: runtime-bridge
-intent: Prevent deleted agents from leaving sidebar conversations that can neither load nor be removed, while making the destructive confirmation explicit about permanent chat-history deletion.
+intent: Use a ready OpenClaw Gateway as the only lifecycle writer. Preserve user files and messaging accounts on retirement, including failed and interrupted operations.
 touchedAreas:
+  - harness/specs/tasks/fix-agent-startup-admission-race.md
+  - harness/specs/tasks/use-openclaw-native-config-delivery.md
+  - src/pages/Agents/AgentFilesPanel.tsx
+  - tests/e2e/agent-creation-upgrade.spec.ts
+  - tests/e2e/agents-workspace-experience.spec.ts
+  - tests/e2e/management-page-style.spec.ts
+  - tests/unit/agents-page.test.tsx
+  - tests/unit/agent-gateway-lifecycle.test.ts
+  - AGENTS.md
+  - harness/specs/rules/assistant-workspace-identity.md
+  - harness/specs/rules/openclaw-config-delivery.md
+  - harness/reference/openclaw-config-delivery.md
+  - harness/specs/tasks/desktop-ui-refinement.md
+  - electron/gateway/config-delivery.ts
+  - electron/utils/channel-config.ts
+  - tests/unit/gateway-config-delivery.test.ts
+  - src/pages/Agents/AgentDetails.tsx
+  - src/pages/Agents/CreateAgentDialog.tsx
+  - tests/unit/channel-config.test.ts
+  - docs/zh-CN/features.md
+  - docs/en-US/features.md
+  - docs/ja-JP/features.md
+  - docs/ru-RU/features.md
   - README.md
   - README.zh-CN.md
   - README.ja-JP.md
@@ -48,12 +71,14 @@ touchedAreas:
   - tests/e2e/chat-acp-inline-timeline.spec.ts
   - tests/e2e/chat-workspace-context.spec.ts
 expectedUserBehavior:
-  - Deleting a non-default agent requires confirmation that the agent, managed workspace, and all associated chat history will be permanently deleted and cannot be recovered.
+  - Create and retire assistants through native Gateway operations only. No roster writes on offline, rejected or ambiguous requests. Use fresh identities without adopting retained files.
+  - Preserve explicit fallback policies and support copying initial instructions without copying credentials, memory or history.
+  - Confirm removal of the assistant, conversations, associated schedules and routing. Preserve files, workspace preferences, channel accounts and secrets.
+  - Native recovery owns incomplete cleanup. Reconcile the authoritative roster even when an RPC failed after commit. Never retry a destructive command automatically.
   - After Main confirms deletion, every renderer session whose canonical key belongs to that agent disappears immediately without waiting for a Gateway restart or another sessions.list request.
   - If the deleted agent owns the selected conversation, Chat selects a safe surviving conversation, preferring the main agent, or creates a main-agent local placeholder when no safe conversation remains.
   - Renderer-only labels, activity, composer drafts, pending catalog state, label hydration state, and persisted attention for removed sessions are cleared.
   - The deleted Agent ID remains an in-memory session-catalog tombstone so delayed `sessions.changed` events, buffered events, and stale `sessions.list` rows cannot recreate orphan conversations.
-  - When Main confirms that it removed the Agent's ClawX-managed workspace directory, Renderer also removes that path from the persisted recent-workspace menu and custom workspace labels, resetting the global new-chat workspace when it targeted the removed path.
   - On Chat startup, unavailable recent workspaces that are no longer referenced by the current selection, an Agent, or a conversation are pruned, so metadata left by deletions from older ClawX versions does not remain in the new-chat menu.
   - Unmanaged workspace paths that still exist, are selected, or remain referenced by an Agent or conversation stay available in the recent-workspace menu.
   - An authoritative Agent snapshot containing a recreated Agent ID clears its tombstone so new conversations for that Agent can appear normally.
@@ -67,6 +92,8 @@ requiredProfiles:
   - comms
   - e2e
 requiredRules:
+  - assistant-workspace-identity
+  - openclaw-config-delivery
   - renderer-main-boundary
   - backend-communication-boundary
   - api-client-transport-policy
@@ -77,19 +104,19 @@ requiredRules:
   - docs-sync
 requiredTests:
   - pnpm harness validate --spec harness/specs/tasks/fix-agent-deletion-session-catalog.md
-  - pnpm exec vitest run tests/unit/chat-session-management.test.ts tests/unit/chat-store-session-label-fetch.test.ts tests/unit/chat-load-sessions-startup.test.ts tests/unit/workspace-context.test.ts tests/unit/session-buckets.test.ts tests/unit/gateway-events.test.ts tests/unit/agents-store.test.ts tests/unit/agent-config.test.ts tests/unit/host-services.test.ts tests/unit/settings-store.test.ts tests/unit/i18n-locale-parity.test.ts
-  - pnpm exec playwright test tests/e2e/agent-deletion.spec.ts tests/e2e/chat-acp-inline-timeline.spec.ts tests/e2e/chat-workspace-context.spec.ts
+  - CLAWX_TEST_AGENT_GATEWAY=1 pnpm exec vitest run tests/unit/agent-gateway-lifecycle.test.ts
+  - pnpm exec vitest run tests/unit/agents-page.test.tsx tests/unit/gateway-config-delivery.test.ts tests/unit/channel-config.test.ts tests/unit/chat-session-management.test.ts tests/unit/chat-store-session-label-fetch.test.ts tests/unit/chat-load-sessions-startup.test.ts tests/unit/workspace-context.test.ts tests/unit/session-buckets.test.ts tests/unit/gateway-events.test.ts tests/unit/agents-store.test.ts tests/unit/agent-config.test.ts tests/unit/host-services.test.ts tests/unit/settings-store.test.ts tests/unit/i18n-locale-parity.test.ts
+  - pnpm exec playwright test tests/e2e/agent-creation-upgrade.spec.ts tests/e2e/agents-workspace-experience.spec.ts tests/e2e/management-page-style.spec.ts tests/e2e/agent-deletion.spec.ts tests/e2e/chat-acp-inline-timeline.spec.ts tests/e2e/chat-workspace-context.spec.ts
   - pnpm run typecheck
   - pnpm run build:vite
   - pnpm run comms:replay
   - pnpm run comms:compare
 acceptance:
-  - Agent deletion remains Main-authoritative and Renderer calls it only through the typed host API.
-  - Renderer forgets an agent's sessions only after the host agent deletion succeeds; a failed deletion preserves the existing chat catalog.
+  - OpenClaw is the single source of truth for assistant lifecycle and Renderer calls it only through the typed host API.
+  - Forget sessions only after native confirmation or a fresh authoritative roster confirms removal. A rejected deletion keeps the live chat catalog.
   - Session ownership is matched by the exact canonical prefix `agent:<agentId>:` so similarly named agents are not affected.
   - Selection repair never creates a placeholder for the agent that was just deleted.
   - Session rows and events matching a deleted Agent tombstone are rejected across live, buffered, fallback, and list-publication paths until an authoritative Agent snapshot contains that ID again.
-  - The typed Agent-delete result identifies a workspace only after Main successfully removes a managed workspace; Renderer uses that authoritative signal to forget matching recent-workspace and label metadata without turning a later settings-persistence failure into a false Agent-deletion failure.
   - Chat verifies unreferenced historical recent-workspace entries through the Main-owned workspace resolver and removes only confirmed unavailable paths; current, Agent-owned, session-owned, and canonical default paths are excluded.
   - Confirmed Agent mutations advance the authoritative snapshot generation; list responses and errors from an older generation are ignored without changing Agent state, tombstones, loading, or errors.
   - Non-default `agent:<id>:main` sessions receive the same bounded, sanitized first-prompt title and summary hydration as other conversations, while `agent:main:main` retains its special default-main behavior.
@@ -101,4 +128,4 @@ docs:
   required: true
 ---
 
-This task references `gateway-backend-communication` because the fix spans the typed agents host operation, Main-owned on-disk session deletion semantics, and Renderer chat-catalog reconciliation. It also extends the existing hard-delete contract: deleting a session that is already absent is an idempotent success, while unsafe or unreadable state remains an actionable failure.
+This task covers `gateway-backend-communication` from the typed Host API through the native Gateway to the Renderer chat catalog. Follow the [assistant lifecycle decisions](../../reference/openclaw-config-delivery.md#assistant-lifecycle) for ownership and recovery. OpenClaw handles assistant retirement. Main's separate hard-delete contract applies when the user deletes an individual conversation. An already absent session is an idempotent success there, while unsafe or unreadable state remains an actionable failure.

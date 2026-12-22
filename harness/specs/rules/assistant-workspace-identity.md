@@ -5,6 +5,8 @@ type: ai-coding-rule
 appliesTo:
   - chat-workspace-and-navigation
   - gateway-backend-communication
+references:
+  - harness/reference/openclaw-config-delivery.md
 ---
 
 Configured agents are persistent assistant identities. Keep session tasks and temporary
@@ -15,14 +17,18 @@ remain scoped to their session and transfer with a preserved draft; in-flight st
 must finish in the retained draft even if its original input unmounts. Derive activity
 only from real session data.
 
-Work style lives in SOUL.md and operating rules in AGENTS.md. Read and write through
-the existing Host API file authority, honor read-only/error states, and preserve full
-native file content when editing. Do not invent a separate role/profile database.
-Creation instructions seed only the newly provisioned workspace and participate in
-the existing provisioning rollback. Reject known instruction conflicts before
-publishing the roster. On provisioning failure, use the same serialized deletion
-path as explicit removal. Recheck the entry and its ownership first. Keep the
-files if the entry changed or deletion was not confirmed.
+Work style lives in SOUL.md and operating rules in AGENTS.md. Preview through the
+shared Workspace reader. Save SOUL.md through the typed `agents.saveInstructions`
+Host API and native `agents.files.*` operations. Preserve full content, respect
+read-only states and surface conflicts without overwriting concurrent changes.
+
+OpenClaw is the single source of truth for [assistant lifecycle](../../reference/openclaw-config-delivery.md#assistant-lifecycle). Route creation,
+identity edits and retirement through serialized Gateway operations in Main.
+Never create or remove entries by rewriting the roster. Require readiness for
+writes, even when a file snapshot can be displayed offline. Use fresh identities
+for new assistants so a repeated name cannot adopt old instructions or secrets.
+Only seed new workspaces through native document operations with conflict guards.
+If initialization fails after creation, report partial success and keep the assistant.
 A copy of initial settings is not live inheritance
 of the workspace, conversation history or durable memory.
 
@@ -30,11 +36,10 @@ Embed the shared Workspace reader beside the file tree in assistant details.
 Reuse service configuration's SplitPanelLayout rather than adding a drawer,
 another modal or a second file reader.
 
-Deletion of a live Agent uses the Main coordinator's native `agents.delete`
-lifecycle operation, with `deleteFiles: false` so ClawX can retain unmanaged and
-shared workspaces. Never remove a live roster entry through config.set or bypass
-a rejected native deletion with file writes. Keep main and shared-data-owner
-protections and clean files only after native confirmation.
+Always request `agents.delete` with `deleteFiles: false`. Do not infer ownership
+from paths, remove files, delete accounts or replay uncertain operations.
+OpenClaw owns routing, scheduled jobs, history cleanup and recovery. Preserve
+main and shared owners. Reconcile only derived UI state after confirmation.
 Keep one centered settings dialog with model controls in the same layer; expose
 important actions to keyboard users, retain destructive confirmation and use all locales.
 

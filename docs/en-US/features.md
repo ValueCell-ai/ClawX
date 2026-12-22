@@ -34,6 +34,8 @@ When a valid workspace is selected, a new chat inherits it while remaining edita
 
 Each assistant can have its own working instructions, workspace, and default model. Assistants without a model override inherit the OpenClaw default. To edit instructions, open the assistant’s files and select `SOUL.md`. Save it separately from the name and model. The `memory` folder lists daily notes, newest first. Copying initial settings from the main assistant is a one-time operation that excludes its chats and accumulated memory.
 
+Connect to OpenClaw to create, edit or delete assistants. Deleting an assistant removes its conversations, scheduled tasks and message bindings. Workspace files, messaging accounts and credentials are kept. Creating another assistant with the same name gives it a fresh workspace.
+
 ### Files and previews
 
 Dragging a file into chat or selecting it in the file picker gives the assistant a reference to the original. Pasting a file that matches the system clipboard works the same way. Moving, deleting, or changing it affects later reads. Screenshots without a stable path use temporary storage.

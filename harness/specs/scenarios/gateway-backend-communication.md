@@ -81,6 +81,7 @@ conditionalProfiles:
       - Computer Use management wording, opt-in, managed Skill installation or selection, or exec/read image behavior changes
       - Voice dictation microphone permission detection or system-settings guidance changes
 requiredRules:
+  - assistant-workspace-identity
   - openclaw-config-delivery
   - openclaw-upgrade-persistence
   - openclaw-runtime-child-processes
@@ -131,6 +132,8 @@ Main shares one active Python check and repair between Gateway startup and a
 manual request. The read-only host action `uv.status` waits for current work or
 returns the last result, with `null` for no attempt. The renderer may continue
 to chat or model setup without waiting. Existing model accounts remain intact.
+
+For assistant lifecycle changes, follow [assistant workspace identity](../rules/assistant-workspace-identity.md). Validate deletion, recovery and same-name recreation against an isolated Gateway.
 
 Scheduled runs may return a queue acknowledgment before their result exists.
 Gateway `cron` completion notifications reconcile task state and force a fresh

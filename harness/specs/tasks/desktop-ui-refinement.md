@@ -305,19 +305,16 @@ layout. The checks below cover the workflows shared by this change.
 ## Assistants, skills and files
 
 - Create an assistant with its selected model and native instructions. Confirm
-  authentication synchronization and provisioning rollback. Copy initial settings
+  partial initialization leaves the committed assistant available. Copy initial settings
   once without copying history or long-term memory. Save overview edits explicitly
   and preserve unsaved fields on partial failure. Save SOUL.md independently.
 - Keep tabs stable. Browse the full dated memory index in a bounded tree beside
   the shared reader. Load file bodies on demand. Distinguish empty from unreadable
   directories. Keep the header in place when editing and retain drafts, conflict
   checks, discard confirmation and narrow-window back navigation.
-- Protect main and shared owners. For a running Gateway use serialized
-  `agents.delete` with `deleteFiles: false`. Only a stopped Gateway permits
-  offline removal. Rejected or uncertain deletion leaves files intact. After
-  confirmation reconcile accounts, sessions and managed workspaces. Apply the
-  same lifecycle and ownership checks to failed creation rollback. Preserve a
-  concurrently modified entry and its files.
+- Follow the [assistant identity rule](../rules/assistant-workspace-identity.md).
+  Show read-only controls offline. Confirm native removal of sessions, schedules
+  and bindings while retaining messaging accounts, workspace files and labels.
 - Preserve original skill names, descriptions, filters and independent switches.
   Keep eligible local skills removable without discovery. Gate discovery on
   support. Read skill files in a drawer that returns focus to
