@@ -111,3 +111,8 @@ command and direct recovery producers, not only metadata helpers. A loaded exact
 session receives compaction updates even without a pending prompt; this exception
 must not widen ordinary parent ambient text. Deduplicate combined subscriptions
 and replay/live overlap by occurrence identity, retaining one terminal marker.
+
+For image generation, matching prompt text alone cannot establish live task
+ownership. A transcript-only start may block the composer only when the native
+user event matches the original send ID or falls within its time window.
+A replayed timeline ID cannot replace that evidence.

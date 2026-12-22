@@ -21,10 +21,13 @@ export type CoordinatedImageGenerationSupplement = Omit<ImageGenerationTranscrip
 
 export type TranscriptSupplementResult = {
   imageGeneration: CoordinatedImageGenerationSupplement;
+  imageStartsBelongToLivePrompt: boolean;
   media: OpenClawMediaTurnSupplement[];
   transcriptMediaTurnCount: number;
   turnTimings: SessionTurnTimingCandidate[];
 };
+
+export type LiveTranscriptPrompt = { messageId: string; startedAtMs: number; completedAtMs: number };
 
 type TranscriptSupplementInput = {
   sessionKey: string;
@@ -32,6 +35,7 @@ type TranscriptSupplementInput = {
   executionCwd: string;
   snapshot: AcpTimelineSnapshot | (() => AcpTimelineSnapshot);
   liveUserMessageId?: string;
+  livePrompt?: LiveTranscriptPrompt;
   isCurrent: () => boolean;
 };
 
@@ -108,6 +112,17 @@ export async function fetchOpenClawTranscriptSupplement(
   const imageMessages = input.liveUserMessageId
     ? selectOpenClawTranscriptTurn(messages, snapshot, input.liveUserMessageId)
     : messages;
+  // Text + reverse occurrence is useful for display even when history lags.
+  // Only the original request ID or a native user timestamp inside this send
+  // can promote a transcript-only start to a task that blocks the composer.
+  // A settled ACP replay may have reassigned liveUserMessageId.
+  const user = imageMessages[0];
+  const prompt = input.livePrompt;
+  const imageStartsBelongToLivePrompt = Boolean(prompt && input.liveUserMessageId && user && (
+    user.id === prompt.messageId
+    || (typeof user.timestamp === 'number'
+      && user.timestamp >= prompt.startedAtMs && user.timestamp <= prompt.completedAtMs)
+  ));
   const extractedImages = extractImageGenerationTranscriptSupplement(imageMessages, input.sessionKey);
   const imageGeneration: CoordinatedImageGenerationSupplement = {
     starts: extractedImages.starts,
@@ -149,5 +164,5 @@ export async function fetchOpenClawTranscriptSupplement(
     });
   }
 
-  return { imageGeneration, media, transcriptMediaTurnCount, turnTimings };
+  return { imageGeneration, imageStartsBelongToLivePrompt, media, transcriptMediaTurnCount, turnTimings };
 }

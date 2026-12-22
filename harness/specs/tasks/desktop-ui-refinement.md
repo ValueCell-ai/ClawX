@@ -305,7 +305,10 @@ layout. The checks below cover the workflows shared by this change.
   Keep consecutive calls grouped in Detailed. Show separate inputs and outputs.
 - Live thoughts start open and completed thoughts collapse. Respect manual
   toggles. Keep unresolved turns, errors, approvals, images and files accessible.
+  Require current-turn evidence before promoting a historical image start.
   Only verified results from the current turn settle pending image work.
+  Scope failed model selections to the native session instance, even when
+  OpenClaw reuses its key. Ignore stale writes after replacement.
   Resume bounded checks for pending image work after switching sessions.
   Preserve the clicked row while expanding and resume following at the bottom.
 

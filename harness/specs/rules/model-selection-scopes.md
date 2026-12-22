@@ -30,7 +30,9 @@ model and persists only a concrete selection. Sessions without an explicit
 selection inherit their Agent's model. Do not edit native session stores or
 change global/Agent config to emulate a task override.
 
-Read and write results are scoped to the requested session. Stale completions
+Scope reads, pending writes and selection errors to the session instance.
+Reusing a routing key after a reset must not carry a failed selection into
+the replacement conversation. Stale completions
 must not change another session's selection, switching failures remain visible,
 and a prompt must not silently use the previous model after a failed selection.
 Preserve model IDs containing slashes and all provider model metadata.

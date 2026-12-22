@@ -4420,6 +4420,37 @@ describe('ACP Chat store', () => {
     }
   });
 
+  it.each(['stale', 'missing'])('ignores the prior image task for repeated prompts with %s user evidence', async evidence => {
+    vi.useFakeTimers();
+    try {
+      const { useAcpChatSessionStore } = await importStore();
+      const state = useAcpChatSessionStore.getState;
+      const sessionKey = 'agent:pi:s1';
+      const message = 'Draw a cat';
+      const previous = '0d2ee919-2dfd-4b72-9da3-d87e6ee56747';
+      const current = '0d2ee919-2dfd-4b72-9da3-d87e6ee56748';
+      const start = (taskId: string) => ({
+        role: 'toolresult', toolName: 'image_generate', details: { taskId },
+        content: `Background task started for image generation (${taskId}).`,
+      });
+      await state().loadSession({ sessionKey, workspaceRoot: '/repo', cwd: '/repo', createIfMissing: true });
+      await state().sendPrompt({ sessionKey, cwd: '/repo', message, messageId: 'first' });
+      await vi.advanceTimersByTimeAsync(2000);
+      const previousUser = evidence === 'stale' ? { id: 'first', timestamp: Date.now() - 2000 } : {};
+      const messages = [{ role: 'user', ...previousUser, content: message }, start(previous)];
+      hostApiMock.sessionsHistory.mockResolvedValue({ success: true, messages });
+      await state().sendPrompt({ sessionKey, cwd: '/repo', message, messageId: 'second' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state().pendingImageGenerationTaskIds).toEqual([]);
+      // The next bounded read catches up. The native message ID differs from ACP.
+      messages.push({ role: 'user', id: 'native-id', content: message, timestamp: Date.now() }, start(current));
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(state().pendingImageGenerationTaskIds).toEqual([current]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['complete', 'expire', 'expire-away'])('recovers a pending transcript-only image task after switching sessions (%s)', async outcome => {
     vi.useFakeTimers();
     try {
@@ -4430,7 +4461,7 @@ describe('ACP Chat store', () => {
       const load = (key: string, createIfMissing = false) =>
         state().loadSession({ sessionKey: key, workspaceRoot: '/repo', cwd: '/repo', createIfMissing });
       const messages: unknown[] = [
-        { role: 'user', content: 'Draw a cat' },
+        { role: 'user', id: 'cat', content: 'Draw a cat' },
         { role: 'toolresult', toolCallId: 'tool', toolName: 'image_generate', details: { taskId },
           content: `Background task started for image generation (${taskId}).` },
       ];

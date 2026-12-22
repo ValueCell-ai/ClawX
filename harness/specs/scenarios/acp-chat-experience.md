@@ -136,3 +136,8 @@ Compaction lifecycle coverage is maintained by
 [fix-openclaw-2026-10-5-acp-compaction](../tasks/fix-openclaw-2026-10-5-acp-compaction.md).
 Validate native /compact and recovery producers, exact-session operation delivery,
 pending and passive ACP projections, replay overlap and in-place Electron markers.
+
+Repeat an image prompt while history still ends at an earlier request. The
+earlier task must not block input. Confirm that a start from the new send can
+still become active. After a failed model change, reset the conversation with
+the same key and verify that late failures cannot block the new conversation.

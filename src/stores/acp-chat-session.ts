@@ -39,7 +39,7 @@ import {
 } from '@/lib/acp/reducer';
 import { hashOpenClawMediaDiagnostic, type OpenClawMediaCandidate } from '@/lib/acp/openclaw-media-compat';
 import { openClawResourceLinkPromptText } from '@/lib/acp/openclaw-prompt-compat';
-import { fetchOpenClawTranscriptSupplement } from '@/lib/acp/transcript-supplement';
+import { fetchOpenClawTranscriptSupplement, type LiveTranscriptPrompt } from '@/lib/acp/transcript-supplement';
 import { alignHistoricalTurnTimings, type AcpTurnTiming } from '@/lib/acp/turn-timings';
 import { buildCronHistoryAcpNotifications, fetchCronSessionHistory } from '@/lib/cron-session-history';
 import { hostApi } from '@/lib/host-api';
@@ -123,6 +123,7 @@ type TranscriptSupplementOperation = {
   started: boolean;
   terminal: boolean;
   liveUserMessageId?: string;
+  livePrompt?: LiveTranscriptPrompt;
   retryTimer?: ReturnType<typeof setTimeout>;
 };
 
@@ -845,7 +846,8 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
     generation: operation.generation,
     executionCwd: state.cwd ?? '',
     snapshot: () => useAcpChatSessionStore.getState().timeline,
-    ...(operation.liveUserMessageId ? { liveUserMessageId: operation.liveUserMessageId } : {}),
+    liveUserMessageId: operation.liveUserMessageId,
+    livePrompt: operation.livePrompt,
     isCurrent,
   });
   if (!result || !isCurrent()) return;
@@ -870,9 +872,7 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
   for (const start of result.imageGeneration.starts) {
     if (!isCurrent()) return;
     recordHistoricalImageGenerationStart(start, operation.generation);
-    // The live ACP notification can arrive after the settled replay advances its
-    // generation. This transcript read has already matched the current user turn.
-    if (operation.liveUserMessageId && !operation.imageTaskIds.has(start.taskId)) {
+    if (result.imageStartsBelongToLivePrompt && !operation.imageTaskIds.has(start.taskId)) {
       recordLiveImageGenerationStart(start, operation.generation);
     }
   }
@@ -1566,6 +1566,7 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
         const current = get();
         transcriptOperation.generation = settledGeneration;
         transcriptOperation.liveUserMessageId = settledUserMessageId;
+        transcriptOperation.livePrompt = { messageId, startedAtMs, completedAtMs };
         if (
           current.activeSessionKey === sessionKey
           && current.generation === transcriptOperation.generation

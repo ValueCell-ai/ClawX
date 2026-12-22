@@ -22,7 +22,7 @@ const { agentsState, chatState, gatewayState, settingsState, providersState, art
   chatState: {
     currentAgentId: 'main',
     currentSessionKey: 'agent:main:session-1',
-    sessions: [{ key: 'agent:main:session-1' }] as Array<{ key: string; createdLocally?: boolean }>,
+    sessions: [{ key: 'agent:main:session-1' }] as Array<{ key: string; sessionId?: string; createdLocally?: boolean }>,
   },
   gatewayState: {
     status: { state: 'running', port: 18789 },
@@ -441,6 +441,32 @@ describe('ChatInput execution agent and composer', () => {
     fireEvent.click(screen.getByRole('option', { name: 'gpt-a', exact: true }));
     await waitFor(() => expect(picker).toHaveTextContent('gpt-a'));
     expect(modelApi.setModel).toHaveBeenLastCalledWith(chatState.currentSessionKey, 'custom-aaaaaaaa/gpt-a');
+  });
+
+  it.each(['before', 'after'])('does not carry a model failure %s a same-key session reset into the new conversation', async (timing) => {
+    configureAgentAndModelPickers();
+    const key = 'agent:main:reset';
+    chatState.currentSessionKey = key;
+    chatState.sessions = [{ key, sessionId: 'old' }];
+    let reject!: (error: Error) => void;
+    modelApi.setModel.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    const send = vi.fn();
+    const { rerender } = renderChatInput(send);
+    fireEvent.keyDown(screen.getByTestId('chat-model-picker-button'), { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: 'gpt-b', exact: true }));
+    await waitFor(() => expect(modelApi.setModel).toHaveBeenCalled());
+    if (timing === 'before') {
+      await act(async () => reject(new Error('old failure')));
+      expect(toastErrorMock).toHaveBeenCalled();
+    }
+    toastErrorMock.mockClear();
+    chatState.sessions = [{ key, sessionId: 'new' }];
+    rerender(<TooltipProvider delayDuration={0}><ChatInput onSend={send} /></TooltipProvider>);
+    if (timing === 'after') await act(async () => reject(new Error('late failure')));
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    fillComposer(screen.getByRole('textbox'), 'New session');
+    fireEvent.click(screen.getByTitle('Send'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   });
 
   it('does not stage a model for an existing conversation that Gateway reports as deleted', async () => {
