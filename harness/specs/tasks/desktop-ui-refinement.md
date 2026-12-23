@@ -357,7 +357,8 @@ layout. The checks below cover the workflows shared by this change.
   Preserve identifiers and distinguish empty selections from real options.
   List jobs without writes. Preserve implicit routes and primary, completion
   and failure destinations on edit. Warn about external delivery before a
-  manual run, including paused tasks. Keep private URLs and setup out of the UI.
+  manual run, including paused tasks and alerts with implicit destinations.
+  Keep known recipients visible and private URLs and setup out of the UI.
 - Show Computer Use enablement, runtime and permissions independently. Require
   explicit permission requests. Offer retry for startup failure or unexpected exit.
   Ignore stale polling results and clean up listeners on unmount.

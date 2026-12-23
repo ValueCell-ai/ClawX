@@ -29,6 +29,8 @@
         "more": "「{{name}}」のその他の操作",
         "deleteTask": "「{{name}}」を削除",
         "runPaused": "一時停止のまま一度だけ実行し、結果を {{target}} に送信します",
+        "runWithExtraRoute": "結果を {{target}} に送信します。ほかのサービスにも結果や失敗通知が届く場合があります",
+        "runPausedWithExtraRoute": "一時停止のまま一度だけ実行し、結果を {{target}} に送信します。ほかのサービスにも結果や失敗通知が届く場合があります",
         "runExternal": "結果や失敗通知が外部サービスに送信される場合があります",
         "runPausedExternal": "実行後も一時停止のままです。結果や失敗通知が外部サービスに送信される場合があります",
         "runLocal": "結果は ClawX にのみ表示されます",

@@ -29,6 +29,8 @@
         "more": "「{{name}}」的更多操作",
         "deleteTask": "删除「{{name}}」",
         "runPaused": "本次运行后仍保持暂停，结果将发送到 {{target}}",
+        "runWithExtraRoute": "结果将发送到 {{target}}，其他服务也可能收到结果或失败通知",
+        "runPausedWithExtraRoute": "本次运行后仍保持暂停，结果将发送到 {{target}}，其他服务也可能收到结果或失败通知",
         "runExternal": "此任务可能向外部服务发送结果或失败通知",
         "runPausedExternal": "本次运行后仍保持暂停，此任务可能向外部服务发送结果或失败通知",
         "runLocal": "结果仅在 ClawX 中显示",

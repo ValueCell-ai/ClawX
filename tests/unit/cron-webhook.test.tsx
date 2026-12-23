@@ -47,7 +47,13 @@ describe('OpenClaw-managed webhook jobs', () => {
     expect(rpc).toHaveBeenLastCalledWith('cron.update', { id: job.id, patch: { enabled: false } });
     const t = vi.fn((key: string) => key) as unknown as TFunction<'cron'>;
     for (const enabled of [true, false]) {
-      expect(runConfirmation({ ...state.jobs[0], enabled }, t)).toBe(enabled ? 'card.runExternal' : 'card.runPausedExternal');
+      const message = runConfirmation({ ...state.jobs[0], enabled }, t);
+      if (delivery.mode === 'announce' && 'to' in delivery && delivery.to === 'recipient') {
+        expect(message).toBe(enabled ? 'card.runWithExtraRoute' : 'card.runPausedWithExtraRoute');
+        expect(t).toHaveBeenLastCalledWith(message, { target: expect.stringContaining('recipient') });
+      } else {
+        expect(message).toBe(enabled ? 'card.runExternal' : 'card.runPausedExternal');
+      }
     }
 
     state.updateJob.mockImplementation((id, input) => api.update({ id, input }));
@@ -82,8 +88,12 @@ describe('OpenClaw-managed webhook jobs', () => {
     expect(JSON.stringify(first)).not.toContain(url);
     vi.mocked(readDurableOpenClawConfig).mockResolvedValueOnce({ cron: { failureAlert: destination } });
     const second = await api.list();
-    expect(second.map(job => runConfirmation(job, t))).toEqual(['card.runExternal', 'card.runExternal', 'card.runLocal', 'card.runExternal']);
+    expect(second.map(job => runConfirmation(job, t))).toEqual(['card.runExternal', 'card.runExternal', 'card.runLocal', 'card.runWithExtraRoute']);
     expect(second[3].delivery).toMatchObject({ mode: 'announce', channel: 'telegram', to: 'user' });
-    expect(rpc).toHaveBeenCalledTimes(2);
+    vi.mocked(readDurableOpenClawConfig).mockResolvedValueOnce({ cron: { failureAlert: { enabled: true } } });
+    const implicit = await api.list();
+    expect(runConfirmation(implicit[1], t)).toBe('card.runExternal');
+    expect(runConfirmation(implicit[2], t)).toBe('card.runLocal');
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 });

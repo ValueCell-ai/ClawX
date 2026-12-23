@@ -17,10 +17,11 @@ export function deliveryDestination(job: CronJob, t: TFunction<'cron'>): string 
 }
 
 export function runConfirmation(job: CronJob, t: TFunction<'cron'>): string {
+  const target = deliveryDestination(job, t);
   if (job.delivery?.mode === 'managed' || job.externalFailureAlert) {
+    if (target) return t(job.enabled ? 'card.runWithExtraRoute' : 'card.runPausedWithExtraRoute', { target });
     return t(job.enabled ? 'card.runExternal' : 'card.runPausedExternal');
   }
-  const target = deliveryDestination(job, t);
   if (!target) return t(job.enabled ? 'card.runLocal' : 'card.runPausedLocal');
   return t(job.enabled ? 'card.runNowConfirmMessage' : 'card.runPaused', { target });
 }

@@ -451,7 +451,8 @@ async function hasGlobalFailureRoute(): Promise<boolean> {
   try {
     const { cron } = await readDurableOpenClawConfig();
     const alert = isRecord(cron) ? cron.failureAlert : undefined;
-    return isRecord(alert) && alert.enabled !== false && !!(alert.mode || alert.channel || alert.to);
+    // An enabled policy without a destination can still use the last channel.
+    return isRecord(alert) && alert.enabled !== false;
   } catch {
     return true;
   }
@@ -465,8 +466,7 @@ function transformCronJob(job: GatewayCronJob, globalFailureRoute: boolean): Cro
     || (raw.mode === 'announce' && (!raw.channel?.trim() || raw.channel === 'last' || !raw.to?.trim()))
     || !!raw.completionDestination || !!raw.failureDestination
   );
-  const externalAlert = job.failureAlert !== false && (globalFailureRoute
-    || !!(job.failureAlert?.mode || job.failureAlert?.channel || job.failureAlert?.to));
+  const externalAlert = job.failureAlert !== false && (globalFailureRoute || isRecord(job.failureAlert));
   // Only a concrete primary channel recipient is safe to project. Secondary
   // routes and callback addresses stay in Main, even in diagnostic strings.
   const gatewayDelivery = normalizeCronDelivery(raw?.mode === 'announce' && raw.channel !== 'last' ? raw : undefined);

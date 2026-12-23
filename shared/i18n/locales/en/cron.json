@@ -29,6 +29,8 @@
         "more": "More actions for {{name}}",
         "deleteTask": "Delete {{name}}",
         "runPaused": "Run once and keep the task paused. Results will go to {{target}}",
+        "runWithExtraRoute": "Results will go to {{target}}. Other services may also receive results or failure alerts",
+        "runPausedWithExtraRoute": "The task will stay paused. Results will go to {{target}}. Other services may also receive results or failure alerts",
         "runExternal": "This task may send results or failure alerts to an external service",
         "runPausedExternal": "The task will stay paused after this run. It may send results or failure alerts to an external service",
         "runLocal": "Results will appear only in ClawX",
