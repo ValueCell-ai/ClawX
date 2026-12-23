@@ -1,3 +1,4 @@
+import { isGptModel } from '../../shared/providers/model-compat';
 import { proxyAwareFetch } from '../../utils/proxy-fetch';
 import { getProviderConfig } from '../../utils/provider-registry';
 import type { ProviderRecoveryAction } from '@shared/host-api/contract';
@@ -529,18 +530,11 @@ export async function validateApiKeyWithProvider(
   try {
     switch (profile) {
       case 'openai-completions':
-        return await validateOpenAiCompatibleKey(
-          providerType,
-          trimmedKey,
-          'openai-completions',
-          resolvedBaseUrl,
-          options?.modelId,
-        );
       case 'openai-responses':
         return await validateOpenAiCompatibleKey(
           providerType,
           trimmedKey,
-          'openai-responses',
+          isGptModel(options?.modelId ?? '') ? 'openai-responses' : profile,
           resolvedBaseUrl,
           options?.modelId,
         );

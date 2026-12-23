@@ -193,7 +193,10 @@ describe('validateApiKeyWithProvider', () => {
     expect(result.recoveryAction).toBeUndefined();
   });
 
-  it('falls back to /responses for openai-responses when /models is unavailable', async () => {
+  it.each([
+    ['openai-responses', 'glm-5.2', ''],
+    ['openai-completions', ' GPT-next ', '/chat/completions'],
+  ])('falls back to /responses for %s model %s when /models is unavailable', async (apiProtocol, modelId, suffix) => {
     proxyAwareFetch
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: { message: 'Not Found' } }), {
@@ -210,9 +213,9 @@ describe('validateApiKeyWithProvider', () => {
 
     const { validateApiKeyWithProvider } = await import('@electron/services/providers/provider-validation');
     const result = await validateApiKeyWithProvider('custom', 'sk-response-test', {
-      baseUrl: 'https://responses.example.com/v1',
-      apiProtocol: 'openai-responses',
-      modelId: 'glm-5.2',
+      baseUrl: `https://responses.example.com/v1${suffix}`,
+      apiProtocol,
+      modelId,
     });
 
     expect(result).toMatchObject({ valid: true });
@@ -231,7 +234,7 @@ describe('validateApiKeyWithProvider', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
-          model: 'glm-5.2',
+          model: modelId.trim(),
           input: 'hi',
         }),
       })
