@@ -29,6 +29,8 @@
         "more": "More actions for {{name}}",
         "deleteTask": "Delete {{name}}",
         "runPaused": "Run once and keep the task paused. Results will go to {{target}}",
+        "runExternal": "This task may send results or failure alerts to an external service",
+        "runPausedExternal": "The task will stay paused after this run. It may send results or failure alerts to an external service",
         "runLocal": "Results will appear only in ClawX",
         "runPausedLocal": "Run once and keep the task paused. Results will appear only in ClawX",
         "nextShort": "Next"
@@ -71,7 +73,7 @@
         "cronPlaceholder": "Cron expression (e.g., 0 9 * * *)",
         "deliveryTitle": "Delivery",
         "deliveryModeNone": "ClawX only",
-        "deliveryModeWebhook": "External webhook",
+        "deliveryManaged": "Managed by OpenClaw",
         "deliveryModeAnnounce": "Messaging app",
         "deliveryChannel": "Channel",
         "channelUnsupportedTag": "Unsupported",

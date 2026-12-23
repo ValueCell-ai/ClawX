@@ -8,13 +8,18 @@ export function channelName(id: string, t: TFunction<'cron'>): string {
 
 export function deliveryDestination(job: CronJob, t: TFunction<'cron'>): string {
   const delivery = job.delivery;
-  if (delivery?.mode === 'webhook') return t('dialog.deliveryModeWebhook');
+  if (delivery?.mode === 'managed' && job.target?.recipient) {
+    return `${channelName(job.target.channelType, t)} · ${job.target.recipient}`;
+  }
   if (delivery?.mode !== 'announce') return '';
   const channel = delivery.channel ? channelName(delivery.channel, t) : t('dialog.deliveryModeAnnounce');
   return delivery.to ? `${channel} · ${delivery.to}` : channel;
 }
 
 export function runConfirmation(job: CronJob, t: TFunction<'cron'>): string {
+  if (job.delivery?.mode === 'managed' || job.externalFailureAlert) {
+    return t(job.enabled ? 'card.runExternal' : 'card.runPausedExternal');
+  }
   const target = deliveryDestination(job, t);
   if (!target) return t(job.enabled ? 'card.runLocal' : 'card.runPausedLocal');
   return t(job.enabled ? 'card.runNowConfirmMessage' : 'card.runPaused', { target });

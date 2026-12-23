@@ -352,8 +352,9 @@ layout. The checks below cover the workflows shared by this change.
   time picker scrolling, assistant choice, skill insertion and delivery targets.
   Keep the instruction editor usable when zoomed or in narrow windows.
   Preserve identifiers and distinguish empty selections from real options.
-  Identify externally configured webhook delivery without exposing its URL.
-  Preserve it on edit and warn before running. Do not offer webhook setup.
+  List jobs without writes. Preserve implicit routes and primary, completion
+  and failure destinations on edit. Warn about external delivery before a
+  manual run, including paused tasks. Keep private URLs and setup out of the UI.
 - Show Computer Use enablement, runtime and permissions independently. Require
   explicit permission requests. Offer retry for startup failure or unexpected exit.
   Ignore stale polling results and clean up listeners on unmount.

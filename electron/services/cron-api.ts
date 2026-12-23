@@ -5,9 +5,8 @@ import type { RawMessage } from '@shared/chat/types';
 import type { CronJob, CronJobDelivery, CronSchedule } from '@shared/types/cron';
 import type { GatewayManager } from '../gateway/manager';
 import { getOpenClawConfigDir } from '../utils/paths';
-import { resolveAgentIdFromChannel } from '../utils/agent-config';
+import { readDurableOpenClawConfig } from '../gateway/config-delivery';
 import { toOpenClawChannelType, toUiChannelType } from '../utils/channel-alias';
-import { resolveAccountIdFromSessionHistory } from '../utils/session-util';
 import { loadSessionTranscriptByKey } from './sessions-api';
 import { isRecord } from './payload-utils';
 
@@ -21,7 +20,16 @@ interface GatewayCronJob {
   updatedAtMs: number;
   schedule: { kind: string; expr?: string; everyMs?: number; at?: string; tz?: string };
   payload: { kind: string; message?: string; text?: string };
-  delivery?: { mode: string; channel?: string; to?: string; accountId?: string };
+  agentId?: string;
+  delivery?: {
+    mode: string;
+    channel?: string;
+    to?: string;
+    accountId?: string;
+    completionDestination?: { mode?: string };
+    failureDestination?: { mode?: string };
+  };
+  failureAlert?: false | { mode?: string; channel?: string; to?: string };
   sessionTarget?: string;
   state: {
     nextRunAtMs?: number;
@@ -429,7 +437,7 @@ function buildCronUpdatePatch(input: Record<string, unknown>): Record<string, un
     patch.payload = { kind: 'agentTurn', message: patch.message };
     delete patch.message;
   }
-  if (isRecord(patch.delivery) && patch.delivery.mode === 'webhook') delete patch.delivery;
+  if (isRecord(patch.delivery) && ['webhook', 'managed'].includes(String(patch.delivery.mode))) delete patch.delivery;
   else if ('delivery' in patch) patch.delivery = normalizeCronDeliveryPatch(patch.delivery);
   if ('agentId' in patch) {
     patch.agentId = typeof patch.agentId === 'string' && patch.agentId.trim() ? patch.agentId.trim() : 'main';
@@ -437,10 +445,31 @@ function buildCronUpdatePatch(input: Record<string, unknown>): Record<string, un
   return patch;
 }
 
-function transformCronJob(job: GatewayCronJob): CronJob {
+// Read the shared failure policy once per list. It does not belong to any
+// individual job's delivery editor. An unreadable policy cannot guarantee local delivery.
+async function hasGlobalFailureRoute(): Promise<boolean> {
+  try {
+    const { cron } = await readDurableOpenClawConfig();
+    const alert = isRecord(cron) ? cron.failureAlert : undefined;
+    return isRecord(alert) && alert.enabled !== false && !!(alert.mode || alert.channel || alert.to);
+  } catch {
+    return true;
+  }
+}
+
+function transformCronJob(job: GatewayCronJob, globalFailureRoute: boolean): CronJob {
   const message = job.payload?.message || job.payload?.text || '';
-  const webhook = job.delivery?.mode === 'webhook';
-  const gatewayDelivery = normalizeCronDelivery(webhook ? undefined : job.delivery);
+  const raw = job.delivery;
+  const managed = raw && (
+    (raw.mode !== 'none' && raw.mode !== 'announce')
+    || (raw.mode === 'announce' && (!raw.channel?.trim() || raw.channel === 'last' || !raw.to?.trim()))
+    || !!raw.completionDestination || !!raw.failureDestination
+  );
+  const externalAlert = job.failureAlert !== false && (globalFailureRoute
+    || !!(job.failureAlert?.mode || job.failureAlert?.channel || job.failureAlert?.to));
+  // Only a concrete primary channel recipient is safe to project. Secondary
+  // routes and callback addresses stay in Main, even in diagnostic strings.
+  const gatewayDelivery = normalizeCronDelivery(raw?.mode === 'announce' && raw.channel !== 'last' ? raw : undefined);
   const channelType = gatewayDelivery.channel ? toUiChannelType(gatewayDelivery.channel) : undefined;
   const delivery = channelType ? { ...gatewayDelivery, channel: channelType } : gatewayDelivery;
   const target = channelType
@@ -455,21 +484,22 @@ function transformCronJob(job: GatewayCronJob): CronJob {
     ? {
       time: new Date(job.state.lastRunAtMs).toISOString(),
       success: job.state.lastStatus === 'ok',
-      error: webhook && job.delivery?.to
-        ? job.state.lastError?.replaceAll(job.delivery.to, '[Webhook]')
+      error: managed || externalAlert
+        ? job.state.lastError?.replace(/https?:\/\/[^\s]+/gi, '[redacted]')
         : job.state.lastError,
       duration: job.state.lastDurationMs,
     }
     : undefined;
   const nextRun = job.state?.nextRunAtMs ? new Date(job.state.nextRunAtMs).toISOString() : undefined;
-  const agentId = (job as unknown as { agentId?: string }).agentId || 'main';
+  const agentId = job.agentId || 'main';
 
   return {
     id: job.id,
     name: job.name,
     message,
     schedule: normalizeCronSchedule(job.schedule),
-    delivery: webhook ? { mode: 'webhook' } : delivery,
+    delivery: managed ? { mode: 'managed' } : delivery,
+    ...(externalAlert ? { externalFailureAlert: true } : {}),
     target,
     enabled: job.enabled,
     createdAt: new Date(job.createdAtMs).toISOString(),
@@ -523,84 +553,14 @@ async function listCronJobs(gatewayManager: GatewayManager): Promise<CronJob[]> 
     }
   }
 
-  // Filter before repair as well as projection: merely opening ClawX's task
-  // list must not rewrite runtime-owned automations. Applies to offline lists too.
-  jobs = jobs.filter((job) => !isInternalCronJob(job));
-  if (!usedFallback && jobs.length > 0) {
-    repairCronJobsInBackground(gatewayManager, jobs);
-  }
-
-  return jobs.map((job) => ({ ...transformCronJob(job), ...(usedFallback ? { _fromFallback: true } : {}) }));
-}
-
-function repairCronJobsInBackground(gatewayManager: GatewayManager, jobs: GatewayCronJob[]): void {
-  const jobsToRepairDelivery = jobs.filter((job) => {
-    const isIsolatedAgent = (job.sessionTarget === 'isolated' || !job.sessionTarget)
-      && job.payload?.kind === 'agentTurn';
-    return isIsolatedAgent && job.delivery?.mode === 'announce' && !job.delivery?.channel;
-  });
-
-  if (jobsToRepairDelivery.length > 0) {
-    void (async () => {
-      for (const job of jobsToRepairDelivery) {
-        try {
-          await gatewayManager.rpc('cron.update', {
-            id: job.id,
-            patch: { delivery: { mode: 'none' } },
-          });
-        } catch {
-          // ignore per-job repair failure
-        }
-      }
-    })();
-    for (const job of jobsToRepairDelivery) {
-      job.delivery = { mode: 'none' };
-      if (job.state?.lastError?.includes('Channel is required')) {
-        job.state.lastError = undefined;
-        job.state.lastStatus = 'ok';
-      }
-    }
-  }
-
-  const jobsToRepairAgent = jobs.filter((job) => {
-    const jobAgentId = (job as unknown as { agentId?: string }).agentId;
-    return (
-      (job.sessionTarget === 'isolated' || !job.sessionTarget)
-      && job.payload?.kind === 'agentTurn'
-      && job.delivery?.mode === 'announce'
-      && job.delivery?.channel
-      && jobAgentId === undefined
-    );
-  });
-
-  if (jobsToRepairAgent.length > 0) {
-    void (async () => {
-      for (const job of jobsToRepairAgent) {
-        try {
-          const channel = toOpenClawChannelType(job.delivery!.channel!);
-          const accountId = job.delivery!.accountId;
-          const toAddress = job.delivery!.to;
-          let correctAgentId = await resolveAgentIdFromChannel(channel, accountId);
-          let resolvedAccountId: string | null = null;
-          if (!correctAgentId && !accountId && toAddress) {
-            resolvedAccountId = await resolveAccountIdFromSessionHistory(toAddress, channel);
-            if (resolvedAccountId) {
-              correctAgentId = await resolveAgentIdFromChannel(channel, resolvedAccountId);
-            }
-          }
-          if (correctAgentId) {
-            const patch: Record<string, unknown> = { agentId: correctAgentId };
-            if (resolvedAccountId && !accountId) patch.delivery = { accountId: resolvedAccountId };
-            await gatewayManager.rpc('cron.update', { id: job.id, patch });
-            (job as unknown as { agentId: string }).agentId = correctAgentId;
-            if (resolvedAccountId && !accountId && job.delivery) job.delivery.accountId = resolvedAccountId;
-          }
-        } catch {
-          // ignore per-job repair failure
-        }
-      }
-    })();
-  }
+  // Listing must never infer or persist a different agent, account or route.
+  const visible = jobs.filter(job => !isInternalCronJob(job));
+  if (!visible.length) return [];
+  const globalFailureRoute = await hasGlobalFailureRoute();
+  return visible.map(job => ({
+    ...transformCronJob(job, globalFailureRoute),
+    ...(usedFallback ? { _fromFallback: true } : {}),
+  }));
 }
 
 function getId(payload: unknown): string {
@@ -634,7 +594,7 @@ export function createCronApi({ gatewayManager }: { gatewayManager: GatewayManag
       if (!result || typeof result !== 'object') {
         throw new Error('Cron create returned an invalid job');
       }
-      return transformCronJob(result as GatewayCronJob);
+      return transformCronJob(result as GatewayCronJob, await hasGlobalFailureRoute());
     },
     update: async (payload) => {
       const body = payload;
@@ -660,7 +620,7 @@ export function createCronApi({ gatewayManager }: { gatewayManager: GatewayManag
       if (!result || typeof result !== 'object') {
         throw new Error('Cron update returned an invalid job');
       }
-      return transformCronJob(result as GatewayCronJob);
+      return transformCronJob(result as GatewayCronJob, await hasGlobalFailureRoute());
     },
     delete: async (payload) => gatewayManager.rpc('cron.remove', { id: getId(payload) }),
     toggle: async (payload) => {

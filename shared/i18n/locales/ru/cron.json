@@ -29,6 +29,8 @@
         "more": "Другие действия для «{{name}}»",
         "deleteTask": "Удалить «{{name}}»",
         "runPaused": "Задача выполнится один раз и останется на паузе. Результат будет отправлен в {{target}}",
+        "runExternal": "Задача может отправить результаты или уведомления о сбоях во внешний сервис",
+        "runPausedExternal": "После запуска задача останется на паузе. Результаты или уведомления о сбоях могут быть отправлены во внешний сервис",
         "runLocal": "Результат будет виден только в ClawX",
         "runPausedLocal": "Задача выполнится один раз и останется на паузе. Результат будет виден только в ClawX",
         "nextShort": "Далее"
@@ -71,7 +73,7 @@
         "cronPlaceholder": "Cron-выражение (напр., 0 9 * * *)",
         "deliveryTitle": "Доставка",
         "deliveryModeNone": "Только ClawX",
-        "deliveryModeWebhook": "Внешний вебхук",
+        "deliveryManaged": "Управляется в OpenClaw",
         "deliveryModeAnnounce": "Мессенджер",
         "deliveryChannel": "Канал",
         "channelUnsupportedTag": "Не поддерживается",

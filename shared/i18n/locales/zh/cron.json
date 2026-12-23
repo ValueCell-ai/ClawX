@@ -29,6 +29,8 @@
         "more": "「{{name}}」的更多操作",
         "deleteTask": "删除「{{name}}」",
         "runPaused": "本次运行后仍保持暂停，结果将发送到 {{target}}",
+        "runExternal": "此任务可能向外部服务发送结果或失败通知",
+        "runPausedExternal": "本次运行后仍保持暂停，此任务可能向外部服务发送结果或失败通知",
         "runLocal": "结果仅在 ClawX 中显示",
         "runPausedLocal": "本次运行后仍保持暂停，结果仅在 ClawX 中显示",
         "nextShort": "下次"
@@ -71,7 +73,7 @@
         "cronPlaceholder": "Cron 表达式 (例如：0 9 * * *)",
         "deliveryTitle": "结果投递",
         "deliveryModeNone": "仅 ClawX",
-        "deliveryModeWebhook": "外部 Webhook",
+        "deliveryManaged": "由 OpenClaw 管理",
         "deliveryModeAnnounce": "消息遥控",
         "deliveryChannel": "通道",
         "channelUnsupportedTag": "暂不支持",

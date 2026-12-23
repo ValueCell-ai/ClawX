@@ -199,7 +199,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
   const [selectedAgentId, setSelectedAgentId] = useState(job?.agentId || useChatStore.getState().currentAgentId);
   const [scheduleForm, setScheduleForm] = useState<ScheduleFormState>(() => parseScheduleToForm(job));
   const [enabled, setEnabled] = useState(job?.enabled ?? true);
-  const webhook = job?.delivery?.mode === 'webhook';
+  const managedDelivery = job?.delivery?.mode === 'managed';
   const [deliveryMode, setDeliveryMode] = useState<'none' | 'announce'>(
     job?.delivery?.mode === 'announce' ? 'announce' : 'none',
   );
@@ -443,7 +443,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
 
     setSaving(true);
     try {
-      const finalDelivery = webhook
+      const finalDelivery = managedDelivery
         ? undefined
         : deliveryMode === 'announce'
           ? {
@@ -475,7 +475,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
         schedule: finalSchedule,
         ...(finalDelivery ? { delivery: finalDelivery } : {}),
         enabled,
-        agentId: selectedAgentId,
+        ...(!job || selectedAgentId !== job.agentId ? { agentId: selectedAgentId } : {}),
       });
       onClose();
       toast.success(job ? t('toast.updated') : t('toast.created'));
@@ -793,8 +793,8 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
             {/* Delivery */}
             <div ref={deliveryRef} className="scroll-my-5 space-y-3">
               <p className="text-sm font-medium">{t('dialog.deliveryTitle')}</p>
-              {webhook ? (
-                <p className="text-sm">{t('dialog.deliveryModeWebhook')}</p>
+              {managedDelivery ? (
+                <p className="text-sm">{t('dialog.deliveryManaged')}</p>
               ) : (
                 <div className={cronSegmentTrackClass}>
                   {(['none', 'announce'] as const).map((mode) => (
@@ -814,7 +814,7 @@ function TaskDialog({ open, job, configuredChannels, returnFocusTo, onClose, onS
                 </div>
               )}
 
-              {!webhook && deliveryMode === 'announce' && (
+              {!managedDelivery && deliveryMode === 'announce' && (
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="delivery-channel" className="text-sm font-medium">

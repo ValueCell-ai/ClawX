@@ -29,6 +29,8 @@
         "more": "「{{name}}」のその他の操作",
         "deleteTask": "「{{name}}」を削除",
         "runPaused": "一時停止のまま一度だけ実行し、結果を {{target}} に送信します",
+        "runExternal": "結果や失敗通知が外部サービスに送信される場合があります",
+        "runPausedExternal": "実行後も一時停止のままです。結果や失敗通知が外部サービスに送信される場合があります",
         "runLocal": "結果は ClawX にのみ表示されます",
         "runPausedLocal": "一時停止のまま一度だけ実行し、結果は ClawX にのみ表示されます",
         "nextShort": "次回"
@@ -71,7 +73,7 @@
         "cronPlaceholder": "Cron式（例：0 9 * * *）",
         "deliveryTitle": "結果の送信先",
         "deliveryModeNone": "ClawX のみ",
-        "deliveryModeWebhook": "外部 Webhook",
+        "deliveryManaged": "OpenClaw で管理",
         "deliveryModeAnnounce": "メッセージアプリ",
         "deliveryChannel": "チャンネル",
         "channelUnsupportedTag": "未対応",
