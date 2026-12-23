@@ -39,6 +39,39 @@ describe('Lexical composer', () => {
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(onSend).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    { query: '/tmp', state: 'empty' },
+    { query: '/doc', state: 'loading' },
+    { query: '/doc', state: 'error' },
+  ])('keeps normal Enter behavior when slash results are $state', async ({ query, state }) => {
+    const onSend = vi.fn();
+    const editor = (chat: boolean) => <TooltipProvider><ComposerEditor value="" onChange={vi.fn()}
+      skills={skills} skillsLoading={state === 'loading'} skillsError={state === 'error' ? 'offline' : null}
+      chatCommands={chat ? availableChatCommands() : undefined} placeholder="Task" onSend={chat ? onSend : undefined} /></TooltipProvider>;
+    const view = render(editor(true));
+    const input = screen.getByRole('textbox');
+    act(() => input.focus());
+    fillComposer(input, query);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    expect(onSend).toHaveBeenCalledOnce();
+    view.rerender(editor(false));
+    fillComposer(input, query);
+    await act(async () => { fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 }); });
+    expect(composerText(input)).toBe(query + '\n');
+  });
+  it.each(['/sta', '/doc'])('inserts the selected suggestion for %s without submitting', query => {
+    const onSend = vi.fn();
+    render(<TooltipProvider><ComposerEditor value="" onChange={vi.fn()} skills={skills}
+      chatCommands={availableChatCommands()} placeholder="Task" onSend={onSend} /></TooltipProvider>);
+    const input = screen.getByRole('textbox');
+    act(() => input.focus());
+    fillComposer(input, query);
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(composerText(input).trim()).toBe(query === '/sta' ? '/status' : '/docx');
+  });
   it('inserts multiple atomic skills at the selection, keeps text and serializes plain prompts', () => {
     const ref = createRef<ComposerEditorHandle>();
     render(<Harness editorRef={ref} />);

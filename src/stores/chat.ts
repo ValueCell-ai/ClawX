@@ -289,7 +289,7 @@ function getAgentIdFromSessionKey(sessionKey: string): string {
 function ensureSessionEntry(
   sessions: ChatSession[],
   sessionKey: string,
-  options: { createdLocally?: boolean; workspacePath?: string } = {},
+  options: Pick<ChatSession, 'createdLocally' | 'agentSelected' | 'workspacePath'> = {},
 ): ChatSession[] {
   const existingSession = sessions.find((session) => session.key === sessionKey);
   if (existingSession) {
@@ -302,6 +302,7 @@ function ensureSessionEntry(
     key: sessionKey,
     displayName: sessionKey,
     ...(options.createdLocally ? { createdLocally: true } : {}),
+    ...(options.agentSelected ? { agentSelected: true } : {}),
     ...(options.workspacePath ? { workspacePath: options.workspacePath } : {}),
   }];
 }
@@ -326,7 +327,7 @@ function hasSubmittedPrompt(key: string, composer = useComposerDraftStore.getSta
 function buildSessionSwitchPatch(
   state: Pick<ChatState, 'currentSessionKey' | 'sessions' | 'sessionLabels' | 'sessionLastActivity'>,
   nextSessionKey: string,
-  options: { createdLocally?: boolean; workspacePath?: string } = {},
+  options: Pick<ChatSession, 'createdLocally' | 'agentSelected' | 'workspacePath'> = {},
 ): Partial<ChatState> {
   const leavingLocalPlaceholder = state.currentSessionKey !== nextSessionKey
     && !hasSubmittedPrompt(state.currentSessionKey)
@@ -622,6 +623,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ...session,
                 ...(workspacePath ? { workspacePath } : {}),
                 ...(preserveLocalDraft ? { createdLocally: true } : {}),
+                ...(preserveLocalDraft && localSession.agentSelected ? { agentSelected: true } : {}),
               };
             });
 
@@ -1249,7 +1251,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     ) return;
     if (!sessions.some((session) => session.key === key)) localDraftSessionKeys.add(key);
     markLocalSessionCatalogMutation();
-    set((state) => buildSessionSwitchPatch(state, key, { createdLocally: true, workspacePath }));
+    set((state) => buildSessionSwitchPatch(state, key, { createdLocally: true, agentSelected: true, workspacePath }));
   },
 
   newSession: (options) => {
@@ -1268,7 +1270,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => buildSessionSwitchPatch(
       state,
       sessionKey,
-      { createdLocally: true },
+      { createdLocally: true, agentSelected: !!options?.agentId },
     ));
     if (draft) useComposerDraftStore.getState().setDraft(sessionKey, draft);
     if (editorDraft) useComposerDraftStore.getState().setEditorDraft(sessionKey, editorDraft);
@@ -1290,6 +1292,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ? (() => {
                     const acknowledgedSession = { ...session };
                     delete acknowledgedSession.createdLocally;
+                    delete acknowledgedSession.agentSelected;
                     return {
                       ...acknowledgedSession,
                       ...(normalizedWorkspacePath ? { workspacePath: normalizedWorkspacePath } : {}),

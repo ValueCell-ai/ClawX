@@ -97,6 +97,36 @@ describe('chat session catalog startup', () => {
     expect(useSettingsStore.getState().chatWorkspacePath).toBe('/repo/research');
   });
 
+  it.each(['writer', 'research'])('waits for an explicit choice when %s is only the first roster entry', async first => {
+    const { listAgentsSnapshotFromConfig } = await import('@electron/utils/agent-config');
+    const { useChatStore } = await import('@/stores/chat');
+    const { useComposerDraftStore } = await import('@/stores/composer-drafts');
+    const { useAgentsStore } = await import('@/stores/agents');
+    const { hostApi } = await import('@/lib/host-api');
+    const entries = first === 'writer' ? { writer: {}, research: {} } : { research: {}, writer: {} };
+    const roster = await listAgentsSnapshotFromConfig({ agents: { ownership: 'explicit', entries } }, []);
+    expect(roster.selectionRequired).toBe(true);
+    expect(roster.agents.filter(agent => agent.isDefault)).toEqual([]);
+    vi.mocked(hostApi.agents.list).mockResolvedValueOnce(roster).mockResolvedValueOnce(roster);
+    const draft = useChatStore.getState().currentSessionKey;
+    const attachment = { id: 'a', fileName: 'draft.txt', fileSize: 1, mimeType: 'text/plain', sourceKind: 'path' as const, stagedPath: '/tmp/draft.txt', preview: null, status: 'ready' as const };
+    useComposerDraftStore.getState().setDraft(draft, 'Unsent work');
+    useComposerDraftStore.getState().setAttachments(draft, [attachment]);
+    await useAgentsStore.getState().fetchAgents();
+    expect(useAgentsStore.getState()).toMatchObject({ error: null, defaultAgentId: null });
+    expect(useChatStore.getState().currentSessionKey).toBe(draft);
+    const chosen = first === 'writer' ? 'research' : 'writer';
+    useChatStore.getState().newSession({ agentId: chosen, preserveDraft: true });
+    const key = useChatStore.getState().currentSessionKey;
+    gatewayRpcMock.mockResolvedValue({ sessions: [{ key }] });
+    await useChatStore.getState().loadSessions();
+    await useAgentsStore.getState().fetchAgents();
+    expect(useChatStore.getState().currentAgentId).toBe(chosen);
+    expect(useChatStore.getState().sessions.find(row => row.key === key)?.agentSelected).toBe(true);
+    expect(useComposerDraftStore.getState().drafts[key]).toBe('Unsent work');
+    expect(useComposerDraftStore.getState().attachments[key]).toEqual([attachment]);
+  });
+
   it('retains the chosen workspace and attachments while waiting for a valid roster', async () => {
     const { useChatStore } = await import('@/stores/chat');
     const { useComposerDraftStore } = await import('@/stores/composer-drafts');

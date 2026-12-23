@@ -63,6 +63,7 @@ const { acpState, agentsState, artifactPanelState, artifactPanelProps, chatState
     clearError: vi.fn(),
   },
   agentsState: {
+    defaultAgentId: 'main' as string | null,
     agents: [{ id: 'main', name: 'Main', workspace: '/workspace', mainSessionKey: 'agent:main:main' }],
     loading: false,
     error: null as string | null,
@@ -348,6 +349,7 @@ describe('ACP Chat page', () => {
     acpState.clearError.mockReset();
     agentsState.agents = [{ id: 'main', name: 'Main', workspace: '/workspace', mainSessionKey: 'agent:main:main' }];
     agentsState.loading = false;
+    agentsState.defaultAgentId = 'main';
     agentsState.error = null;
     agentsState.fetchAgents.mockReset();
     agentsState.fetchAgents.mockReturnValue(new Promise<void>(() => {}));
@@ -512,6 +514,26 @@ describe('ACP Chat page', () => {
     ));
   });
 
+  it('blocks a provisional main recipient without a lookup error until the user selects it', async () => {
+    agentsState.defaultAgentId = null;
+    agentsState.agents.push({ id: 'writer', name: 'Writer', workspace: '/writer', mainSessionKey: 'agent:writer:main' });
+    const key = 'agent:main:session-cold';
+    chatState.currentSessionKey = key;
+    chatState.sessions = [{ key, createdLocally: true }];
+    const view = render(<Chat />);
+    await waitFor(() => expect(resolveWorkspaceContext).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false');
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'true');
+    fireEvent.click(screen.getByTestId('mock-send'));
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    chatState.sessions = [{ key, createdLocally: true, agentSelected: true }];
+    view.rerender(<Chat />);
+    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'false'));
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+  });
+
   it('prepares a local draft without loading ACP and applies its staged model on first send', async () => {
     const sessionKey = 'agent:main:session-1';
     acpState.activeSessionKey = null;
@@ -632,7 +654,8 @@ describe('ACP Chat page', () => {
     });
   });
 
-  it('uses OpenClaw session workspacePath for ACP load and read-only footer', async () => {
+  it('uses the bound session workspace even without a default assistant', async () => {
+    agentsState.defaultAgentId = null;
     chatState.sessions = [{ key: 'agent:main:session-a', workspacePath: '/Users/alex/workspace/ClawX' }];
     chatState.currentSessionKey = 'agent:main:session-a';
     acpState.activeSessionKey = null;

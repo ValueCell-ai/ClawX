@@ -11,7 +11,7 @@ export type NormalizedSessionPatch = {
   cleared: ReadonlySet<keyof ChatSession>;
 };
 
-type SessionField = Exclude<keyof ChatSession, 'key' | 'createdLocally'>;
+type SessionField = Exclude<keyof ChatSession, 'key' | 'createdLocally' | 'agentSelected'>;
 
 const STRING_FIELDS = [
   'sessionId',

@@ -125,6 +125,8 @@ function translate(key: string, vars?: Record<string, unknown>): string {
       return 'No matching skills found';
     case 'composer.executionAgent':
       return `Execution agent: ${String(vars?.agent ?? '')}`;
+    case 'composer.executionAgentTitle':
+      return 'Choose Agent';
     case 'composer.targetChip':
       return `@${String(vars?.agent ?? '')}`;
     case 'composer.gatewayDisconnectedPlaceholder':
@@ -1530,6 +1532,24 @@ describe('ChatInput execution agent and composer', () => {
     fireEvent.click(screen.getByTitle('Send'));
 
     expect(onSend).toHaveBeenCalledWith('Hello direct agent', undefined);
+  });
+
+  it('lets the user explicitly select main even when the placeholder key already contains main', () => {
+    configureAgentAndModelPickers();
+    const onSelectAgent = vi.fn();
+    const onSend = vi.fn();
+    render(<TooltipProvider><ChatInput agentSelectionRequired sendDisabled onSend={onSend} onSelectAgent={onSelectAgent} /></TooltipProvider>);
+    const trigger = screen.getByTestId('chat-composer-agent');
+    expect(trigger).toHaveAccessibleName('Choose Agent');
+    fillComposer(screen.getByRole('textbox'), 'Unsent work');
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', keyCode: 13 });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const main = screen.getByTestId('chat-agent-option-main');
+    expect(main).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(main);
+    expect(onSelectAgent).toHaveBeenCalledWith('main');
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('keeps the ACP composer enabled while gateway is running but not yet ready', () => {

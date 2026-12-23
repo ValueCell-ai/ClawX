@@ -333,6 +333,17 @@ describe('agent config lifecycle', () => {
     await expect(listConfiguredAgentIds()).resolves.toEqual(['main']);
   });
 
+  it.each([
+    { agents: { entries: { research: {} } }, owner: 'research' },
+    { agents: { list: [{ id: 'writer' }, { id: 'research', default: true }] }, owner: 'research' },
+    { agents: { ownership: 'explicit', entries: { writer: {}, research: {} }, defaults: { systemAgent: { agentId: 'missing' } } }, owner: undefined },
+  ])('recognizes only a sole or declared owner in $agents', async ({ agents, owner }) => {
+    const { listAgentsSnapshotFromConfig } = await import('@electron/utils/agent-config');
+    const snapshot = await listAgentsSnapshotFromConfig({ agents }, []);
+    expect(snapshot.selectionRequired).toBe(!owner);
+    expect(snapshot.agents.find(agent => agent.isDefault)?.id).toBe(owner);
+  });
+
   it('reads a keyed OpenClaw 2026.10 roster and its system agent as the default', async () => {
     await writeOpenClawJson({
       agents: {
@@ -350,6 +361,7 @@ describe('agent config lifecycle', () => {
     await expect(listConfiguredAgentIds()).resolves.toEqual(['coder', 'main']);
     const snapshot = await listAgentsSnapshot();
     expect(snapshot.defaultAgentId).toBe('main');
+    expect(snapshot.selectionRequired).toBe(false);
     expect(snapshot.agents.map((agent) => [agent.id, agent.isDefault])).toEqual([
       ['coder', false],
       ['main', true],

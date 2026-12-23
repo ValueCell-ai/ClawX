@@ -296,6 +296,7 @@ export function Chat() {
   const removeWorkspace = useSettingsStore((s) => s.removeWorkspace);
   const fetchAgents = useAgentsStore((s) => s.fetchAgents);
   const agents = useAgentsStore((s) => s.agents);
+  const noDefaultAgent = useAgentsStore((s) => s.defaultAgentId === null);
   const rosterSettled = useAgentsStore((s) => !s.loading && (!!s.error || s.agents.length > 0));
   const [lastPromptAttemptSessionKey, setLastPromptAttemptSessionKey] = useState<string | null>(null);
   const [questionDirectoryOpenSessionKey, setQuestionDirectoryOpenSessionKey] = useState<string | null>(null);
@@ -312,9 +313,10 @@ export function Chat() {
     [currentSessionKey, sessions],
   );
   const hasExistingConversation = currentSession !== null && !currentSession.createdLocally;
+  const agentSelectionRequired = noDefaultAgent && !hasExistingConversation && !currentSession?.agentSelected;
   const currentAgent = useMemo(
-    () => (agents ?? []).find((agent) => agent.id === currentAgentId) ?? null,
-    [agents, currentAgentId],
+    () => agentSelectionRequired ? null : (agents ?? []).find((agent) => agent.id === currentAgentId) ?? null,
+    [agents, currentAgentId, agentSelectionRequired],
   );
   const untitledSession = t('common:sidebar.untitledSession');
   const catalogSessionTitle = currentSession?.createdLocally
@@ -327,7 +329,7 @@ export function Chat() {
   const needsAgent = (!hasExistingConversation || canonicalMain) && !currentAgent;
   const lookupFailure = historyWorkspace.failed
     ? { message: t('workspace.lookupFailed'), retry: historyWorkspace.retry }
-    : needsAgent && rosterSettled
+    : needsAgent && rosterSettled && !agentSelectionRequired
       ? { message: t('workspace.agentLookupFailed'), retry: fetchAgents }
       : undefined;
   const effectiveWorkspace = resolveEffectiveWorkspace({
@@ -915,10 +917,13 @@ export function Chat() {
           {(!isCurrentSessionSubagent || currentSubagentBusy) && <ChatInput
             welcome={isWelcome}
             availableCommands={visibleAcpTimeline.metadata.availableCommands}
+            agentSelectionRequired={agentSelectionRequired}
             onSelectAgent={(agentId) => {
               const agent = agents.find((candidate) => candidate.id === agentId);
-              if (!agent || agent.id === currentAgentId) return;
-              setChatWorkspacePath(agent.workspace || cwd);
+              if (!agent || agent.id === currentAgent?.id) return;
+              if (!agentSelectionRequired || isDefaultWorkspacePath(chatWorkspacePath)) {
+                setChatWorkspacePath(agent.workspace || cwd);
+              }
               useChatStore.getState().newSession({ agentId: agent.id, preserveDraft: true });
             }}
             draft={composerDraft}

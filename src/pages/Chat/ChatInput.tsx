@@ -72,6 +72,7 @@ interface ChatInputProps {
   welcome?: boolean;
   onSend: (text: string, attachments?: FileAttachment[], targetAgentId?: string | null) => void | Promise<boolean | { error: string }>;
   onSelectAgent?: (agentId: string) => void;
+  agentSelectionRequired?: boolean;
   onStop?: () => void;
   isPromptInTimeline?: (id: string) => boolean;
   draft?: string;
@@ -237,6 +238,7 @@ export function ChatInput({
   welcome = false,
   onSend,
   onSelectAgent,
+  agentSelectionRequired = false,
   onStop,
   isPromptInTimeline,
   draft,
@@ -301,7 +303,7 @@ export function ChatInput({
   const providerDefaultAccountId = useProviderStore((s) => s.defaultAccountId);
   const providerVendors = useProviderStore((s) => s.vendors);
   const refreshProviderSnapshot = useProviderStore((s) => s.refreshProviderSnapshot);
-  const currentAgentId = useChatStore((s) => s.currentAgentId);
+  const currentAgentId = useChatStore((s) => agentSelectionRequired ? '' : s.currentAgentId);
   const currentSessionKey = useChatStore((s) => s.currentSessionKey);
   const failedPrompts = useComposerDraftStore((s) => s.failedPrompts[currentSessionKey]);
   const submissionPending = useComposerDraftStore((s) => !!s.submissions[currentSessionKey]?.length);
@@ -312,10 +314,8 @@ export function ChatInput({
     () => (agents ?? []).find((agent) => agent.id === currentAgentId) ?? null,
     [agents, currentAgentId],
   );
-  const currentAgentName = useMemo(
-    () => currentAgent?.name ?? currentAgentId,
-    [currentAgent, currentAgentId],
-  );
+  const currentAgentName = agentSelectionRequired ? t('composer.executionAgentTitle') : currentAgent?.name ?? currentAgentId;
+  const agentPickerLabel = agentSelectionRequired ? currentAgentName : t('composer.executionAgent', { agent: currentAgentName });
   const modelOptions = useMemo(
     () => buildConfiguredModelOptions(
       providerAccounts,
@@ -1127,8 +1127,8 @@ export function ChatInput({
                       pickerOpen && 'bg-black/5 dark:bg-white/10'
                     )}
                     disabled={sending || imageGenerating || admitting || sessionModel.writing}
-                    title={t('composer.executionAgent', { agent: currentAgentName })}
-                    aria-label={t('composer.executionAgent', { agent: currentAgentName })}
+                    title={agentPickerLabel}
+                    aria-label={agentPickerLabel}
                     aria-expanded={pickerOpen}
                   >
                     <Bot className="h-3.5 w-3.5 shrink-0" />

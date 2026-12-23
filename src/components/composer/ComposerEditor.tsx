@@ -127,8 +127,10 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     && !props.disabled && !props.readOnly && !props.suspendSuggestions;
   const optionCount = commands.length + matches.length;
   const selectedIndex = activeIndex < optionCount ? activeIndex : 0;
-  const menuState = useRef({ open: menuOpen, commands, matches, selectedIndex });
-  useLayoutEffect(() => { menuState.current = { open: menuOpen, commands, matches, selectedIndex }; });
+  // Empty, loading and error panels leave the editor's keyboard behavior intact.
+  const hasActiveOption = menuOpen && optionCount > 0;
+  const menuState = useRef({ hasActiveOption, commands, matches, selectedIndex });
+  useLayoutEffect(() => { menuState.current = { hasActiveOption, commands, matches, selectedIndex }; });
 
   useLayoutEffect(() => {
     const switching = activeKey.current !== currentKey;
@@ -295,7 +297,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
     editor.registerCommand(KEY_ENTER_COMMAND, event => {
       if (!event || event.isComposing || event.keyCode === 229 || editor.isComposing()) return false;
       if (event.shiftKey) return false;
-      if (menuState.current.open) {
+      if (menuState.current.hasActiveOption) {
         event.preventDefault();
         const { commands, matches, selectedIndex } = menuState.current;
         const command = commands[selectedIndex];
@@ -308,11 +310,11 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
       return false;
     }, COMMAND_PRIORITY_HIGH),
     ...[KEY_ARROW_DOWN_COMMAND, KEY_ARROW_UP_COMMAND].map((command, direction) => editor.registerCommand(command, event => {
-      if (!menuState.current.open || editor.isComposing()) return false;
+      if (!menuState.current.hasActiveOption || editor.isComposing()) return false;
       event?.preventDefault();
       const { commands, matches, selectedIndex } = menuState.current;
       const count = commands.length + matches.length;
-      if (count) setActiveIndex((selectedIndex + (direction === 0 ? 1 : -1) + count) % count);
+      setActiveIndex((selectedIndex + (direction === 0 ? 1 : -1) + count) % count);
       return true;
     }, COMMAND_PRIORITY_HIGH)),
     editor.registerCommand(KEY_BACKSPACE_COMMAND, event => {
@@ -375,7 +377,7 @@ const Editor = forwardRef<ComposerEditorHandle, Props>(function Editor(props, re
         <ContentEditable id={props.id} data-testid={props.testId} role="textbox" aria-multiline="true"
           aria-label={props.ariaLabel ?? props.placeholder} aria-disabled={props.disabled || undefined} aria-readonly={props.readOnly || undefined}
           aria-autocomplete="list" aria-expanded={menuOpen} aria-controls={menuOpen ? listId : undefined}
-          aria-activedescendant={menuOpen && optionCount > 0 ? `${listId}-${selectedIndex}` : undefined}
+          aria-activedescendant={hasActiveOption ? `${listId}-${selectedIndex}` : undefined}
           className={cn('clawx-composer-editor w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-base leading-relaxed outline-none selection:bg-primary/20', props.className)}
           onClick={event => {
             const token = (event.target as HTMLElement).closest<HTMLElement>('[data-clawx-skill]');

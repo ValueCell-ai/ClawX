@@ -9,7 +9,7 @@ import type { AgentSummary, AgentsSnapshot } from '@/types/agent';
 
 interface AgentsState {
   agents: AgentSummary[];
-  defaultAgentId: string;
+  defaultAgentId: string | null;
   defaultModelRef: string | null;
   configuredChannelTypes: string[];
   channelOwners: Record<string, string>;
@@ -27,7 +27,7 @@ interface AgentsState {
 function applySnapshot(snapshot: AgentsSnapshot | undefined) {
   return snapshot ? {
     agents: snapshot.agents ?? [],
-    defaultAgentId: snapshot.defaultAgentId ?? 'main',
+    defaultAgentId: snapshot.selectionRequired ? null : snapshot.defaultAgentId ?? 'main',
     defaultModelRef: snapshot.defaultModelRef ?? null,
     configuredChannelTypes: snapshot.configuredChannelTypes ?? [],
     channelOwners: snapshot.channelOwners ?? {},
@@ -43,11 +43,11 @@ function reconcileChatAgentSnapshot(snapshot: AgentsSnapshot | undefined): void 
 
   // The initial local draft precedes discovery. An explicit OpenClaw roster
   // need not include "main". Never retarget history or a submitted prompt.
-  if (chat.currentAgentId !== 'main' || !agents.length || agents.some(agent => agent.id === 'main')) return;
+  if (snapshot.selectionRequired || chat.currentAgentId !== 'main' || !agents.length || agents.some(agent => agent.id === 'main')) return;
   const key = chat.currentSessionKey;
   const drafts = useComposerDraftStore.getState();
-  if (!chat.sessions.some(session => session.key === key && session.createdLocally)
-    || drafts.submissions[key]?.length || drafts.failedPrompts[key]?.length) return;
+  const session = chat.sessions.find(row => row.key === key);
+  if (!session?.createdLocally || session.agentSelected || drafts.submissions[key]?.length || drafts.failedPrompts[key]?.length) return;
   const agent = agents.find(candidate => candidate.id === snapshot.defaultAgentId);
   if (!agent || agent.id === chat.currentAgentId) return;
   const settings = useSettingsStore.getState();

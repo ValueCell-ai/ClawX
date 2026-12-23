@@ -30,6 +30,7 @@ touchedAreas:
   - shared/chat/**
   - shared/host-api/contract.ts
   - shared/i18n/**
+  - shared/types/agent.ts
   - shared/types/channel.ts
   - shared/types/cron.ts
   - shared/model-id.ts
@@ -255,8 +256,10 @@ layout. The checks below cover the workflows shared by this change.
 
 - Start with a local draft distinct from the main session, even if the catalog
   loads late. Show no historical usage on a blank draft. Create its session on
-  first send. If main is absent, bind the draft to the configured default
-  assistant. Selecting an existing chat restores history without recreating it.
+  first send. If main is absent, bind the draft only to a confirmed default.
+  When OpenClaw requires selection, check both roster orders. Keep the draft
+  editable with attachments intact, require an explicit choice before sending
+  and preserve existing conversations.
 - Choosing another assistant starts a fresh task with its workspace and skills.
   Carry unsent content without sending, moving history or overriding the recipient
   at dispatch. Keep shortcuts disabled until availability is known and invalidate
@@ -266,6 +269,8 @@ layout. The checks below cover the workflows shared by this change.
   names. Check IME, multiline text, dictation, token deletion, unknown skills,
   keyboard navigation and draft isolation across sessions. Group native chat
   commands separately from skills and preserve Enter submission of commands.
+  With no selectable suggestion, Enter sends in chat and inserts a newline
+  in scheduled tasks, including during skill loading and after lookup errors.
 - Recover native clipboard paths through Main only for matching files. Preserve
   order, removal and session ownership through staging. Replace placeholders
   with authorized IDs before sending. Block premature submission, retain failed

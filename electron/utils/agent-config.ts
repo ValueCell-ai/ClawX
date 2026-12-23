@@ -97,6 +97,7 @@ export interface AgentSummary {
 export interface AgentsSnapshot {
   agents: AgentSummary[];
   defaultAgentId: string;
+  selectionRequired: boolean;
   defaultModelRef: string | null;
   configuredChannelTypes: string[];
   channelOwners: Record<string, string>;
@@ -184,6 +185,7 @@ function normalizeAgentsConfig(config: AgentConfigDocument): {
   agentsConfig: AgentsConfig;
   entries: AgentListEntry[];
   defaultAgentId: string;
+  selectionRequired: boolean;
 } {
   const agentsConfig = (config.agents && typeof config.agents === 'object'
     ? { ...(config.agents as AgentsConfig) }
@@ -196,15 +198,20 @@ function normalizeAgentsConfig(config: AgentConfigDocument): {
       agentsConfig,
       entries: [main],
       defaultAgentId: MAIN_AGENT_ID,
+      selectionRequired: false,
     };
   }
 
-  const defaultAgentId = findRosterEntryId(rawEntries, readOwnerAgentId(agentsConfig.defaults?.systemAgent))
-    ?? (rawEntries.find((entry) => entry.default) ?? rawEntries[0]).id;
+  // Match agents.list on the same config revision, including offline snapshots.
+  // Preserve the compatibility ID used for legacy data and migration separately.
+  const systemAgent = findRosterEntryId(rawEntries, readOwnerAgentId(agentsConfig.defaults?.systemAgent));
+  const marked = rawEntries.filter(entry => entry.default === true);
+  const hasOwner = agentsConfig.ownership === 'explicit' ? !!systemAgent : marked.length === 1;
   return {
     agentsConfig,
     entries: rawEntries,
-    defaultAgentId,
+    defaultAgentId: systemAgent ?? marked[0]?.id ?? rawEntries[0].id,
+    selectionRequired: rawEntries.length > 1 && !hasOwner,
   };
 }
 
@@ -458,7 +465,7 @@ function listConfiguredAccountIdsForChannel(config: AgentConfigDocument, channel
 }
 
 async function buildSnapshotFromConfig(config: AgentConfigDocument, preloadedChannels?: string[]): Promise<AgentsSnapshot> {
-  const { entries, defaultAgentId } = normalizeAgentsConfig(config);
+  const { entries, defaultAgentId, selectionRequired } = normalizeAgentsConfig(config);
   const configuredChannels = preloadedChannels
     ?? await listConfiguredChannelsFromConfig(config as OpenClawConfig);
   const { channelToAgent, accountToAgent } = getChannelBindingMap(config.bindings);
@@ -515,7 +522,7 @@ async function buildSnapshotFromConfig(config: AgentConfigDocument, preloadedCha
     return {
       id: entry.id,
       name: entry.name || (entry.id === MAIN_AGENT_ID ? MAIN_AGENT_NAME : entry.id),
-      isDefault: entry.id === defaultAgentId,
+      isDefault: !selectionRequired && entry.id === defaultAgentId,
       modelDisplay: modelLabel,
       modelRef: effectiveModelRef,
       overrideModelRef: explicitModelRef,
@@ -533,6 +540,7 @@ async function buildSnapshotFromConfig(config: AgentConfigDocument, preloadedCha
   return {
     agents,
     defaultAgentId,
+    selectionRequired,
     defaultModelRef,
     configuredChannelTypes: configuredChannels.map((channelType) => toUiChannelType(channelType)),
     channelOwners,
