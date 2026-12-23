@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ProviderAccount, ProviderConfig, ProviderType } from '../../shared/providers/types';
 import { getProviderDefinition } from '../../shared/providers/registry';
 import { getClawXProviderStore } from './store-instance';
@@ -67,6 +68,45 @@ export async function getProviderAccount(accountId: string): Promise<ProviderAcc
   const store = await getClawXProviderStore();
   const accounts = store.get('providerAccounts') as Record<string, ProviderAccount> | undefined;
   return accounts?.[accountId] ?? null;
+}
+
+/** The account and both secret representations are written separately. */
+export async function withProviderAccountRollback<T>(
+  id: string,
+  persist: () => Promise<T>,
+  publish: () => Promise<void>,
+): Promise<T> {
+  const store = await getClawXProviderStore();
+  const keys = ['providerAccounts', 'apiKeys', 'providerSecrets'] as const;
+  const snapshot = (): unknown[] => keys.map(key => structuredClone(store.get(key)?.[id]));
+  const before = snapshot();
+  let staged: unknown[] | undefined;
+  try {
+    const saved = await persist();
+    staged = snapshot();
+    await publish();
+    return saved;
+  } catch (error) {
+    // A partial cache write may itself be the failure. Restore changed entries
+    // independently and never replace another account or a newer persisted edit.
+    const failures: unknown[] = [];
+    for (const [i, key] of keys.entries()) {
+      try {
+        const entries = { ...store.get(key) };
+        if (isDeepStrictEqual(entries[id], before[i])) continue;
+        if (staged && !isDeepStrictEqual(entries[id], staged[i])) continue;
+        if (before[i] === undefined) delete entries[id];
+        else entries[id] = before[i];
+        store.set(key, entries);
+      } catch (failure) {
+        failures.push(failure);
+      }
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Provider account rollback failed', { cause: error });
+    }
+    throw error;
+  }
 }
 
 export async function saveProviderAccount(account: ProviderAccount): Promise<void> {

@@ -1,12 +1,15 @@
 import { normalizeModelIdForRuntimeProvider } from '../../../shared/model-id';
 import type { GatewayManager } from '../../gateway/manager';
-import { getProviderAccount, listProviderAccounts, providerAccountToConfig } from './provider-store';
+import { getProviderAccount, listProviderAccounts, providerAccountToConfig, withProviderAccountRollback } from './provider-store';
+import { reloadOpenClawSecretsIfRunning } from '../../gateway/config-delivery';
 import { miniMaxAuthMode } from './minimax-auth';
 import { getProviderSecret } from '../secrets/secret-store';
 import type { ProviderConfig } from '../../utils/secure-storage';
 import { getAllProviders, getApiKey, getProvider } from '../../utils/secure-storage';
 import { getProviderConfig, getProviderDefaultModel } from '../../utils/provider-registry';
 import {
+  checkProviderFallbackOwner,
+  publishWithProviderKey,
   ensureAnthropicMessagesModelMaxTokens,
   ensureOpenClawProviderAgentRuntimePins,
   migrateAllAgentAuthProfilesToSqlite,
@@ -497,37 +500,44 @@ export async function syncAgentModelOverrideToRuntime(agentId: string): Promise<
   await syncAgentModelsToRuntime(new Set([agentId]));
 }
 
-/**
- * Compare and update native fallback ownership before caching any account or
- * credential changes. Agent model files are derived only after persistence.
- */
-export async function applyProviderFallbackEdit(
+/** Stage the account and key first. Only publish the new endpoint and chain together. */
+export async function applyProviderFallbackEdit<T>(
   previous: ProviderConfig,
   config: ProviderConfig,
-  apiKey?: string,
-): Promise<void> {
+  apiKey: string | undefined,
+  persist: () => Promise<T>,
+): Promise<T> {
   const context = await resolveRuntimeSyncContext(config, apiKey);
   if (!context) throw new Error('FALLBACK_SCOPE_CHANGED');
+  await checkProviderFallbackOwner(context.runtimeProviderKey);
   const providers = new Map((await getAllProviders()).map(provider => [provider.id, provider]));
   for (const account of await listProviderAccounts()) {
     providers.set(account.id, providerAccountToConfig(account));
   }
-  await syncRuntimeProviderConfig(config, context, {
+  const edit = {
     previous: getProviderFallbackModelRefs(previous, providers),
     next: getProviderFallbackModelRefs(config, providers),
-  });
+  };
+  const saved = await withProviderAccountRollback(config.id, persist, () =>
+    publishWithProviderKey(context.runtimeProviderKey, apiKey, () =>
+      syncRuntimeProviderConfig(config, context, edit)));
+  // The native config has committed. Never restore old credentials against it,
+  // even if a derived model file or the running Gateway needs a retry.
+  await syncCustomProviderAgentModel(config, context.runtimeProviderKey, apiKey);
+  await syncAgentModelsToRuntime(undefined, config);
+  if (apiKey !== undefined) await reloadOpenClawSecretsIfRunning();
+  return saved;
 }
 
 export async function syncUpdatedProviderToRuntime(
   config: ProviderConfig,
   apiKey: string | undefined,
   _gatewayManager?: GatewayManager,
-  options?: { configAlreadyApplied: boolean },
 ): Promise<void> {
   const context = await resolveRuntimeSyncContext(config, apiKey);
   if (!context) return;
   await syncProviderSecretToRuntime(config, context.runtimeProviderKey, apiKey);
-  if (!options?.configAlreadyApplied) await syncRuntimeProviderConfig(config, context);
+  await syncRuntimeProviderConfig(config, context);
   await syncCustomProviderAgentModel(config, context.runtimeProviderKey, apiKey);
   await syncAgentModelsToRuntime(undefined, config);
 }

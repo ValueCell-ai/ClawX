@@ -297,9 +297,12 @@ layout. The checks below cover the workflows shared by this change.
 - Edit same-service and cross-service fallbacks in provider settings. Preserve
   existing global and assistant chains, explicit empty chains, unknown fields
   and external references through unrelated saves and upgrades.
-- Reject stale fallback edits before changing credentials. Publish the edited
-  service and secret consistently to agent models. Distinguish legacy MiniMax
-  API keys from OAuth and canonicalize the historical OpenAI Codex prefix.
+- Reject stale fallback edits before changing credentials. For both account and
+  legacy edits, inject account, key and native write failures. Verify the original
+  endpoint, chain and credentials survive and the same edit succeeds on retry.
+  Publish the edited service and secret consistently to agent models. Distinguish
+  legacy MiniMax API keys from OAuth and canonicalize the historical OpenAI
+  Codex prefix.
 - Scope usage totals, charts and details to the selected range. Include empty
   dates and proportional bars. Resolve display names without changing recorded
   keys. Keep valid pagination and reading position through chart changes and

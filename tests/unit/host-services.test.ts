@@ -126,7 +126,7 @@ const {
   syncDefaultProviderToRuntimeMock: vi.fn(),
   syncDeletedProviderToRuntimeMock: vi.fn(),
   syncSavedProviderToRuntimeMock: vi.fn(),
-  applyProviderFallbackEditMock: vi.fn(),
+  applyProviderFallbackEditMock: vi.fn((_previous, _next, _key, persist) => persist()),
   syncUpdatedProviderToRuntimeMock: vi.fn(),
   syncLaunchAtStartupSettingFromStoreMock: vi.fn(),
   syncProxyConfigToOpenClawMock: vi.fn(),
@@ -556,14 +556,15 @@ describe('host services', () => {
 
     await expect(api.updateAccount({ accountId: account.id, updates })).resolves.toMatchObject({ success: true });
 
-    expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: account.id }), undefined, gatewayManager,
-      { configAlreadyApplied: fallbacksChanged },
-    );
-    expect(applyProviderFallbackEditMock).toHaveBeenCalledTimes(Number(fallbacksChanged));
     if (fallbacksChanged) {
       expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock.updateAccount);
-      expect(providerServiceMock.updateAccount).toHaveBeenCalledBefore(syncUpdatedProviderToRuntimeMock);
+      expect(providerServiceMock.updateAccount).toHaveBeenCalledTimes(1);
+      expect(syncUpdatedProviderToRuntimeMock).not.toHaveBeenCalled();
+    } else {
+      expect(applyProviderFallbackEditMock).not.toHaveBeenCalled();
+      expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ id: account.id }), undefined, gatewayManager,
+      );
     }
   });
 
@@ -602,14 +603,15 @@ describe('host services', () => {
 
     await expect(api.updateWithKey({ providerId: provider.id, updates })).resolves.toMatchObject({ success: true });
 
-    expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: provider.id }), undefined, gatewayManager,
-      { configAlreadyApplied: fallbacksChanged },
-    );
-    expect(applyProviderFallbackEditMock).toHaveBeenCalledTimes(Number(fallbacksChanged));
     if (fallbacksChanged) {
       expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock._saveProviderInternal);
-      expect(providerServiceMock._saveProviderInternal).toHaveBeenCalledBefore(syncUpdatedProviderToRuntimeMock);
+      expect(providerServiceMock._saveProviderInternal).toHaveBeenCalledTimes(1);
+      expect(syncUpdatedProviderToRuntimeMock).not.toHaveBeenCalled();
+    } else {
+      expect(applyProviderFallbackEditMock).not.toHaveBeenCalled();
+      expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ id: provider.id }), undefined, gatewayManager,
+      );
     }
   });
 

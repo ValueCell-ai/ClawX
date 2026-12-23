@@ -14,6 +14,7 @@ import { access, mkdir, readFile, readdir, writeFile } from 'fs/promises';
 import { constants, readdirSync, readFileSync, existsSync } from 'fs';
 import { dirname, isAbsolute, join, win32 } from 'path';
 import { homedir } from 'os';
+import { isDeepStrictEqual } from 'node:util';
 import { listConfiguredAgentIds, migrateLegacyAgentRosterInConfig } from './agent-config';
 import { getOpenClawResolvedDir } from './paths';
 import {
@@ -1291,6 +1292,70 @@ export async function getOAuthTokenFromOpenClaw(
   return null;
 }
 
+function setDefaultProviderKey(store: AuthProfilesStore, provider: string, apiKey: string): void {
+  const profileId = `${provider}:default`;
+  store.profiles[profileId] = { type: 'api_key', provider, key: apiKey };
+  store.order ??= {};
+  store.order[provider] ??= [];
+  if (!store.order[provider].includes(profileId)) store.order[provider].push(profileId);
+  store.lastGood ??= {};
+  store.lastGood[provider] = profileId;
+}
+
+/**
+ * Stage a key without reloading the Gateway against the previous endpoint.
+ * Only the affected profile is restored if another agent or config.set fails.
+ * A pending SQLite migration must fail the edit instead of deferring its key.
+ */
+export async function publishWithProviderKey(
+  provider: string,
+  apiKey: string | undefined,
+  publish: () => Promise<void>,
+): Promise<void> {
+  if (apiKey === undefined) return publish();
+  const key = apiKey.trim();
+  const profileId = `${provider}:default`;
+  const ids = await discoverAgentIds();
+  const undo: Array<() => Promise<void>> = [];
+  try {
+    for (const id of ids.length ? ids : ['main']) {
+      const before = await readAuthProfiles(id);
+      const staged = structuredClone(before);
+      if (key) setDefaultProviderKey(staged, provider, key);
+      else if (!removeProfileFromStore(staged, profileId, 'api_key')) continue;
+      writeAuthProfilesToSqlite(staged, id);
+      undo.push(async () => {
+        const current = await readAuthProfiles(id);
+        if (!isDeepStrictEqual(current.profiles[profileId], staged.profiles[profileId])) return;
+        if (before.profiles[profileId]) current.profiles[profileId] = before.profiles[profileId];
+        else delete current.profiles[profileId];
+        for (const field of ['order', 'lastGood', 'usageStats'] as const) {
+          const name = field === 'usageStats' ? profileId : provider;
+          if (!isDeepStrictEqual(current[field]?.[name], staged[field]?.[name])) continue;
+          const previous = before[field]?.[name];
+          if (isDeepStrictEqual(current[field]?.[name], previous)) continue;
+          current[field] ??= {};
+          const entries: Record<string, unknown> = current[field];
+          if (previous === undefined) delete entries[name];
+          else entries[name] = previous;
+        }
+        writeAuthProfilesToSqlite(current, id);
+      });
+    }
+    await publish();
+  } catch (error) {
+    // Agents can share the same SQLite store, so undo in reverse write order.
+    const failures: unknown[] = [];
+    for (const restore of undo.reverse()) {
+      try { await restore(); } catch (failure) { failures.push(failure); }
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Provider credential rollback failed', { cause: error });
+    }
+    throw error;
+  }
+}
+
 /**
  * Save a provider API key to OpenClaw's auth-profiles.json
  */
@@ -1308,19 +1373,7 @@ export async function saveProviderKeyToOpenClaw(
 
   for (const id of agentIds) {
     const store = await readAuthProfiles(id);
-    const profileId = `${provider}:default`;
-
-    store.profiles[profileId] = { type: 'api_key', provider, key: apiKey };
-
-    if (!store.order) store.order = {};
-    if (!store.order[provider]) store.order[provider] = [];
-    if (!store.order[provider].includes(profileId)) {
-      store.order[provider].push(profileId);
-    }
-
-    if (!store.lastGood) store.lastGood = {};
-    store.lastGood[provider] = profileId;
-
+    setDefaultProviderKey(store, provider, apiKey);
     await writeAuthProfiles(store, id);
   }
   await reloadOpenClawSecretsIfRunning();
@@ -2510,6 +2563,22 @@ function ensureMoonshotKimiWebSearchCnBaseUrl(config: Record<string, unknown>, p
   }
 }
 
+function requireFallbackOwner(config: Record<string, unknown>, provider: string) {
+  const agents = isPlainRecord(config.agents) ? config.agents : undefined;
+  const defaults = isPlainRecord(agents?.defaults) ? agents.defaults : undefined;
+  const model = defaults?.model;
+  const primary = isPlainRecord(model) ? model.primary : model;
+  if (!defaults || typeof primary !== 'string' || !primary.trim().startsWith(`${provider}/`)) {
+    throw new Error('FALLBACK_SCOPE_CHANGED');
+  }
+  return { defaults, model, primary };
+}
+
+/** Read-only preflight. The native transaction repeats this check on every attempt. */
+export async function checkProviderFallbackOwner(provider: string): Promise<void> {
+  requireFallbackOwner(await readOpenClawJson(), provider);
+}
+
 /**
  * Register or update a provider's configuration in openclaw.json
  * without changing the current default model.
@@ -2524,15 +2593,7 @@ export async function syncProviderConfigToOpenClaw(
 
     const edit = override.fallbackEdit;
     if (edit) {
-      // Recheck ownership inside the config transaction. A stored ClawX account
-      // preference can be stale or absent when OpenClaw was configured externally.
-      const agents = isPlainRecord(config.agents) ? config.agents : undefined;
-      const defaults = isPlainRecord(agents?.defaults) ? agents.defaults : undefined;
-      const model = defaults?.model;
-      const primary = isPlainRecord(model) ? model.primary : model;
-      if (!defaults || typeof primary !== 'string' || !primary.trim().startsWith(`${provider}/`)) {
-        throw new Error('FALLBACK_SCOPE_CHANGED');
-      }
+      const { defaults, model, primary } = requireFallbackOwner(config, provider);
       // The service editor owns only the references it previously saved. Keep
       // native entries that have no representation in this account's settings.
       const existing = isPlainRecord(model) && Array.isArray(model.fallbacks) ? model.fallbacks : [];
