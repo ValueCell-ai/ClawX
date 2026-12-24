@@ -187,6 +187,7 @@ requiredTests:
   - tests/e2e/cron-schedule.spec.ts
   - tests/e2e/cron-skill-picker.spec.ts
   - tests/e2e/developer-mode.spec.ts
+  - tests/e2e/dialog-transitions.spec.ts
   - tests/e2e/dropdown-motion.spec.ts
   - tests/e2e/gateway-lifecycle.spec.ts
   - tests/e2e/image-generation-settings.spec.ts

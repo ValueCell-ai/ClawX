@@ -199,7 +199,11 @@ test('ignores paths and inline slashes and sends the selected skill as plain tex
   await input.press('Shift+Enter');
   await page.keyboard.type('second line');
   await input.press('Enter');
-  await expect.poll(() => recordedPrompts(electronApp)).toMatchObject([{ message: '/docx  你好\nsecond line' }]);
+  // Lexical can serialize the break as a paragraph boundary. Check both lines
+  // in one prompt without pinning the number of newline characters.
+  await expect.poll(() => recordedPrompts(electronApp)).toMatchObject([
+    { message: expect.stringMatching(/^\/docx {2}你好(?:\r?\n){1,2}second line$/) },
+  ]);
   expect(JSON.stringify(await recordedPrompts(electronApp))).not.toContain('clawx-skill');
   await expect(input).toHaveText('');
 });
