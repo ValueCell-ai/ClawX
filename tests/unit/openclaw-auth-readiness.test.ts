@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,13 +29,13 @@ async function seedState(contentVersion = 22, headerVersion = 1) {
     db.exec('COMMIT');
   } finally { db.close(); }
 }
-async function seedAgent(version: number, marker = version, id = 'main') {
+async function seedAgent(version: number, marker = version, id = 'main', appVersion = '2026.10.5') {
   await mkdir(join(agentPath(id), '..'), { recursive: true });
   const db = new DatabaseSync(agentPath(id));
   try {
     db.exec('BEGIN');
     db.exec(getBundledAgentSchema(version));
-    db.prepare("INSERT INTO schema_meta VALUES ('primary','agent',?,?,'2026.10.5',1,1)").run(marker, id);
+    db.prepare("INSERT INTO schema_meta VALUES ('primary','agent',?,?,?,1,1)").run(marker, id, appVersion);
     db.exec(`PRAGMA user_version = ${marker}`);
     db.exec('COMMIT');
   } finally { db.close(); }
@@ -134,6 +135,73 @@ describe('read-only auth projection admission', () => {
     await seedAgent(25, 25, 'research');
     expect(await inspect(['research', 'main', 'research'])).toEqual({ ready: false, reason: 'agent:research:schema-25' });
   });
+
+  it('lets Doctor recover only a registered v27 database mislabeled by old auth writes', async () => {
+    await seedState();
+    const versions = { main: 27, legacy: 1, older: 26, missing: 27, unregistered: 27, future: 27, producer: 27, incomplete: 27 };
+    for (const [id, version] of Object.entries(versions)) {
+      await seedAgent(version, 1, id, id === 'producer' ? '2026.10.5' : '2026.10.10');
+      if (id !== 'unregistered') {
+        editState(`INSERT INTO agent_databases(agent_id,path,schema_version,last_seen_at)
+          VALUES ('${id}','agents/${id}/agent/openclaw-agent.sqlite',${id === 'future' ? 28 : 27},1)`);
+      }
+      const db = new DatabaseSync(agentPath(id));
+      try {
+        if (id === 'missing') db.exec('DROP TABLE context_engine_turn_outbox');
+        if (id === 'incomplete') db.exec('DROP TABLE auth_profile_store');
+        db.exec("INSERT INTO schema_meta VALUES ('media-persistence-rows-v1','agent',1,NULL,'2026.10.10',1,1)");
+      } finally { db.close(); }
+    }
+    expect(await inspect()).toEqual({ ready: false, reason: 'agent:main:schema-1' });
+    // Keep the last committed row in WAL while the real maintenance step takes its backup.
+    const store = JSON.stringify({ version: 1, profiles: {} });
+    const writer = new DatabaseSync(agentPath());
+    try {
+      writer.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+      writer.prepare("INSERT INTO auth_profile_store VALUES ('primary',?,1)").run(store);
+      execFileSync(process.execPath, ['-e', `
+        (async () => {
+          const { r: acquire } = await import('./node_modules/openclaw/dist/gateway-lock-CcIPEAYy.mjs');
+          const { t: preflight } = await import('./node_modules/openclaw/dist/doctor-database-preflight-CyjmfmhN.mjs');
+          const { prepareDoctorDatabaseMigrations } = await import('./node_modules/openclaw/dist/doctor-schema-migrations-CALTNE5_.mjs');
+          const lock = await acquire({ allowInTests: true, role: 'sqlite-maintenance', timeoutMs: 2000 });
+          try {
+            await lock.run(async () => {
+              const schemas = await preflight({ cfg: {} });
+              const targets = schemas.agentDatabaseMigrationDiscovery.discovery.schemaTargets;
+              await prepareDoctorDatabaseMigrations({
+                env: process.env, agentDatabaseTargets: targets, databasePaths: targets.map(t => t.path),
+                pendingMigrations: schemas.pendingMigrations, pendingDatabasePaths: schemas.pendingMigrations.map(m => m.path),
+              });
+            });
+          } finally { await lock.release(); }
+        })();
+      `], {
+        env: {
+          ...process.env, HOME: testHome, USERPROFILE: testHome, LOCALAPPDATA: join(testHome, 'local'),
+          OPENCLAW_STATE_DIR: join(testHome, '.openclaw'),
+        },
+        timeout: 45_000,
+      });
+    } finally { writer.close(); }
+    const dir = join(agentPath(), '..');
+    const backup = (await readdir(dir)).filter(name => name.startsWith('openclaw-agent.sqlite.pre-startup-migration-') && name.endsWith('.bak'));
+    expect(backup).toHaveLength(1);
+    const backupPath = join(dir, backup[0]);
+    for (const file of [...Object.keys(versions).map(id => agentPath(id)), backupPath]) {
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        const expected = file === agentPath() ? 27 : 1;
+        expect(db.prepare('PRAGMA user_version').get()?.user_version, file).toBe(expected);
+        expect(db.prepare("SELECT schema_version FROM schema_meta WHERE meta_key='primary'").get()?.schema_version).toBe(expected);
+        expect(db.prepare("SELECT schema_version FROM schema_meta WHERE meta_key='media-persistence-rows-v1'").get()?.schema_version).toBe(1);
+        if (file === agentPath() || file === backupPath) {
+          expect(db.prepare("SELECT store_json FROM auth_profile_store WHERE store_key='primary'").get()?.store_json).toBe(store);
+        }
+      } finally { db.close(); }
+    }
+    expect(await inspect()).toEqual({ ready: true });
+  }, 60_000);
 
   it('refuses future shared content and agent versions', async () => {
     await seedState(23, 1);

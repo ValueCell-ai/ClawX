@@ -146,6 +146,56 @@ describe('OpenClaw Windows lock startup compatibility', () => {
     expect(heartbeat).not.toHaveBeenCalled();
   });
 
+  it('accepts stale Windows Gateway records only when they predate the local copy', async () => {
+    const source = await readFile(path.join(runtime, 'dist/gateway-state-owner-record-iGXCdOwF.mjs'), 'utf8');
+    const leases = await readFile(path.join(runtime, 'dist/gateway-owner-lease-Bo_AN-kL.mjs'), 'utf8');
+    const home = 'C:\\Users\\new';
+    const root = path.win32.join(home, '.openclaw');
+    const lock = path.win32.join(root, 'tmp', 'openclaw', 'gateway.state.lock');
+    const db = path.win32.join(root, 'state', 'openclaw.sqlite');
+    const now = Date.now();
+    const old = now - 22_175_000;
+    const stat = { birthtimeMs: now - 1000, mtimeMs: old, nlink: 1, isFile: () => true };
+    const realpath = vi.fn((file: string) => file);
+    const { classifyGatewayLockProcessNamespace: classify, resolveStoppedGatewayOwnerLease: resolve } = runInNewContext([
+      declaration(source, 'classifyGatewayOwnerProcessNamespace'),
+      declaration(source, 'classifyGatewayLockProcessNamespace'),
+      declaration(leases, 'resolveStoppedGatewayOwnerLease'),
+      '({ classifyGatewayLockProcessNamespace, resolveStoppedGatewayOwnerLease })',
+    ].join('\n'), {
+      process: { platform: 'win32' }, os: { hostname: () => 'new', homedir: () => home }, path: path.win32,
+      fs: { lstatSync: () => stat, statSync: () => stat, realpathSync: { native: realpath } },
+      GatewayProcessNamespaceSchema: { safeParse: (data: unknown) => ({ data }) },
+      GATEWAY_OWNER_HEARTBEAT_STALE_MS: 90_000, GatewayLockNamespaceError: Error,
+    });
+    const remote = { host: 'old', platform: 'win32', identity: recorded };
+    const lease = { host: remote.host, processNamespace: remote, state: 'unknown', expired: true, heartbeatAt: old };
+    expect(classify(remote, lock)).toBe('dead');
+    expect(classify(remote, lock.replace('state', 'a12bc345'))).toBe('dead');
+    expect(resolve(lease, db)).toBe(lease);
+    expect(() => resolve({ ...lease, expired: false }, db)).toThrow();
+    expect(() => resolve({ ...lease, state: 'live' }, db)).toThrow();
+    expect(() => resolve({ ...lease, host: 'other' }, db)).toThrow();
+    expect(() => resolve({ ...lease, heartbeatAt: 0 }, db)).toThrow();
+    expect(() => resolve({ ...lease, heartbeatAt: now - 5000 }, db)).toThrow();
+    expect(() => resolve(lease, '\\\\server\\share\\state\\openclaw.sqlite')).toThrow();
+    expect(classify(remote, lock.replace('.openclaw', 'shared'))).toBe('unknown');
+    expect(classify(remote, path.win32.join(home, 'AppData', 'Local', 'OpenClaw', 'locks', 'state.abc.lock'))).toBe('unknown');
+    realpath.mockReturnValueOnce('D:\\shared\\gateway.state.lock');
+    expect(classify(remote, lock)).toBe('unknown');
+    realpath.mockImplementationOnce(() => { throw new Error('EACCES'); });
+    expect(classify(remote, lock)).toBe('unknown');
+    stat.nlink = 2;
+    expect(() => resolve(lease, db)).toThrow();
+    stat.nlink = 1;
+    stat.birthtimeMs = old - 1;
+    expect(classify(remote, lock)).toBe('unknown');
+    expect(() => resolve(lease, db)).toThrow();
+    stat.birthtimeMs = now - 1000;
+    stat.mtimeMs = now - 5000;
+    expect(classify(remote, lock)).toBe('unknown');
+  });
+
   it('keeps read and reclamation decisions consistent for missing start times, a recycled PID and stale heartbeats', async () => {
     const local = { host: 'workstation', platform: 'win32', identity: recorded };
     const oldBoot = { ...local, identity: '2000-01-02T03:04:05.0000000Z' };
