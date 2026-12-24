@@ -320,6 +320,18 @@ describe('provider metadata', () => {
     }
   });
 
+  it.each(['minimax-portal', 'minimax-portal-cn'])('exposes M4 in the %s gateway model catalog', (provider) => {
+    const config = getProviderConfig(provider);
+    expect(config?.api).toBe('anthropic-messages');
+    expect(config?.models?.find((model) => model.id === 'MiniMax-M4')).toMatchObject({
+      reasoning: true,
+      input: ['text', 'image'],
+      contextWindow: 1000000,
+      maxTokens: 262144,
+    });
+    expect(getProviderDefaultModel(provider)).toBe('MiniMax-M3');
+  });
+
   it('shows OAuth-capable provider model overrides regardless of dev mode and preserves defaults', () => {
     const openai = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'openai');
     const google = PROVIDER_TYPE_INFO.find((provider) => provider.id === 'google');
