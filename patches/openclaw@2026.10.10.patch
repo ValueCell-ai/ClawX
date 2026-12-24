@@ -4078,8 +4078,44 @@ diff --git a/dist/plugin-sdk/config-contracts.d.ts b/dist/plugin-sdk/config-cont
 @@ -3,1 +3,2 @@
  import { EA as resolveGatewayPublicOrigin, Uy as SessionResetMode, _A as ChannelGroupPolicy } from "../config-contracts-CaROPwlH.js";
 +export declare function resolveClawXConfigIncludes(config: unknown, configPath: string): unknown;
+diff --git a/dist/gateway-owner-lease-Bo_AN-kL.mjs b/dist/gateway-owner-lease-Bo_AN-kL.mjs
+index 6ecb3a2..1a67d47 100644
+--- a/dist/gateway-owner-lease-Bo_AN-kL.mjs
++++ b/dist/gateway-owner-lease-Bo_AN-kL.mjs
+@@ -253,11 +253,12 @@ function decodeGatewayOwnerLease(row, port) {
+ //#endregion
+ //#region src/infra/gateway-owner-lease.ts
+ const log = createSubsystemLogger("gateway");
+-function resolveStoppedGatewayOwnerLease(previous) {
++function resolveStoppedGatewayOwnerLease(previous, databasePath) {
+ 	if (!previous) return;
+ 	if (previous.state === "dead") return previous;
+ 	const namespace = classifyGatewayOwnerProcessNamespace(previous.processNamespace, {
+ 		ownerHost: previous.host,
++		databasePath: previous.expired && previous.state !== "live" ? databasePath : void 0,
+ 		readHeartbeatAt: () => previous.heartbeatAt
+ 	});
+ 	if (namespace === "dead") return previous;
+@@ -352,7 +353,7 @@ async function assertGatewayOwnerLeaseStopped(env, owner, schemaMaintenance = fa
+ 			resolveStoppedGatewayOwnerLease(reply.lease ? {
+ 				...reply.lease,
+ 				state: readStateLeaseProcessOwnerStatus(reply.lease, reply.lease.heartbeatAt)
+-			} : void 0);
++			} : void 0, pathname);
+ 		}
+ 	} catch (error) {
+ 		errors.push(error);
+@@ -401,7 +402,7 @@ function acquireGatewayOwnerLease(params) {
+ 		sealOnClose: operation === "release"
+ 	});
+ 	const expiresAt = mutateLease("acquire", (db) => {
+-		const previous = resolveStoppedGatewayOwnerLease(readGatewayOwnerLeaseFromDatabase(db));
++		const previous = resolveStoppedGatewayOwnerLease(readGatewayOwnerLeaseFromDatabase(db), databasePath);
+ 		if (previous) releaseOpenClawStateLeaseInTransaction(db, {
+ 			...identity,
+ 			owner: previous.owner
 diff --git a/dist/gateway-state-owner-record-iGXCdOwF.mjs b/dist/gateway-state-owner-record-iGXCdOwF.mjs
-index 7da4c9a..b2eb296 100644
+index 7da4c9a..5f8f889 100644
 --- a/dist/gateway-state-owner-record-iGXCdOwF.mjs
 +++ b/dist/gateway-state-owner-record-iGXCdOwF.mjs
 @@ -1,3 +1,4 @@
@@ -4087,7 +4123,7 @@ index 7da4c9a..b2eb296 100644
  import { a as extractErrorCode } from "./error-coercion-BwMr25F8.mjs";
  import { a as resolveGlobalSingleton } from "./global-singleton-DrXvEBww.mjs";
  import { c as isRecord } from "./record-coerce-TIsquoVR.mjs";
-@@ -212,7 +213,7 @@
+@@ -212,7 +213,7 @@ let processNamespace;
  function readGatewayLockProcessNamespace() {
  	if (processNamespace?.platform === process.platform && (processNamespace.value !== null || process.platform !== "linux")) return processNamespace.value;
  	try {
@@ -4096,7 +4132,7 @@ index 7da4c9a..b2eb296 100644
  		const value = GatewayProcessNamespaceSchema.parse({
  			host: os.hostname(),
  			...boot,
-@@ -222,6 +223,12 @@
+@@ -222,6 +223,12 @@ function readGatewayLockProcessNamespace() {
  			platform: value.platform,
  			value
  		};
@@ -4109,16 +4145,39 @@ index 7da4c9a..b2eb296 100644
  		return value;
  	} catch {
  		processNamespace = {
-@@ -258,6 +265,15 @@
+@@ -251,13 +258,37 @@ var GatewayLockNamespaceError = class extends Error {
+ };
+ /** Qualify PID evidence before any local process probe or same-PID authority shortcut. */
+ function classifyGatewayLockProcessNamespace(value, lockPath) {
+-	return classifyGatewayOwnerProcessNamespace(value, { readHeartbeatAt: () => lockPath ? fs.statSync(lockPath).mtimeMs : void 0 });
++	return classifyGatewayOwnerProcessNamespace(value, { lockPath, readHeartbeatAt: () => lockPath ? fs.statSync(lockPath).mtimeMs : void 0 });
+ }
+ /** File locks and SQLite leases share one boot/namespace and heartbeat policy. */
+ function classifyGatewayOwnerProcessNamespace(value, options = {}) {
  	const owner = GatewayProcessNamespaceSchema.safeParse(value).data;
  	const ownerHost = owner?.host ?? options.ownerHost;
  	const foreignHost = ownerHost !== void 0 && ownerHost !== os.hostname();
 +	if (process.platform === "win32") {
-+		// Only qualify a local PID. Even an expired heartbeat cannot revoke a
-+		// foreign holder. Old files have no outer ownerHost; SQLite supplies both.
-+		if (foreignHost || (options.ownerHost !== void 0 && options.ownerHost !== ownerHost)) return "unknown";
-+		if (!owner) return value == null ? "same" : "unknown";
++		if (options.ownerHost !== void 0 && options.ownerHost !== ownerHost) return "unknown";
++		if (!owner) return !foreignHost && value == null ? "same" : "unknown";
 +		if (owner.platform !== "win32") return "unknown";
++		if (foreignHost) {
++			// A stale heartbeat alone cannot disprove foreign ownership. A copied
++			// record predates the local file that now contains it.
++			const file = options.lockPath ?? options.databasePath;
++			if (!file || !/^[a-z]:\\/i.test(file)) return "unknown";
++			try {
++				const relative = path.relative(path.join(os.homedir(), ".openclaw"), file).toLowerCase();
++				if (options.lockPath ? !/^tmp\\openclaw\\gateway\.(state|[a-f0-9]{8})\.lock$/.test(relative) : relative !== "state\\openclaw.sqlite") return "unknown";
++				const stat = fs.lstatSync(file);
++				if (!stat.isFile() || stat.nlink !== 1 || fs.realpathSync.native(file).toLowerCase() !== file.toLowerCase()) return "unknown";
++				const last = options.lockPath ? stat.mtimeMs : options.readHeartbeatAt?.();
++				const now = Date.now();
++				return last > 0 && last < stat.birthtimeMs && stat.birthtimeMs <= now && now - last > GATEWAY_OWNER_HEARTBEAT_STALE_MS ? "dead" : "unknown";
++			} catch {
++				return "unknown";
++			}
++		}
 +		// A 0.7.1 record can lack a process start time. Keep the original OS
 +		// boot comparison below so PID reuse across boots is still detectable.
 +	}
@@ -5650,3 +5709,95 @@ index 0000000..a7ebf5d
 +	const actual = parseLauncher(params?.command);
 +	return Boolean(saved && actual && saved.interpreter === actual.interpreter && saved.script === actual.script && saved.args === actual.args);
 +}
+diff --git a/dist/doctor-schema-migrations-CALTNE5_.mjs b/dist/doctor-schema-migrations-CALTNE5_.mjs
+index 2da8649..03d6368 100644
+--- a/dist/doctor-schema-migrations-CALTNE5_.mjs
++++ b/dist/doctor-schema-migrations-CALTNE5_.mjs
+@@ -1,6 +1,6 @@
+ import { t as formatErrorMessage } from "./errors-CQHIobuu.mjs";
+ import { s as OPENCLAW_SQLITE_BUSY_TIMEOUT_MS } from "./openclaw-state-db-contract-B2gy4I10.mjs";
+-import { r as openNodeSqliteDatabase } from "./node-sqlite-BksPWqrD.mjs";
++import { a as resolveExistingSqliteFileUri, r as openNodeSqliteDatabase } from "./node-sqlite-BksPWqrD.mjs";
+ import { t as _usingCtx } from "./usingCtx-BhiZp_rS.mjs";
+ import { l as repairOpenClawStateDatabaseSchema } from "./openclaw-state-db-BF5xXouY.mjs";
+ import { i as ensureOpenClawAgentDatabaseSchemaSteps } from "./openclaw-agent-db-schema-DU2pdzS0.mjs";
+@@ -8,6 +8,71 @@ import { t as runSqliteIntegrityOperationInWorker } from "./sqlite-integrity-ope
+ import { t as withAgentDatabaseMaintenanceLease } from "./openclaw-agent-db-maintenance-lease-HyAsMvs0.mjs";
+ import { t as backupDoctorMigrationDatabases } from "./doctor-migration-backup-C0l-yqGM.mjs";
+ import { t as completeDoctorMigrationBackups } from "./doctor-migration-backup-artifacts-ByzMKgVt.mjs";
++import { l as getOpenClawDatabaseMaintenanceScope } from "./openclaw-state-db-async-lifecycle-CtHZ7B35.mjs";
++import { i as prepareAgentDatabaseMigrationDiscovery } from "./state-migrations.media-persistence-targets-4YCNDpul.mjs";
++import { a as runSqliteImmediateTransactionSync } from "./sqlite-transaction-atgcRekh.mjs";
++import { a as readSqliteUserVersion } from "./sqlite-user-version-D_Xm5Dz1.mjs";
++import { r as assertSqliteIntegrity } from "./sqlite-integrity-CnmXdS6h.mjs";
++import { u as invalidateOpenClawAgentDatabaseIntegrityBeforeMutation } from "./openclaw-agent-db-lease-B4p5d4MW.mjs";
++import { C as assertSupportedAgentMigrationSchemas, c as hasPendingCurrentVersionAgentDatabaseMigration, r as assertOpenClawAgentSchemaContains, s as getOpenClawAgentMigrationSchema } from "./openclaw-agent-db-schema-helpers-Cfgc2w3d.mjs";
++import { t as assertOpenClawAgentDatabaseForMaintenance } from "./openclaw-agent-db-maintenance-CzM8XR1s.mjs";
++import path from "node:path";
++// Older ClawX auth writes could reset both markers without changing the agent schema.
++function hasClawxClobberedV27(db, agentId, pathname) {
++	if (readSqliteUserVersion(db) !== 1) return false;
++	// The runtime permits a missing outbox. Require positive evidence of its v27 rebuild.
++	if (!db.prepare("SELECT 1 FROM pragma_table_info('context_engine_turn_outbox') WHERE name='enqueue_sequence' AND type='INTEGER' AND pk=1").get()) return false;
++	if (!db.prepare("SELECT 1 FROM schema_meta WHERE meta_key='primary' AND schema_version=1 AND role='agent' AND agent_id=? AND app_version='2026.10.10'").get(agentId)) return false;
++	if (db.prepare("SELECT 1 FROM sqlite_schema WHERE (type='trigger' AND tbl_name='schema_meta' COLLATE NOCASE) OR name IN ('sessions','session_entries')").get()) return false;
++	if (hasPendingCurrentVersionAgentDatabaseMigration(db)) return false;
++	try {
++		assertSupportedAgentMigrationSchemas(db, pathname, 27);
++		assertOpenClawAgentSchemaContains(db, pathname, getOpenClawAgentMigrationSchema(27));
++	} catch (error) {
++		if (error.name === "SqliteSchemaMismatchError") return false;
++		throw error;
++	}
++	return true;
++}
++// Use Doctor's verified pre-migration backup and maintenance ownership before shared auth reads the agent.
++async function repairClawxAgentSchemaMarkers(params, changes) {
++	const { env, agentDatabaseTargets, pendingMigrations, pendingDatabasePaths } = params;
++	const candidates = agentDatabaseTargets?.filter((target) => pendingMigrations?.some((migration) =>
++		migration.kind === "agent" && migration.foundVersion === 1 && migration.supportedVersion === 27 &&
++		migration.path === target.path && pendingDatabasePaths.includes(target.path)));
++	if (!candidates?.length) return;
++	const scope = getOpenClawDatabaseMaintenanceScope();
++	if (!scope?.ownsSchemaMaintenance) return;
++	await withAgentDatabaseMaintenanceLease({ env, processBound: true }, async (lease) => {
++		const { discovery, registeredAgentDatabases } = prepareAgentDatabaseMigrationDiscovery({ env, configuredAgentDatabaseTargets: candidates });
++		for (const { agentId, path: pathname } of candidates) {
++			if (!discovery.targets.some((target) => target.agentId === agentId && target.path === pathname)) continue;
++			const entries = registeredAgentDatabases.filter((row) => row.agentId === agentId || path.relative(row.path, pathname) === "");
++			if (entries.length !== 1 || entries[0].agentId !== agentId || entries[0].schemaVersion !== 27 || path.relative(entries[0].path, pathname) !== "") continue;
++			const assertCurrent = () => {
++				lease.assertOwned();
++				scope.assertAgentSchemaMigration({ agentId, path: pathname, foundVersion: 1, supportedVersion: 27 });
++			};
++			assertCurrent();
++			const db = openNodeSqliteDatabase(resolveExistingSqliteFileUri(pathname));
++			try {
++				const repaired = runSqliteImmediateTransactionSync(db, () => {
++					if (!hasClawxClobberedV27(db, agentId, pathname)) return false;
++					assertSqliteIntegrity(db, pathname);
++					assertCurrent();
++					invalidateOpenClawAgentDatabaseIntegrityBeforeMutation(pathname);
++					db.exec("UPDATE schema_meta SET schema_version=27 WHERE meta_key='primary'; PRAGMA user_version=27;");
++					assertOpenClawAgentDatabaseForMaintenance(db, { agentId, pathname });
++					assertCurrent();
++					return true;
++				}, { databaseLabel: pathname, operationLabel: "agent.schema-marker-repair" });
++				if (repaired) changes.push(`Restored v27 schema markers in ${pathname}.`);
++			} finally {
++				db.close();
++			}
++		}
++	});
++}
+ //#region src/commands/doctor-schema-migrations.ts
+ /** Commit the declared version phase before ordinary Doctor maintenance begins. */
+ async function prepareDoctorDatabaseMigrations(params) {
+@@ -15,6 +80,7 @@ async function prepareDoctorDatabaseMigrations(params) {
+ 		...params,
+ 		versionMigrationsOnly: true
+ 	});
++	await repairClawxAgentSchemaMarkers(params, result.changes);
+ 	const migrations = result.versionMigrations;
+ 	if (!migrations?.length) return result;
+ 	for (const migration of migrations.filter((entry) => entry.kind === "state")) {

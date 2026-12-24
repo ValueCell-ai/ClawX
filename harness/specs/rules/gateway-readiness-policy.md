@@ -34,8 +34,11 @@ readers. The managed Gateway can start the original Windows query while its CLI
 loads and share the verified result with its workers. If the result is
 unavailable, the writer uses the original synchronous OS query. On Windows
 the host scopes the PID namespace. Verify liveness and process creation time
-before reclaiming a local owner. A foreign or conflicting host is unverifiable
-even if its heartbeat is old. Preserve the legacy namespace-less record path.
+before reclaiming a local owner. Never reclaim on a host conflict or heartbeat
+age alone. A stale foreign Windows Gateway record can be superseded when its
+heartbeat predates creation of the local profile's lock file or state database.
+Require lease expiry for SQLite. Preserve the physical owner lock and the
+legacy namespace-less record path.
 
 The managed desktop can reconnect an already paired operator after dispatch is
 attached. Validate the nonce, signature, token, pairing and approved scope. A
