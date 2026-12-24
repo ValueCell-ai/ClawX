@@ -254,6 +254,31 @@ describe('Chat question directory', () => {
     expect(screen.getByTestId('chat-question-directory-toggle')).toBeDisabled();
   });
 
+  it('segments only visible titles and reuses unchanged questions across timeline updates', () => {
+    const question = '👩‍💻'.repeat(64);
+    const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment');
+    const chat = () => <TooltipProvider><Chat /></TooltipProvider>;
+    try {
+      acpState.timeline = timelineFromQuestions([question, 'second']);
+      const { rerender } = render(chat());
+      expect(segment).not.toHaveBeenCalledWith(question);
+      fireEvent.click(screen.getByTestId('chat-question-directory-toggle'));
+      const first = screen.getByTestId('chat-question-directory-item-msg-user:0');
+      expect(first.textContent).toBe(question);
+      expect(segment).toHaveBeenCalledWith(question);
+
+      segment.mockClear();
+      acpState.timeline = timelineFromQuestions([question, 'second', 'third']);
+      rerender(chat());
+      expect(segment).not.toHaveBeenCalledWith(question);
+      acpState.timeline = timelineFromQuestions(['updated', 'second', 'third']);
+      rerender(chat());
+      expect(first.textContent).toBe('updated');
+    } finally {
+      segment.mockRestore();
+    }
+  });
+
   it('caps long question directory titles without changing their scroll target', () => {
     const longQuestion = 'a'.repeat(65);
     const expectedTitle = `${longQuestion.slice(0, 61)}...`;

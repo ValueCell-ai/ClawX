@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => {
     createAccount: vi.fn(),
     setDefaultAccount: vi.fn(),
     saveProviderKeyToOpenClaw: vi.fn(),
-    setOpenClawDefaultModelWithOverride: vi.fn(),
+    syncProviderConfigToOpenClaw: vi.fn(),
     ensureOpenClawProviderAgentRuntimePins: vi.fn(),
     shellOpenExternal: vi.fn(),
   };
@@ -57,8 +57,8 @@ vi.mock('@electron/utils/openclaw-auth', () => ({
     mocks.ensureOpenClawProviderAgentRuntimePins(...args)
   ),
   saveProviderKeyToOpenClaw: (...args: unknown[]) => mocks.saveProviderKeyToOpenClaw(...args),
-  setOpenClawDefaultModelWithOverride: (...args: unknown[]) => (
-    mocks.setOpenClawDefaultModelWithOverride(...args)
+  syncProviderConfigToOpenClaw: (...args: unknown[]) => (
+    mocks.syncProviderConfigToOpenClaw(...args)
   ),
 }));
 
@@ -72,7 +72,7 @@ describe('BrowserOAuthManager TokenDance flow', () => {
     mocks.createAccount.mockImplementation(async (account) => account);
     mocks.setDefaultAccount.mockResolvedValue(undefined);
     mocks.saveProviderKeyToOpenClaw.mockResolvedValue(undefined);
-    mocks.setOpenClawDefaultModelWithOverride.mockResolvedValue(undefined);
+    mocks.syncProviderConfigToOpenClaw.mockResolvedValue(undefined);
     mocks.ensureOpenClawProviderAgentRuntimePins.mockResolvedValue([]);
     mocks.loginTokenDanceOAuth.mockImplementation(({ signal }: { signal?: AbortSignal }) => (
       new Promise<{ apiKey: string }>((resolve, reject) => {
@@ -86,7 +86,7 @@ describe('BrowserOAuthManager TokenDance flow', () => {
     ));
   });
 
-  it('ignores duplicate starts and persists the default before emitting one success', async () => {
+  it('ignores duplicate starts and registers the model without changing the default', async () => {
     const manager = new BrowserOAuthManager();
     const successes: unknown[] = [];
     const defaultWritesAtSuccess: number[] = [];
@@ -95,7 +95,7 @@ describe('BrowserOAuthManager TokenDance flow', () => {
       defaultWritesAtSuccess.push(mocks.setDefaultAccount.mock.calls.length);
     });
 
-    await manager.startFlow('tokendance', { accountId: 'tokendance-one', label: 'TokenDance' });
+    await manager.startFlow('tokendance', { accountId: 'tokendance-one', label: 'TokenDance', modelId: 'tokendance/td-model' });
     await manager.startFlow('tokendance', { accountId: 'tokendance-two', label: 'Duplicate' });
 
     expect(mocks.loginTokenDanceOAuth).toHaveBeenCalledTimes(1);
@@ -104,10 +104,31 @@ describe('BrowserOAuthManager TokenDance flow', () => {
     await vi.waitFor(() => {
       expect(successes).toEqual([{ provider: 'tokendance', accountId: 'tokendance-one' }]);
     });
-    expect(mocks.setDefaultAccount).toHaveBeenCalledWith('tokendance-one');
-    expect(defaultWritesAtSuccess).toEqual([1]);
+    expect(mocks.setDefaultAccount).not.toHaveBeenCalled();
+    expect(defaultWritesAtSuccess).toEqual([0]);
     expect(mocks.saveProviderKeyToOpenClaw).toHaveBeenCalledTimes(1);
-    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledTimes(1);
+    expect(mocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ model: 'td-model' }), 'td-secret');
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledExactlyOnceWith(
+      'tokendance', 'td-model', expect.any(Object),
+    );
+  });
+
+  it('persists the model chosen for an OpenAI OAuth account and its runtime configuration', async () => {
+    const manager = new BrowserOAuthManager();
+    const success = vi.fn();
+    manager.on('oauth:success', success);
+    mocks.loginOpenAICodexOAuth.mockResolvedValueOnce({
+      access: 'fixture-access', refresh: 'fixture-refresh', expires: 1234, accountId: 'fixture-subject',
+    });
+
+    await manager.startFlow('openai', { accountId: 'openai-account', modelId: 'openai-codex/test-choice' });
+
+    await vi.waitFor(() => expect(success).toHaveBeenCalledWith({ provider: 'openai', accountId: 'openai-account' }));
+    expect(mocks.setDefaultAccount).not.toHaveBeenCalled();
+    expect(mocks.createAccount).toHaveBeenCalledWith(expect.objectContaining({ model: 'test-choice' }));
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledExactlyOnceWith(
+      'openai', 'test-choice', expect.any(Object),
+    );
   });
 
   it('stops TokenDance persistence after cancellation during account creation', async () => {
@@ -130,7 +151,7 @@ describe('BrowserOAuthManager TokenDance flow', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(mocks.saveProviderKeyToOpenClaw).not.toHaveBeenCalled();
-    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+    expect(mocks.syncProviderConfigToOpenClaw).not.toHaveBeenCalled();
     expect(mocks.setDefaultAccount).not.toHaveBeenCalled();
     expect(successes).toEqual([]);
   });

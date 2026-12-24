@@ -26,14 +26,16 @@ describe('shared Streamdown configuration', () => {
     expect(streamdownRehypePlugins).not.toContain(defaultRehypePlugins.raw);
   });
 
-  it('renders single-dollar inline math', () => {
+  it('treats single dollars as text and double dollars as math', () => {
     const { container } = render(
       <Streamdown mode="static" plugins={streamdownPlugins}>
-        {'$x$'}
+        {'$x$ and $$y$$'}
       </Streamdown>,
     );
 
-    expect(container.querySelector('.katex')).toBeInTheDocument();
+    expect(container).toHaveTextContent('$x$ and');
+    expect(container.querySelectorAll('.katex')).toHaveLength(1);
+    expect(container.querySelector('.katex annotation')).toHaveTextContent('y');
   });
 
   it('keeps raw HTML as literal text', () => {

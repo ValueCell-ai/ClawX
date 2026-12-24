@@ -9,7 +9,6 @@ const {
   applyNativeThemeSettingMock,
   applyProxySettingsMock,
   assignChannelAccountToAgentMock,
-  assignChannelToAgentMock,
   clearChannelBindingMock,
   createAgentMock,
   deleteAgentConfigMock,
@@ -35,7 +34,6 @@ const {
   providerServiceMock,
   readOpenClawConfigMock,
   readLogFileMock,
-  removeAgentWorkspaceDirectoryMock,
   resetSettingsMock,
   saveChannelConfigMock,
   setChannelDefaultAccountMock,
@@ -44,6 +42,8 @@ const {
   syncDefaultProviderToRuntimeMock,
   syncDeletedProviderToRuntimeMock,
   syncSavedProviderToRuntimeMock,
+  applyProviderFallbackEditMock,
+  syncUpdatedProviderToRuntimeMock,
   syncLaunchAtStartupSettingFromStoreMock,
   syncProxyConfigToOpenClawMock,
   testOpenClawConfigDir,
@@ -61,7 +61,6 @@ const {
   applyNativeThemeSettingMock: vi.fn(),
   applyProxySettingsMock: vi.fn(),
   assignChannelAccountToAgentMock: vi.fn(),
-  assignChannelToAgentMock: vi.fn(),
   clearChannelBindingMock: vi.fn(),
   createAgentMock: vi.fn(),
   deleteAgentConfigMock: vi.fn(),
@@ -119,7 +118,6 @@ const {
   },
   readOpenClawConfigMock: vi.fn(),
   readLogFileMock: vi.fn(),
-  removeAgentWorkspaceDirectoryMock: vi.fn(),
   resetSettingsMock: vi.fn(),
   saveChannelConfigMock: vi.fn(),
   setChannelDefaultAccountMock: vi.fn(),
@@ -128,6 +126,8 @@ const {
   syncDefaultProviderToRuntimeMock: vi.fn(),
   syncDeletedProviderToRuntimeMock: vi.fn(),
   syncSavedProviderToRuntimeMock: vi.fn(),
+  applyProviderFallbackEditMock: vi.fn((_previous, _next, _key, persist) => persist()),
+  syncUpdatedProviderToRuntimeMock: vi.fn(),
   syncLaunchAtStartupSettingFromStoreMock: vi.fn(),
   syncProxyConfigToOpenClawMock: vi.fn(),
   testOpenClawConfigDir: '/tmp/clawx-host-services-openclaw',
@@ -202,7 +202,6 @@ vi.mock('@electron/utils/channel-config', () => ({
 
 vi.mock('@electron/utils/agent-config', () => ({
   assignChannelAccountToAgent: (...args: unknown[]) => assignChannelAccountToAgentMock(...args),
-  assignChannelToAgent: (...args: unknown[]) => assignChannelToAgentMock(...args),
   clearAllBindingsForChannel: vi.fn(),
   clearChannelBinding: (...args: unknown[]) => clearChannelBindingMock(...args),
   createAgent: (...args: unknown[]) => createAgentMock(...args),
@@ -211,8 +210,6 @@ vi.mock('@electron/utils/agent-config', () => ({
   listAgentsSnapshot: (...args: unknown[]) => listAgentsSnapshotMock(...args),
   listAgentsSnapshotFromConfig: (...args: unknown[]) => listAgentsSnapshotFromConfigMock(...args),
   migrateLegacyChannelWideBinding: (...args: unknown[]) => migrateLegacyChannelWideBindingMock(...args),
-  removeAgentWorkspaceDirectory: (...args: unknown[]) => removeAgentWorkspaceDirectoryMock(...args),
-  resolveAccountIdForAgent: vi.fn((agentId: string) => agentId === 'main' ? 'default' : agentId),
   updateAgentModel: vi.fn(),
   updateAgentName: (...args: unknown[]) => updateAgentNameMock(...args),
 }));
@@ -247,7 +244,8 @@ vi.mock('@electron/services/providers/provider-runtime-sync', () => ({
   syncDeletedProviderToRuntime: (...args: unknown[]) => syncDeletedProviderToRuntimeMock(...args),
   syncProviderApiKeyToRuntime: vi.fn(),
   syncSavedProviderToRuntime: (...args: unknown[]) => syncSavedProviderToRuntimeMock(...args),
-  syncUpdatedProviderToRuntime: vi.fn(),
+  applyProviderFallbackEdit: (...args: unknown[]) => applyProviderFallbackEditMock(...args),
+  syncUpdatedProviderToRuntime: (...args: unknown[]) => syncUpdatedProviderToRuntimeMock(...args),
   getOpenClawProviderKey: vi.fn((type: string) => type),
 }));
 
@@ -544,6 +542,79 @@ describe('host services', () => {
     await expect(providersApi.getDefaultAccount()).resolves.toEqual({ accountId: 'custom-local' });
   });
 
+  it.each([
+    { updates: { label: 'Renamed' }, fallbacksChanged: false },
+    { updates: { fallbackModels: [] }, fallbacksChanged: true },
+    { updates: { fallbackAccountIds: ['backup-account'] }, fallbacksChanged: true },
+  ])('synchronizes account updates with explicit fallback edit intent: $updates', async ({ updates, fallbacksChanged }) => {
+    const account = { id: 'custom-local', vendorId: 'custom', label: 'Local', model: 'alpha', enabled: true };
+    providerServiceMock.getAccount.mockResolvedValue(account);
+    providerServiceMock.updateAccount.mockResolvedValue({ ...account, ...updates });
+    const gatewayManager = {};
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: gatewayManager as never, mainWindow: {} as never });
+
+    await expect(api.updateAccount({ accountId: account.id, updates })).resolves.toMatchObject({ success: true });
+
+    if (fallbacksChanged) {
+      expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock.updateAccount);
+      expect(providerServiceMock.updateAccount).toHaveBeenCalledTimes(1);
+      expect(syncUpdatedProviderToRuntimeMock).not.toHaveBeenCalled();
+    } else {
+      expect(applyProviderFallbackEditMock).not.toHaveBeenCalled();
+      expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ id: account.id }), undefined, gatewayManager,
+      );
+    }
+  });
+
+  it('keeps the prior account settings when the native fallback owner changed during editing', async () => {
+    providerServiceMock.getAccount.mockResolvedValue({ id: 'a', vendorId: 'zai', fallbackModels: ['saved'] });
+    applyProviderFallbackEditMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await expect(api.updateAccount({ accountId: 'a', updates: { fallbackModels: ['new'] } }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('FALLBACK_SCOPE_CHANGED') });
+    expect(providerServiceMock.updateAccount).not.toHaveBeenCalled();
+  });
+
+  it('does not run destructive key rollback for a rejected legacy fallback edit', async () => {
+    providerServiceMock._getProviderInternal.mockResolvedValue({ id: 'a', type: 'openai' });
+    providerServiceMock._getProviderApiKeyInternal.mockResolvedValue(undefined);
+    applyProviderFallbackEditMock.mockRejectedValueOnce(new Error('FALLBACK_SCOPE_CHANGED'));
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await expect(api.updateWithKey({ providerId: 'a', updates: { fallbackModels: ['new'] } }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('FALLBACK_SCOPE_CHANGED') });
+    expect(providerServiceMock._saveProviderInternal).not.toHaveBeenCalled();
+    expect(providerServiceMock._deleteProviderApiKeyInternal).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { updates: { name: 'Renamed' }, fallbacksChanged: false },
+    { updates: { fallbackModels: [] }, fallbacksChanged: true },
+    { updates: { fallbackProviderIds: ['backup-account'] }, fallbacksChanged: true },
+  ])('retains fallback edit intent through the legacy provider update API: $updates', async ({ updates, fallbacksChanged }) => {
+    const provider = { id: 'custom-local', name: 'Local', type: 'custom', model: 'alpha', enabled: true };
+    providerServiceMock._getProviderInternal.mockResolvedValue(provider);
+    const gatewayManager = {};
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: gatewayManager as never, mainWindow: {} as never });
+
+    await expect(api.updateWithKey({ providerId: provider.id, updates })).resolves.toMatchObject({ success: true });
+
+    if (fallbacksChanged) {
+      expect(applyProviderFallbackEditMock).toHaveBeenCalledBefore(providerServiceMock._saveProviderInternal);
+      expect(providerServiceMock._saveProviderInternal).toHaveBeenCalledTimes(1);
+      expect(syncUpdatedProviderToRuntimeMock).not.toHaveBeenCalled();
+    } else {
+      expect(applyProviderFallbackEditMock).not.toHaveBeenCalled();
+      expect(syncUpdatedProviderToRuntimeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ id: provider.id }), undefined, gatewayManager,
+      );
+    }
+  });
+
   it('validates provider keys using account metadata and caller options', async () => {
     providerServiceMock.getAccount.mockResolvedValue({
       id: 'custom-local',
@@ -577,6 +648,7 @@ describe('host services', () => {
 
   it.each([
     ['openai/gpt-5.5', 'gpt-5.5'],
+    ['openai-codex/gpt-5.5', 'gpt-5.5'],
     ['vendor/gpt-5.5', 'vendor/gpt-5.5'],
   ])('strips only the local provider prefix when validating %s', async (model, expected) => {
     providerServiceMock.getAccount.mockResolvedValue({ id: 'account-1', vendorId: 'openai', model });
@@ -655,6 +727,15 @@ describe('host services', () => {
 
     expect(providerServiceMock.setDefaultAccount).toHaveBeenCalledWith('custom-local');
     expect(syncDefaultProviderToRuntimeMock).toHaveBeenCalledWith('custom-local', gatewayManager);
+  });
+
+  it('repairs runtime defaults even when the credential account is already selected', async () => {
+    providerServiceMock.getDefaultAccountId.mockResolvedValue('custom-local');
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await expect(api.setDefaultAccount({ accountId: 'custom-local' })).resolves.toEqual({ success: true });
+    expect(syncDefaultProviderToRuntimeMock).toHaveBeenCalledTimes(1);
+    expect(syncDefaultProviderToRuntimeMock.mock.invocationCallOrder[0]).toBeLessThan(providerServiceMock.setDefaultAccount.mock.invocationCallOrder[0]);
   });
 
   it('promotes the newest enabled account before removing the deleted default from runtime', async () => {
@@ -1616,7 +1697,7 @@ describe('host services', () => {
     expect(gatewayManager.restart).not.toHaveBeenCalled();
   });
 
-  it('deletes agents by awaiting config commit then removing workspace without restarting', async () => {
+  it('reports native deletion without deleting messaging accounts or restarting', async () => {
     const snapshot = {
       agents: [],
       defaultAgentId: 'main',
@@ -1625,9 +1706,7 @@ describe('host services', () => {
       channelOwners: {},
       channelAccountOwners: {},
     };
-    const removedEntry = { id: 'code', workspace: '/tmp/code-workspace' };
-    deleteAgentConfigMock.mockResolvedValue({ snapshot, removedEntry });
-    removeAgentWorkspaceDirectoryMock.mockResolvedValue('/tmp/code-workspace');
+    deleteAgentConfigMock.mockResolvedValue({ ...snapshot, cleanupPending: true });
     const gatewayManager = {
       getStatus: vi.fn(() => ({ state: 'stopped' })),
       restart: vi.fn().mockResolvedValue(undefined),
@@ -1638,20 +1717,18 @@ describe('host services', () => {
       .resolves.toEqual({
         success: true,
         ...snapshot,
-        removedWorkspacePath: '/tmp/code-workspace',
+        cleanupPending: true,
       });
 
     expect(deleteAgentConfigMock).toHaveBeenCalledWith('code');
     expect(gatewayManager.restart).not.toHaveBeenCalled();
-    expect(removeAgentWorkspaceDirectoryMock).toHaveBeenCalledWith(removedEntry);
-    expect(deleteAgentConfigMock.mock.invocationCallOrder[0])
-      .toBeLessThan(removeAgentWorkspaceDirectoryMock.mock.invocationCallOrder[0]);
+    expect(deleteChannelAccountConfigMock).not.toHaveBeenCalled();
+    expect(clearChannelBindingMock).not.toHaveBeenCalled();
   });
 
   it.each([
     { state: 'running', gatewayReady: true },
     { state: 'running' }, // Older Gateway readiness compatibility.
-    { state: 'stopped', gatewayReady: false }, // Offline model configuration.
   ])('updates agent model without scheduling lifecycle work (%j)', async (status) => {
     const snapshot = {
       agents: [{ id: 'main', modelRef: 'custom-enterpri/claude-sonnet-4' }],
@@ -1683,7 +1760,24 @@ describe('host services', () => {
     expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
   });
 
+  it('returns the committed model and warns if provider publication fails', async () => {
+    const { createAgentsApi } = await import('@electron/services/agents-api');
+    const agentConfig = await import('@electron/utils/agent-config');
+    const provider = await import('@electron/services/providers/provider-runtime-sync');
+    const snapshot = { agents: [{ id: 'main', modelRef: 'a/new' }] };
+    vi.mocked(agentConfig.updateAgentModel).mockResolvedValue(snapshot as never);
+    vi.mocked(provider.syncAllProviderAuthToRuntime).mockResolvedValue(undefined);
+    vi.mocked(provider.syncAgentModelOverrideToRuntime).mockRejectedValueOnce(new Error('not available'));
+    const gatewayManager = { getStatus: () => ({ state: 'running', gatewayReady: true }) };
+    const api = createAgentsApi({ gatewayManager: gatewayManager as never });
+    await expect(api.updateModel({ id: 'main', modelRef: 'a/new' })).resolves.toMatchObject({
+      ...snapshot, success: true, publicationIncomplete: true,
+    });
+    expect(agentConfig.updateAgentModel).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
+    { state: 'stopped' },
     { state: 'starting' },
     { state: 'reconnecting' },
     { state: 'running', gatewayReady: false },
@@ -1700,31 +1794,6 @@ describe('host services', () => {
     expect(agentConfig.updateAgentModel).not.toHaveBeenCalled();
     expect(providerRuntimeSync.syncAllProviderAuthToRuntime).not.toHaveBeenCalled();
     expect(providerRuntimeSync.syncAgentModelOverrideToRuntime).not.toHaveBeenCalled();
-  });
-
-  it('assigns agent channels without scheduling lifecycle work', async () => {
-    const snapshot = {
-      agents: [{ id: 'main', channelTypes: ['feishu'] }],
-      defaultAgentId: 'main',
-      defaultModelRef: null,
-      configuredChannelTypes: ['feishu'],
-      channelOwners: { feishu: 'main' },
-      channelAccountOwners: {},
-    };
-    assignChannelToAgentMock.mockResolvedValue(snapshot);
-    const gatewayManager = {
-      getStatus: vi.fn(() => ({ state: 'running' })),
-      debouncedReload: vi.fn(),
-    };
-    const { createAgentsApi } = await import('@electron/services/agents-api');
-
-    await expect(createAgentsApi({ gatewayManager: gatewayManager as never }).assignChannel({
-      id: 'main',
-      channelType: 'feishu',
-    })).resolves.toEqual({ success: true, ...snapshot });
-
-    expect(assignChannelToAgentMock).toHaveBeenCalledWith('main', 'feishu');
-    expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
   });
 
   it('creates and updates agents without scheduling lifecycle work', async () => {
@@ -1748,6 +1817,9 @@ describe('host services', () => {
     const agentsApi = createAgentsApi({ gatewayManager: gatewayManager as never });
 
     await expect(agentsApi.create({ name: 'Writer' })).resolves.toEqual({ success: true, ...snapshot });
+    await expect(agentsApi.create({ name: 'Writer', modelRef: 'openai/model-a' })).resolves.toEqual({ success: true, ...snapshot });
+    expect(createAgentMock).toHaveBeenLastCalledWith('Writer', { inheritWorkspace: false, instructions: undefined, modelRef: 'openai/model-a' });
+    await expect(agentsApi.create({ name: 'Invalid', modelRef: '' })).rejects.toThrow('modelRef');
     await expect(agentsApi.update({ id: 'writer', name: 'Writer' })).resolves.toEqual({ success: true, ...snapshot });
 
     expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
@@ -1769,45 +1841,7 @@ describe('host services', () => {
     await request;
     expect(completed).toBe(true);
     vi.mocked(sync.syncAllProviderAuthToRuntime).mockRejectedValueOnce(new Error('credential sync failed'));
-    await expect(createAgentsApi({ gatewayManager: {} as never }).create({ name: 'Writer' })).rejects.toThrow('credential sync failed');
-  });
-
-  it('removes agent channel bindings without scheduling lifecycle work', async () => {
-    listAgentsSnapshotMock
-      .mockResolvedValueOnce({
-        agents: [{ id: 'writer' }],
-        defaultAgentId: 'main',
-        defaultModelRef: null,
-        configuredChannelTypes: ['feishu'],
-        channelOwners: { feishu: 'writer' },
-        channelAccountOwners: { 'feishu:writer': 'writer' },
-      })
-      .mockResolvedValueOnce({
-        agents: [{ id: 'writer' }],
-        defaultAgentId: 'main',
-        defaultModelRef: null,
-        configuredChannelTypes: [],
-        channelOwners: {},
-        channelAccountOwners: {},
-      });
-    const gatewayManager = {
-      getStatus: vi.fn(() => ({ state: 'running' })),
-      debouncedReload: vi.fn(),
-      debouncedRestart: vi.fn(),
-      restart: vi.fn(),
-    };
-    const { createAgentsApi } = await import('@electron/services/agents-api');
-
-    await createAgentsApi({ gatewayManager: gatewayManager as never }).removeChannel({
-      id: 'writer',
-      channelType: 'feishu',
-    });
-
-    expect(deleteChannelAccountConfigMock).toHaveBeenCalledWith('feishu', 'writer');
-    expect(clearChannelBindingMock).toHaveBeenCalledWith('feishu', 'writer');
-    expect(gatewayManager.debouncedReload).not.toHaveBeenCalled();
-    expect(gatewayManager.debouncedRestart).not.toHaveBeenCalled();
-    expect(gatewayManager.restart).not.toHaveBeenCalled();
+    await expect(createAgentsApi({ gatewayManager: {} as never }).create({ name: 'Writer' })).resolves.toMatchObject({ success: true, initializationIncomplete: true });
   });
 
   it('handles channel actions and restarts a running Gateway for a no-change plugin save', async () => {
@@ -2229,7 +2263,7 @@ describe('host services', () => {
     );
   });
 
-  it('registers exactly the five ACP chat actions', async () => {
+  it('registers ACP chat and task-local model actions', async () => {
     const { createChatApi } = await import('@electron/services/chat-api');
 
     expect(Object.keys(createChatApi({

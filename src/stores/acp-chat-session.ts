@@ -39,7 +39,7 @@ import {
 } from '@/lib/acp/reducer';
 import { hashOpenClawMediaDiagnostic, type OpenClawMediaCandidate } from '@/lib/acp/openclaw-media-compat';
 import { openClawResourceLinkPromptText } from '@/lib/acp/openclaw-prompt-compat';
-import { fetchOpenClawTranscriptSupplement } from '@/lib/acp/transcript-supplement';
+import { fetchOpenClawTranscriptSupplement, type LiveTranscriptPrompt } from '@/lib/acp/transcript-supplement';
 import { alignHistoricalTurnTimings, type AcpTurnTiming } from '@/lib/acp/turn-timings';
 import { buildCronHistoryAcpNotifications, fetchCronSessionHistory } from '@/lib/cron-session-history';
 import { hostApi } from '@/lib/host-api';
@@ -123,6 +123,7 @@ type TranscriptSupplementOperation = {
   started: boolean;
   terminal: boolean;
   liveUserMessageId?: string;
+  livePrompt?: LiveTranscriptPrompt;
   retryTimer?: ReturnType<typeof setTimeout>;
 };
 
@@ -305,7 +306,7 @@ function invalidateTranscriptSupplement(): void {
 function stopLiveTranscriptSupplementRetry(sessionKey: string, generation: number, taskId?: string): void {
   const operation = activeTranscriptSupplement;
   if (
-    !operation?.liveUserMessageId
+    !operation
     || operation.sessionKey !== sessionKey
     || operation.generation !== generation
     || !taskId
@@ -469,6 +470,37 @@ function recordImageGenerationStartAnchor(
   if (!start.toolCallId) return;
   session.taskToolCallIds.set(start.taskId, start.toolCallId);
   session.lastTaskToolCallId = start.toolCallId;
+}
+
+function recordLiveImageGenerationStart(
+  start: ImageGenerationTaskStart,
+  generation: number,
+): TranscriptSupplementOperation | undefined {
+  const state = useAcpChatSessionStore.getState();
+  if (!isCurrentAction(state, start.sessionKey, generation)) return;
+
+  const session = compatSession(start.sessionKey);
+  const alreadyPending = state.pendingImageGenerationTaskIds.includes(start.taskId);
+  // A later acknowledgment must not reopen a completed task.
+  if (session.taskIds.has(start.taskId) && !alreadyPending) return;
+  if (!alreadyPending) session.taskStartedAt = Date.now();
+  session.taskIds.add(start.taskId);
+  recordImageGenerationStartAnchor(session, start, false);
+  if (!alreadyPending) {
+    useAcpChatSessionStore.setState({
+      pendingImageGenerationTaskIds: [...state.pendingImageGenerationTaskIds, start.taskId],
+    });
+  }
+
+  const operation = activeTranscriptSupplement;
+  if (!operation?.liveUserMessageId || operation.sessionKey !== start.sessionKey || operation.generation !== generation) return;
+  const isNewTask = !operation.imageTaskIds.has(start.taskId);
+  operation.imageTaskIds.add(start.taskId);
+  if (isNewTask && operation.terminal) {
+    operation.terminal = false;
+    operation.retryIndex = 0;
+  }
+  return operation;
 }
 
 function existingToolAnchorId(state: AcpChatSessionState, toolCallId: string | undefined): string | undefined {
@@ -814,7 +846,8 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
     generation: operation.generation,
     executionCwd: state.cwd ?? '',
     snapshot: () => useAcpChatSessionStore.getState().timeline,
-    ...(operation.liveUserMessageId ? { liveUserMessageId: operation.liveUserMessageId } : {}),
+    liveUserMessageId: operation.liveUserMessageId,
+    livePrompt: operation.livePrompt,
     isCurrent,
   });
   if (!result || !isCurrent()) return;
@@ -839,6 +872,9 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
   for (const start of result.imageGeneration.starts) {
     if (!isCurrent()) return;
     recordHistoricalImageGenerationStart(start, operation.generation);
+    if (result.imageStartsBelongToLivePrompt && !operation.imageTaskIds.has(start.taskId)) {
+      recordLiveImageGenerationStart(start, operation.generation);
+    }
   }
   for (const completion of result.imageGeneration.completions) {
     if (!isCurrent()) return;
@@ -855,14 +891,36 @@ async function runTranscriptSupplement(operation: TranscriptSupplementOperation)
       await resolveOpenClawMediaCandidate(operation, attempt, supplement.acpTurnId, candidate);
     }
   }
+  if (operation.liveUserMessageId && operation.imageTaskIds.size > 0 && isCurrent()) {
+    scheduleLiveTranscriptSupplement(operation);
+  }
 }
 
 function startHistoricalTranscriptSupplement(sessionKey: string, generation: number): void {
   const operation = beginTranscriptSupplement(sessionKey, generation);
   void runTranscriptSupplement(operation);
+
+  // Reactivating a session invalidates its live turn and timer. A replay may
+  // assign different message IDs, so resume only tasks already pending in the
+  // snapshot, never arbitrary image starts found in older history.
+  const pending = useAcpChatSessionStore.getState().pendingImageGenerationTaskIds;
+  if (!pending.length) return;
+  operation.imageTaskIds = new Set(pending);
+  const startedAt = imageGenerationCompatSessions.get(sessionKey)?.taskStartedAt ?? 0;
+  let elapsed = Math.max(0, Date.now() - startedAt);
+  for (const delay of IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS) {
+    if (elapsed < delay) {
+      scheduleLiveTranscriptSupplement(operation, delay - elapsed);
+      return;
+    }
+    elapsed -= delay;
+    operation.retryIndex++;
+  }
+  // Time spent in another conversation counts towards the original timeout.
+  useAcpChatSessionStore.setState({ pendingImageGenerationTaskIds: [] });
 }
 
-function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperation): void {
+function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperation, remainingDelay?: number): void {
   if (
     operation.retryTimer
     || operation.terminal
@@ -870,7 +928,7 @@ function scheduleLiveTranscriptSupplement(operation: TranscriptSupplementOperati
   ) return;
   const hasImageTask = operation.imageTaskIds.size > 0;
   if (!hasImageTask && operation.retryIndex > 0) return;
-  const delay = IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS[operation.retryIndex];
+  const delay = remainingDelay ?? IMAGE_GENERATION_TRANSCRIPT_RETRY_DELAYS_MS[operation.retryIndex];
   if (delay === undefined) {
     operation.terminal = true;
     return;
@@ -1417,6 +1475,7 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
     }
     try {
       const promptResult = await hostApi.chat.sendAcpPrompt(payload);
+      const completedAtMs = Date.now();
       let replayResult: AcpChatOperationResult | null = null;
       let replayTimeline: AcpTimelineSnapshot | null = null;
       const afterPrompt = get();
@@ -1479,7 +1538,8 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
       nextTurnTimings[settledUserMessageId] = {
         source: 'live',
         status: 'complete',
-        durationMs: Math.max(0, Date.now() - startedAtMs),
+        durationMs: Math.max(0, completedAtMs - startedAtMs),
+        completedAtMs,
       };
       set({
         sending: false,
@@ -1506,6 +1566,7 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
         const current = get();
         transcriptOperation.generation = settledGeneration;
         transcriptOperation.liveUserMessageId = settledUserMessageId;
+        transcriptOperation.livePrompt = { messageId, startedAtMs, completedAtMs };
         if (
           current.activeSessionKey === sessionKey
           && current.generation === transcriptOperation.generation
@@ -1628,46 +1689,17 @@ export const useAcpChatSessionStore = create<AcpChatSessionState>((set, get) => 
         historical: !!event.historical,
       },
     });
-    const session = compatSession(start.sessionKey);
     if (event.historical) {
+      const session = compatSession(start.sessionKey);
       session.replayTaskStartedAt = Date.now();
       session.replayTaskIds.add(start.taskId);
       recordImageGenerationStartAnchor(session, start, true);
-    } else {
-      // The dispatch wrapper can repeat the child tool's acknowledgment after delivery.
-      if (session.taskIds.has(start.taskId) && !state.pendingImageGenerationTaskIds.includes(start.taskId)) return;
-      session.taskStartedAt = Date.now();
-      session.taskIds.add(start.taskId);
-      recordImageGenerationStartAnchor(session, start, false);
-      set((current) => (
-        current.activeSessionKey === start.sessionKey
-        && current.generation === event.generation
-        && !current.pendingImageGenerationTaskIds.includes(start.taskId)
-          ? {
-            pendingImageGenerationTaskIds: [
-              ...current.pendingImageGenerationTaskIds,
-              start.taskId,
-            ],
-          }
-          : {}
-      ));
-      const operation = activeTranscriptSupplement;
-      if (
-        operation?.liveUserMessageId
-        && operation.sessionKey === start.sessionKey
-        && operation.generation === event.generation
-      ) {
-        const isNewTask = !operation.imageTaskIds.has(start.taskId);
-        operation.imageTaskIds.add(start.taskId);
-        if (isNewTask && operation.terminal) {
-          operation.terminal = false;
-          operation.retryIndex = 0;
-        }
-        if (operation.started && !operation.retryTimer) {
-          void runLiveTranscriptSupplement(operation);
-          scheduleLiveTranscriptSupplement(operation);
-        }
-      }
+      return;
+    }
+    const operation = recordLiveImageGenerationStart(start, event.generation);
+    if (operation?.started && !operation.retryTimer) {
+      void runLiveTranscriptSupplement(operation);
+      scheduleLiveTranscriptSupplement(operation);
     }
   },
 

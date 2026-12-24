@@ -20,9 +20,7 @@ touchedAreas:
   - tests/unit/host-services.test.ts
   - tests/unit/provider-runtime-sync.test.ts
   - tests/unit/qwen-thinking-runtime.test.ts
-  - README.md
-  - README.zh-CN.md
-  - README.ja-JP.md
+  - docs/*/architecture.md
 expectedUserBehavior:
   - Existing and new OpenAI-compatible chat providers route model IDs starting with gpt through Responses regardless of case.
   - Other models on the same provider retain their configured protocol. Subscription and image generation routes continue to work.

@@ -16,10 +16,16 @@ export function checkBundledPython(bin: string): Promise<boolean> {
       const { parentPort, workerData } = require('node:worker_threads');
       const { spawn } = require('node:child_process');
       const child = spawn(workerData, ['python', 'find', '3.12'], {
-        windowsHide: true, stdio: 'ignore', shell: false,
+        windowsHide: true, stdio: 'ignore', shell: false, timeout: 15_000,
       });
-      child.once('error', () => parentPort.postMessage(false));
-      child.once('close', code => parentPort.postMessage(code === 0));
+      child.once('error', error => {
+        if (error.code !== 'ENOENT') throw error;
+        parentPort.postMessage(false);
+      });
+      child.once('close', (code, signal) => {
+        if (signal) throw new Error('Python check interrupted by ' + signal);
+        parentPort.postMessage(code === 0);
+      });
     `, { eval: true, workerData: bin });
     worker.once('message', resolve);
     worker.once('error', reject);

@@ -3,7 +3,7 @@ import path from 'path';
 import { existsSync } from 'fs';
 import { getOpenClawDir, getOpenClawEntryPath } from '../utils/paths';
 import { getUvMirrorEnv } from '../utils/uv-env';
-import { isPythonReady, setupManagedPython } from '../utils/uv-setup';
+import { ensureManagedPython } from '../utils/uv-setup';
 import { logger } from '../utils/logger';
 import { prependPathEntry } from '../utils/env-path';
 import { launchOpenClawCommandProcess } from '../utils/openclaw-cli';
@@ -18,16 +18,7 @@ import { LifecycleSupersededError } from './lifecycle-controller';
 export const OPENCLAW_DOCTOR_REPAIR_TIMEOUT_MS = 30 * 60_000;
 
 export function warmupManagedPythonReadiness(): void {
-  void isPythonReady().then((pythonReady) => {
-    if (!pythonReady) {
-      logger.info('Python environment missing or incomplete, attempting background repair...');
-      void setupManagedPython().catch((err) => {
-        logger.error('Background Python repair failed:', err);
-      });
-    }
-  }).catch((err) => {
-    logger.error('Failed to check Python environment:', err);
-  });
+  void ensureManagedPython();
 }
 
 export async function terminateOwnedGatewayProcess(child: Electron.UtilityProcess): Promise<void> {

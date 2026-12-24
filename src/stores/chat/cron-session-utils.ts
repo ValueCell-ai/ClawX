@@ -1,32 +1,6 @@
-export interface CronSessionKeyParts {
-  agentId: string;
-  jobId: string;
-  runSessionId?: string;
-}
+import { parseCronSessionKey } from '@shared/chat/cron-session-key';
 
-export function parseCronSessionKey(sessionKey: string): CronSessionKeyParts | null {
-  if (!sessionKey.startsWith('agent:')) return null;
-  const parts = sessionKey.split(':');
-  if (parts.length < 4 || parts[2] !== 'cron') return null;
-
-  const agentId = parts[1] || 'main';
-  const jobId = parts[3];
-  if (!jobId) return null;
-
-  if (parts.length === 4) {
-    return { agentId, jobId };
-  }
-
-  if (parts.length === 6 && parts[4] === 'run' && parts[5]) {
-    return { agentId, jobId, runSessionId: parts[5] };
-  }
-
-  return null;
-}
-
-export function isCronSessionKey(sessionKey: string): boolean {
-  return parseCronSessionKey(sessionKey) != null;
-}
+export { isCronSessionKey, parseCronSessionKey, type CronSessionKeyParts } from '@shared/chat/cron-session-key';
 
 /**
  * Collapse a run-scoped cron session key

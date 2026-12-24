@@ -2471,6 +2471,212 @@ describe('syncProviderConfigToOpenClaw', () => {
     expect(entries['minimax-portal-auth']).toBeUndefined();
   });
 
+  it('registers MiniMax OAuth without moving the default model or changing the fallback policy', async () => {
+    const model = { primary: 'openai/gpt-5', fallbacks: ['external/safe'] };
+    await writeOpenClawJson({ agents: { defaults: { model } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    await syncProviderConfigToOpenClaw('minimax-portal', 'MiniMax-M3', {
+      api: 'anthropic-messages', baseUrl: 'https://api.minimax.io/anthropic', apiKeyEnv: 'minimax-oauth', authHeader: true,
+    });
+    expect(await readOpenClawJson()).toMatchObject({
+      agents: { defaults: { model } },
+      models: { providers: { 'minimax-portal': { apiKey: 'minimax-oauth', authHeader: true, models: [{ id: 'MiniMax-M3' }] } } },
+    });
+  });
+
+  async function setupFallbackEdit() {
+    const id = 'custom-12345678';
+    const account = { id, label: 'Local', vendorId: 'custom', model: 'a', baseUrl: 'https://old.test', authMode: 'api_key' };
+    const store = new Map<string, unknown>([
+      ['schemaVersion', 3], ['providerAccounts', { [id]: account }], ['apiKeys', { [id]: 'old-key' }],
+      ['providers', { [id]: { ...account, type: account.vendorId } }],
+    ]);
+    const stores = await import('@electron/services/providers/store-instance');
+    vi.spyOn(stores, 'getClawXProviderStore').mockResolvedValue(store);
+    const agents = await import('@electron/utils/agent-config');
+    vi.spyOn(agents, 'listAgentsSnapshot').mockResolvedValue({
+      agents: [{ id: 'main', modelRef: `${id}/a` }],
+    } as never);
+    await writeOpenClawJson({ agents: { defaults: { model: { primary: `${id}/a` } } } });
+    await writeAgentAuthProfiles('main', { version: 1, profiles: {} });
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    return { api, id, store };
+  }
+
+  it.each([
+    ['updateAccount', 'providerAccounts'],
+    ['updateAccount', 'apiKeys'],
+    ['updateAccount', 'providerSecrets'],
+    ['updateAccount', 'sqlite'],
+    ['updateAccount', 'owner'],
+    ['updateWithKey', 'apiKeys'],
+    ['updateWithKey', 'owner'],
+  ] as const)('restores a combined %s edit on %s failure and accepts the same retry', async (method, failure) => {
+    const { api, id, store } = await setupFallbackEdit();
+    const save = (key: string, baseUrl: string, backup: string) => {
+      const updates = { baseUrl, fallbackModels: [backup] };
+      return method === 'updateAccount'
+        ? api.updateAccount({ accountId: id, apiKey: key, updates })
+        : api.updateWithKey({ providerId: id, apiKey: key, updates });
+    };
+    await expect(save('old-key', 'https://old.test/v1', 'b')).resolves.toMatchObject({ success: true });
+    const original = await readOpenClawJson();
+    const cached = structuredClone(store);
+    const path = join(testHome, '.openclaw', 'agents', 'main', 'agent', 'models.json');
+    const models = await readFile(path, 'utf8');
+
+    if (failure === 'sqlite') {
+      const sqlite = await import('@electron/utils/openclaw-auth-sqlite');
+      const agents = await import('@electron/utils/agent-config');
+      vi.spyOn(agents, 'listConfiguredAgentIds').mockResolvedValueOnce(['main', 'second']);
+      const write = sqlite.writeAuthProfilesToSqlite;
+      vi.spyOn(sqlite, 'writeAuthProfilesToSqlite').mockImplementationOnce(write).mockImplementationOnce(() => {
+        throw new Error('second credential store failed');
+      });
+    } else if (failure === 'owner') {
+      const delivery = await import('@electron/gateway/config-delivery');
+      const mutate = delivery.mutateOpenClawConfig;
+      vi.spyOn(delivery, 'mutateOpenClawConfig').mockImplementationOnce(async (change, options) => {
+        await writeOpenClawJson({ ...original, agents: { defaults: { model: 'other/text' } } });
+        return mutate(change, options);
+      });
+    } else {
+      // Like electron-store, return independent values so failed writes stay failed.
+      const get = store.get.bind(store);
+      const set = store.set.bind(store);
+      vi.spyOn(store, 'get').mockImplementation(name => structuredClone(get(name)));
+      vi.spyOn(store, 'set').mockImplementation((name, value) => {
+        if (name === failure) throw new Error('cache write failed');
+        return set(name, value);
+      });
+    }
+
+    const retry = () => save('new-key', 'https://new.test/v1', 'c');
+    await expect(retry()).resolves.toMatchObject({ success: false });
+    if (failure === 'owner') {
+      expect((await readOpenClawJson()).agents).toEqual({ defaults: { model: 'other/text' } });
+      await writeOpenClawJson(original);
+    } else {
+      expect(await readOpenClawJson()).toEqual(original);
+    }
+    for (const name of ['providerAccounts', 'apiKeys', 'providerSecrets']) {
+      expect(store.get(name)).toEqual(cached.get(name));
+    }
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'old-key' } } });
+    expect(await readFile(path, 'utf8')).toBe(models);
+
+    if (vi.isMockFunction(store.set)) store.set.mockRestore();
+    await expect(retry()).resolves.toMatchObject({ success: true });
+    expect(await readOpenClawJson()).toMatchObject({
+      agents: { defaults: { model: { fallbacks: [`${id}/c`] } } },
+      models: { providers: { [id]: { baseUrl: 'https://new.test/v1' } } },
+    });
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'new-key' } } });
+    expect(JSON.parse(await readFile(path, 'utf8')).providers[id]).toMatchObject({
+      apiKey: 'new-key', baseUrl: 'https://new.test/v1',
+    });
+  });
+
+  it('keeps committed keys paired with their endpoint if publishing the agent file fails', async () => {
+    const { api, id, store } = await setupFallbackEdit();
+    const auth = await import('@electron/utils/openclaw-auth');
+    const write = vi.spyOn(auth, 'updateAgentModelProvider').mockRejectedValueOnce(new Error('model file unavailable'));
+    const updates = { baseUrl: 'https://new.test/v1', fallbackModels: ['b'] };
+    await expect(api.updateAccount({ accountId: id, apiKey: 'new-key', updates }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('model file unavailable') });
+    expect(store.get('apiKeys')).toEqual({ [id]: 'new-key' });
+    expect(await readOpenClawJson()).toMatchObject({
+      models: { providers: { [id]: { baseUrl: updates.baseUrl } } },
+    });
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'new-key' } } });
+
+    // Retrying unchanged settings without retyping the key must repair the file.
+    await expect(api.updateAccount({ accountId: id, updates })).resolves.toMatchObject({ success: true });
+    expect(write).toHaveBeenCalledTimes(2);
+    const path = join(testHome, '.openclaw', 'agents', 'main', 'agent', 'models.json');
+    expect(JSON.parse(await readFile(path, 'utf8')).providers[id]).toMatchObject({
+      apiKey: 'new-key', baseUrl: updates.baseUrl,
+    });
+  });
+
+  it('does not overwrite an external key rotation when a fallback edit loses ownership', async () => {
+    const { id } = await setupFallbackEdit();
+    const auth = await import('@electron/utils/openclaw-auth');
+    await auth.saveProviderKeyToOpenClaw(id, 'old-key');
+    await expect(auth.publishWithProviderKey(id, 'pending-key', async () => {
+      await auth.saveProviderKeyToOpenClaw(id, 'external-key');
+      throw new Error('FALLBACK_SCOPE_CHANGED');
+    })).rejects.toThrow('FALLBACK_SCOPE_CHANGED');
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'external-key' } } });
+  });
+
+  it('keeps the saved fallback, credentials and agent model file consistent after a combined edit', async () => {
+    const { api, id, store } = await setupFallbackEdit();
+    const baseUrl = 'https://new.test/v1';
+    const result = await api.updateAccount({
+      accountId: id, apiKey: 'new-key', updates: { baseUrl, fallbackModels: ['b'] },
+    });
+    expect(result, JSON.stringify(result)).toMatchObject({ success: true });
+    expect(await readOpenClawJson()).toMatchObject({
+      agents: { defaults: { model: { primary: `${id}/a`, fallbacks: [`${id}/b`] } } },
+    });
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'new-key' } } });
+    const path = join(testHome, '.openclaw', 'agents', 'main', 'agent', 'models.json');
+    const saved = await readFile(path, 'utf8');
+    expect(JSON.parse(saved).providers[id]).toMatchObject({ baseUrl, apiKey: 'new-key' });
+
+    // An external default change must reject the next edit before rotating the key.
+    await writeOpenClawJson({ agents: { defaults: { model: { primary: 'other/text' } } } });
+    await expect(api.updateAccount({
+      accountId: id, apiKey: 'rejected', updates: { baseUrl: 'https://rejected.test', fallbackModels: [] },
+    })).resolves.toMatchObject({ success: false, error: expect.stringContaining('FALLBACK_SCOPE_CHANGED') });
+    expect(store.get('apiKeys')).toEqual({ [id]: 'new-key' });
+    expect(store.get('providerAccounts')).toMatchObject({ [id]: { baseUrl, fallbackModels: ['b'] } });
+    expect(await readAuthProfiles('main')).toMatchObject({ profiles: { [`${id}:default`]: { key: 'new-key' } } });
+    expect(await readFile(path, 'utf8')).toBe(saved);
+  });
+
+  it('updates the native chain without changing primary, agent overrides or unknown references', async () => {
+    const agent = { model: { primary: 'other/agent', fallbacks: [] } };
+    const model = { primary: 'custom-12345678/alternate', fallbacks: ['other/external', 'custom-12345678/old'] };
+    await writeOpenClawJson({ agents: { defaults: { model }, entries: { main: agent } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    await syncProviderConfigToOpenClaw('custom-12345678', 'account-model', {
+      api: 'openai-completions', baseUrl: 'https://example.com/v1',
+      fallbackEdit: { previous: ['custom-12345678/old'], next: ['custom-12345678/new', 'other/backup'] },
+    });
+    const updated = await readOpenClawJson();
+    expect(updated.agents).toMatchObject({
+      defaults: { model: { primary: model.primary, fallbacks: ['custom-12345678/new', 'other/backup', 'other/external'] } },
+      entries: { main: agent },
+    });
+    expect(updated.models).toMatchObject({ providers: { 'custom-12345678': { models: expect.arrayContaining([expect.objectContaining({ id: 'new' })]) } } });
+  });
+
+  it.each([undefined, 'other/text', { primary: 'other/text', fallbacks: [] }])(
+    'rejects a fallback edit when there is no matching native default %j',
+    async model => {
+      const agents = { defaults: { model }, entries: { main: { model: 'zai/agent' } } };
+      await writeOpenClawJson({ agents });
+      const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+      await expect(syncProviderConfigToOpenClaw('zai', 'glm', {
+        api: 'openai-completions', baseUrl: 'https://example.com/v1',
+        fallbackEdit: { previous: [], next: ['zai/unused'] },
+      })).rejects.toThrow('FALLBACK_SCOPE_CHANGED');
+      expect((await readOpenClawJson()).agents).toEqual(agents);
+    },
+  );
+
+  it('accepts a string-form native primary and supports clearing the managed chain', async () => {
+    await writeOpenClawJson({ agents: { defaults: { model: 'zai/glm' } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    const options = { api: 'openai-completions', baseUrl: 'https://example.com/v1' };
+    await syncProviderConfigToOpenClaw('zai', 'glm', { ...options, fallbackEdit: { previous: [], next: ['zai/backup'] } });
+    await syncProviderConfigToOpenClaw('zai', 'glm', { ...options, fallbackEdit: { previous: ['zai/backup'], next: [] } });
+    expect((await readOpenClawJson()).agents).toMatchObject({ defaults: { model: { primary: 'zai/glm', fallbacks: [] } } });
+  });
+
   it('writes moonshot web search config to plugin config instead of tools.web.search.kimi', async () => {
     await writeOpenClawJson({
       models: {
@@ -2526,6 +2732,13 @@ describe('setOpenClawDefaultModelWithOverride model metadata', () => {
     vi.restoreAllMocks();
     await rm(testHome, { recursive: true, force: true });
     await rm(testUserData, { recursive: true, force: true });
+  });
+
+  it('preserves the global fallback chain when the default provider changes', async () => {
+    await writeOpenClawJson({ agents: { defaults: { model: { primary: 'old/main', fallbacks: ['backup/one', 'backup/two'], custom: 'keep' } } } });
+    const { setOpenClawDefaultModelWithOverride } = await import('@electron/utils/openclaw-auth');
+    await setOpenClawDefaultModelWithOverride('custom-example', 'custom-example/new', { baseUrl: 'https://example.com/v1', api: 'openai-completions' });
+    expect((await readOpenClawJson()).agents).toMatchObject({ defaults: { model: { primary: 'custom-example/new', fallbacks: ['backup/one', 'backup/two'], custom: 'keep' } } });
   });
 
   it('preserves old rows and infers image input for a newly selected vision model', async () => {

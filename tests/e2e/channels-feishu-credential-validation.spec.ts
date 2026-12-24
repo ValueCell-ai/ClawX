@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import { completeSetup, expect, test } from './fixtures/electron';
 
 const responses = {
@@ -56,15 +57,37 @@ test.describe('Feishu credential validation', () => {
     }, responses);
 
     await completeSetup(page);
-    await page.getByTestId('sidebar-nav-channels').click();
+    await navigateToSection(page, 'channels');
 
     const channelsPage = page.getByTestId('channels-page');
     await expect(channelsPage).toBeVisible();
-    await channelsPage.getByRole('button', { name: /Feishu/ }).click();
+    const opener = channelsPage.getByRole('button', { name: /Feishu/ });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Add app' });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
 
-    await page.locator('#appId').fill('cli_a8cf7d97fbb8d00d');
-    await page.locator('#appSecret').fill('cli_a8cf7d97fbb8d00d');
-    await page.getByRole('button', { name: /Save & Connect|dialog\.saveAndConnect/i }).click();
+    await opener.click();
+    const appId = dialog.locator('#appId');
+    const appSecret = dialog.locator('#appSecret');
+    await expect(dialog.getByRole('button', { name: 'Validate Configuration' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Save & Connect' })).toBeDisabled();
+    await appId.focus();
+    await appSecret.focus();
+    await appSecret.blur();
+    await expect(appId).toHaveAccessibleDescription('App ID is required.');
+    await expect(appSecret).toHaveAccessibleDescription('App Secret is required.');
+    expect(await electronApp.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (globalThis as any).__clawxFeishuValidationPayload;
+    })).toBeNull();
+    await appId.fill('cli_a8cf7d97fbb8d00d');
+    await appSecret.fill('cli_a8cf7d97fbb8d00d');
+    await expect(dialog.getByRole('button', { name: 'Validate Configuration' })).toBeEnabled();
+    await expect(appId).not.toHaveAttribute('aria-invalid', 'true');
+    await dialog.getByRole('button', { name: 'Save & Connect' }).click();
 
     await expect(
       page.getByText(/identical to App ID|与 App ID 相同|App ID と同一|совпадает с App ID/),

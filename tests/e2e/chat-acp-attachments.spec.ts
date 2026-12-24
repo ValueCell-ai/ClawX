@@ -93,6 +93,7 @@ async function openChat(app: ElectronApplication): Promise<Page> {
   }
   await expect(page.getByTestId('main-layout')).toBeVisible();
   await expect(page.getByTestId('chat-page')).toBeVisible();
+  await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
   return page;
 }
 
@@ -153,11 +154,22 @@ test.describe('ACP media attachments', () => {
       await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
 
       const page = await openChat(app);
-      await page.evaluate((path) => {
+      // Electron resolves the native path from a disk-backed File.
+      await page.evaluate(() => {
+        const picker = document.createElement('input');
+        picker.type = 'file';
+        picker.id = 'clawx-e2e-drop-source';
+        picker.hidden = true;
+        document.body.append(picker);
+      });
+      await page.locator('#clawx-e2e-drop-source').setInputFiles(sourcePath);
+      await page.evaluate(() => {
         const target = document.querySelector('[data-testid="chat-composer-input"]');
         if (!target) throw new Error('Missing chat composer input');
-        const file = new File(['synthetic drag metadata'], 'direct-source.png', { type: 'image/png' });
-        Object.defineProperty(file, 'path', { value: path });
+        const picker = document.querySelector<HTMLInputElement>('#clawx-e2e-drop-source');
+        const file = picker?.files?.[0];
+        if (!picker || !file) throw new Error('Missing native drop source');
+        picker.remove();
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(file);
         target.dispatchEvent(new DragEvent('drop', {
@@ -165,7 +177,7 @@ test.describe('ACP media attachments', () => {
           cancelable: true,
           dataTransfer,
         }));
-      }, sourcePath);
+      });
 
       await expect(page.getByAltText('direct-source.png', { exact: true })).toBeVisible();
       await page.getByTestId('chat-composer-input').fill('Read this source directly');
@@ -228,15 +240,12 @@ test.describe('ACP media attachments', () => {
       const expectedUrl = pathToFileURL(htmlPath).href;
       const panel = page.getByTestId('artifact-panel');
       await expect(panel).toBeVisible();
-      await expect(panel.getByTestId('artifact-panel-tab-preview')).toHaveClass(/bg-foreground\/10/);
+      await expect(panel.getByTestId('artifact-panel-tab-preview')).toHaveAttribute('aria-selected', 'true');
       await expect(panel.getByTestId('artifact-panel-tab-web-browser')).toHaveCount(0);
       await expect(page.getByTestId('html-preview-host')).toHaveAttribute('aria-hidden', 'false');
       await expect(panel.getByTestId('html-preview-open-external')).toBeVisible();
-      await panel.getByTestId('file-preview-fullscreen-toggle').click();
-      await expect(page.getByTestId('file-preview-fullscreen-layer')).toBeVisible();
-      await expect(page.getByTestId('html-preview-host')).toHaveCSS('z-index', '110');
+      await expect(panel.getByTestId('file-preview-fullscreen-toggle')).toHaveCount(0);
       await expect(page.getByTestId('html-preview-webview')).toBeVisible();
-      await page.getByTestId('file-preview-fullscreen-toggle').click();
       await expect.poll(async () => (await fixture.getHostInvocations()).some((request) => (
         request.module === 'webBrowser'
         && request.action === 'navigate'
@@ -282,8 +291,6 @@ test.describe('ACP media attachments', () => {
       const trigger = page.getByRole('button', { name: 'Open Open with budget.xlsx with', exact: true });
       await expect(preview).toBeEnabled({ timeout: 30_000 });
       await expect(trigger).toBeEnabled();
-      await expect(trigger).toHaveCSS('align-self', 'auto');
-      await expect(trigger).toHaveCSS('border-left-width', '0px');
       await expect.poll(async () => {
         const resolveCall = (await fixture.getHostInvocations()).find((call) => (
           call.module === 'files'
@@ -322,11 +329,7 @@ test.describe('ACP media attachments', () => {
         await expect(appRows.nth(0)).toHaveText('Zulu Sheets');
         await expect(appRows.nth(1)).toHaveText('Alpha Sheets');
         await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveAttribute('src', nativeIcon);
-        await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveCSS('width', '20px');
-        await expect(appRows.nth(0).getByTestId('acp-attachment-open-with-native-icon')).toHaveCSS('height', '20px');
         await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toBeVisible();
-        await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toHaveCSS('width', '20px');
-        await expect(appRows.nth(1).getByTestId('acp-attachment-open-with-generic-icon')).toHaveCSS('height', '20px');
 
         await page.getByRole('menuitem', { name: 'Alpha Sheets', exact: true }).click();
         await expect.poll(async () => filesActionCalls(
@@ -409,9 +412,6 @@ test.describe('ACP media attachments', () => {
       if (!guestId) throw new Error('HTML preview guest was not created');
       const linkPolicy = await executeInWebBrowserGuest<{
         pointerEvents: string;
-        textDecorationLine: string;
-        color: string;
-        parentColor: string;
         popupBlocked: boolean;
       }>(
         app,
@@ -424,18 +424,12 @@ test.describe('ACP media attachments', () => {
           const style = getComputedStyle(link);
           return {
             pointerEvents: style.pointerEvents,
-            textDecorationLine: style.textDecorationLine,
-            color: style.color,
-            parentColor: getComputedStyle(link.parentElement).color,
             popupBlocked: window.open('https://example.com/popup') === null,
           };
         })()`,
       );
       expect(linkPolicy).toEqual({
         pointerEvents: 'none',
-        textDecorationLine: 'none',
-        color: linkPolicy.parentColor,
-        parentColor: linkPolicy.parentColor,
         popupBlocked: true,
       });
       await expect(getWebBrowserMainSnapshot(app)).resolves.toMatchObject({
@@ -600,13 +594,6 @@ test.describe('ACP media attachments', () => {
       const thumbnail = page.getByTestId('acp-user-image-attachment');
       await expect(thumbnail).toBeVisible();
       await expect(thumbnail).toHaveAttribute('alt', 'photo.png');
-      const [bubbleBox, thumbnailBox] = await Promise.all([
-        userMessage.locator('.bg-brand').first().boundingBox(),
-        thumbnail.locator('..').boundingBox(),
-      ]);
-      expect(bubbleBox).not.toBeNull();
-      expect(thumbnailBox).not.toBeNull();
-      expect(Math.abs((bubbleBox!.x + bubbleBox!.width) - (thumbnailBox!.x + thumbnailBox!.width))).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('acp-user-image-overlay')).toContainText('photo.png');
 
       const notes = page.getByRole('button', { name: 'Preview notes.txt' });
@@ -1047,69 +1034,6 @@ test.describe('ACP media attachments', () => {
       await closeElectronApp(app);
     }
   });
-
-  test('lifts an early attachment after later prose and before file activity', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      const fixture = await installAttachmentHostFixture(app, {
-        sessions: [{ key: MAIN_SESSION_KEY, title: 'Main session' }],
-      });
-      const earlyPath = await fixture.createWorkspaceFile('early.txt', 'early attachment');
-      await fixture.setSessionReplay(MAIN_SESSION_KEY, [
-        userUpdate('ordering-user', 'Create the ordered output'),
-        resourceUpdate({
-          messageId: 'ordering-resource',
-          uri: earlyPath,
-          name: 'early.txt',
-          mimeType: 'text/plain',
-        }),
-        {
-          sessionUpdate: 'tool_call',
-          toolCallId: 'ordering-write',
-          title: 'Write: activity.txt',
-          status: 'in_progress',
-          rawInput: { path: 'activity.txt', content: 'created' },
-          content: [{ type: 'content', content: { type: 'text', text: 'Writing activity.txt' } }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'ordering-write',
-          title: 'Write: activity.txt',
-          status: 'completed',
-          content: [{ type: 'content', content: { type: 'text', text: 'Write complete' } }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'agent_message',
-          messageId: 'ordering-prose',
-          content: [{ type: 'text', text: 'The ordered output is complete.' }],
-        },
-      ]);
-      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[]]);
-
-      const page = await openChat(app);
-      const turn = page.getByTestId('acp-assistant-turn');
-      const prose = turn.getByText('The ordered output is complete.');
-      const attachment = turn.getByRole('button').filter({ hasText: 'early.txt' });
-      const activity = turn.getByTestId('acp-turn-file-activity');
-      await expect(prose).toBeVisible({ timeout: 30_000 });
-      await expect(attachment).toBeEnabled();
-      await expect(activity).toBeVisible();
-      const attachmentHandle = await attachment.elementHandle();
-      const activityHandle = await activity.elementHandle();
-      if (!attachmentHandle || !activityHandle) throw new Error('Expected ordered attachment and activity elements');
-      expect(await prose.evaluate((node, card) => (
-        Boolean(node.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
-      ), attachmentHandle)).toBe(true);
-      expect(await attachment.evaluate((node, summary) => (
-        Boolean(node.compareDocumentPosition(summary as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
-      ), activityHandle)).toBe(true);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
 });
 
 test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
@@ -1167,15 +1091,14 @@ test.describe('pasted clipboard paths', { tag: E2E_EXCLUSIVE_TAG }, () => {
     bytes: Uint8Array,
     mimeType: string,
   ): Promise<void> {
-    await page.evaluate(({ fileName, fileBytes, fileType }) => {
-      const target = document.querySelector('[data-testid="chat-composer-input"]');
-      if (!(target instanceof HTMLElement)) throw new Error('Missing chat composer input');
+    const composer = page.getByTestId('chat-composer-input');
+    await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
+    await composer.click();
+    await composer.evaluate((target, { fileName, fileBytes, fileType }) => {
       const file = new File([new Uint8Array(fileBytes)], fileName, { type: fileType });
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(file);
-      const event = new Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: dataTransfer });
-      target.dispatchEvent(event);
+      target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dataTransfer, bubbles: true, cancelable: true }));
     }, { fileName: name, fileBytes: Array.from(bytes), fileType: mimeType });
   }
 

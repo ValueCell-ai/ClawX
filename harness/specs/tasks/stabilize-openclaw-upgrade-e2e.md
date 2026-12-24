@@ -10,7 +10,7 @@ touchedAreas:
   - tests/e2e/chat-skill-trigger-i18n.spec.ts
   - tests/e2e/computer-use-skill.spec.ts
   - tests/e2e/voice-dictation.spec.ts
-  - tests/e2e/cron-system-jobs.spec.ts
+  - tests/unit/cron-schedule.test.ts
   - harness/specs/scenarios/gateway-backend-communication.md
   - harness/reference/e2e-parallelism.md
   - harness/specs/rules/e2e-parallel-isolation.md
@@ -64,6 +64,11 @@ Reviewed README.md, README.zh-CN.md and README.ja-JP.md: public application beha
 and testing commands are unchanged. Internal fixture policy is updated in the
 existing E2E reference and rule. Failed tests now preserve their isolated Main
 logs before temporary-profile cleanup.
+
+Subsequent coverage review retired the standalone system-job Electron case.
+The Main service test exercises the same filter, including same-name user jobs,
+before repair. The isolated task creation and run flow covers list interaction.
+This removes the extra assertion that each filtered ID maps to a specific card.
 
 ## Final validation (2026-10-28, macOS arm64)
 

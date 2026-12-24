@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { closeElectronApp, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
@@ -86,7 +87,7 @@ async function reloadRenderer(page: Page): Promise<void> {
 
 async function enableDeveloperMode(page: Page): Promise<void> {
   await expect(page.getByTestId('main-layout')).toBeVisible();
-  await page.getByTestId('sidebar-nav-settings').click();
+  await navigateToSection(page, 'advanced');
   const devModeSwitch = page.getByTestId('settings-dev-mode-switch');
   await expect(devModeSwitch).toBeVisible();
   if (await devModeSwitch.getAttribute('data-state') !== 'checked') {
@@ -141,13 +142,14 @@ test.describe('ClawX voice dictation', () => {
         await expect.poll(() => dialog.evaluate((element) => {
           const bounds = element.getBoundingClientRect();
           const style = getComputedStyle(element);
+          const content = getComputedStyle(element.querySelector('.clawx-scroll-fade')!);
           return {
             bounded: bounds.width <= 560 && bounds.width <= innerWidth - 32,
             centered: Math.abs(bounds.x + bounds.width / 2 - innerWidth / 2) < 2
               && Math.abs(bounds.y + bounds.height / 2 - innerHeight / 2) < 2,
             withinViewport: bounds.top >= 16 && bounds.bottom <= innerHeight - 16,
-            padded: parseFloat(style.paddingLeft) >= 24 && parseFloat(style.paddingRight) >= 24
-              && parseFloat(style.paddingTop) >= 24 && parseFloat(style.paddingBottom) >= 24,
+            padded: parseFloat(content.paddingLeft) >= 24 && parseFloat(content.paddingRight) >= 24
+              && parseFloat(content.paddingTop) >= 24 && parseFloat(content.paddingBottom) >= 24,
             rounded: parseFloat(style.borderTopLeftRadius) >= 8,
           };
         })).toEqual({ bounded: true, centered: true, withinViewport: true, padded: true, rounded: true });
@@ -166,7 +168,7 @@ test.describe('ClawX voice dictation', () => {
         await expect(voice).toHaveAttribute('title', 'Stop recording');
         await expect(voice).toContainText('0:01');
         await voice.click();
-        await expect(composer).toHaveValue(`editable ${TRANSCRIBED_TEXT}`);
+        await expect(composer).toHaveText(`editable ${TRANSCRIBED_TEXT}`);
       } finally { await closeElectronApp(app); }
     });
   }
@@ -206,7 +208,7 @@ test.describe('ClawX voice dictation', () => {
       await expect(voiceButton).toContainText('0:01');
 
       await voiceButton.click();
-      await expect(composer).toHaveValue(`hello ${TRANSCRIBED_TEXT}`);
+      await expect(composer).toHaveText(`hello ${TRANSCRIBED_TEXT}`);
       await expect(voiceButton).toHaveAttribute('title', 'Voice input');
     } finally {
       await closeElectronApp(app);
@@ -240,12 +242,21 @@ test.describe('ClawX voice dictation', () => {
       await expect(page).toHaveURL(/\/models/);
       await expect(page).toHaveURL(/tab=voice/);
       await expect(page.getByTestId('asr-settings')).toBeVisible();
+      await page.getByTestId('asr-configure').click();
 
-      await expect(page.getByTestId('asr-protocol-select')).toHaveValue('transcriptions');
+      await expect(page.getByTestId('asr-protocol-hint')).toContainText('OpenAI Audio Transcriptions');
+      await expect(page.getByTestId('asr-protocol-select')).toHaveCount(0);
       await expect(page.getByTestId('asr-base-url-suffix')).toBeVisible();
 
-      await page.getByTestId('asr-protocol-select').selectOption('chat');
-      await expect(page.getByTestId('asr-preset-select')).toContainText('Alibaba Cloud Model Studio');
+      await page.getByTestId('asr-preset-custom').click();
+      await expect(page.getByTestId('asr-preset-custom')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('asr-protocol-hint')).toContainText('OpenAI Audio Transcriptions');
+      await expect(page.getByTestId('asr-protocol-select')).toHaveCount(0);
+
+      await page.getByTestId('asr-preset-bailian').click();
+      await expect(page.getByTestId('asr-preset-bailian')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('asr-protocol-hint')).toContainText('OpenAI Chat Completions');
+      await expect(page.getByTestId('asr-protocol-select')).toHaveCount(0);
       await expect(page.getByTestId('asr-base-url-input')).toHaveValue(
         'https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1',
       );

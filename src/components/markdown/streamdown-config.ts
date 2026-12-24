@@ -12,7 +12,7 @@ import {
 
 export const streamdownPlugins: PluginConfig = {
   code: createCodePlugin({ themes: ['github-light', 'github-dark'] }),
-  math: createMathPlugin({ singleDollarTextMath: true }),
+  math: createMathPlugin({ singleDollarTextMath: false }),
   cjk,
 };
 

@@ -26,7 +26,7 @@ The shared plugin, rehype, component, animation, controls, and link-safety value
 Exactly these optional capabilities are enabled:
 
 - `@streamdown/code` for Shiki-backed fenced-code highlighting.
-- `@streamdown/math` for KaTeX, configured with `singleDollarTextMath: true`.
+- `@streamdown/math` for KaTeX, configured with `singleDollarTextMath: false`.
 - `@streamdown/cjk` for CJK-aware autolink and punctuation boundaries.
 
 `@streamdown/mermaid` is not a direct dependency and is not configured. A `mermaid` fence remains an ordinary highlighted code block and never becomes a diagram, SVG, or interactive Mermaid container.
@@ -44,7 +44,7 @@ Streamdown does not expand the authority of generated content:
 - ACP Markdown images continue through `isSafeAcpImageSource`; an unapproved source does not become an image request.
 - Table, Mermaid, code download, and line-number controls are disabled. Fenced code alone exposes Streamdown's copy control with its label supplied through `react-i18next`; the control remains disabled while a response is streaming.
 
-Static preview keeps `remark-frontmatter` for YAML (`---`) and TOML (`+++`) frontmatter. Parsed frontmatter is omitted from visible output. There is no custom frontmatter splitter, metadata card, or metadata `<pre>`.
+Static preview keeps `remark-frontmatter` for YAML (`---`) and TOML (`+++`) frontmatter. A static-only remark transform exposes recognized frontmatter as literal text in a native, keyboard-operable Metadata disclosure above the body, expanded by default with manual collapse. It does not parse metadata values into Markdown or HTML or use a custom splitter. The transform supplies literal HAST text rather than paragraph text normalization to preserve YAML indentation, multiline values and original line endings; the shared HTML safety pipeline remains unchanged. Skills and Workspace use the same disclosure through MarkdownPreview. Files without a complete frontmatter block have no disclosure.
 
 ## Streaming And Animation
 
@@ -60,7 +60,7 @@ Earlier parts, completed segments, thoughts, user messages, and tool output neve
 
 Chat keeps the assistant-without-bubble layout and ClawX's established prose rhythm. Scoped Streamdown selectors restore heading and horizontal-rule margins over Streamdown's root spacing utility, compact ordered, unordered, and task-list items, and remove table wrapper borders while retaining the cell grid. Fenced code preserves Shiki's source-row spans as block lines, soft-wraps long lines, uses a compact right-aligned language header with vertically centered actions, and exposes copy without download; file preview keeps its preview-specific headings and inline code. Styling uses existing ClawX surfaces, text colors, dark-mode variants, and other design tokens; Streamdown defaults must not leak broad global changes into unrelated prose.
 
-The supported math contract includes `$...$`, `$$...$$`, `\(...\)`, and `\[...\]`. CJK tests anchor punctuation exclusion from autolinks. Code tests wait for Shiki token output rather than assuming highlighting is synchronous.
+Chat and file previews use `$$...$$` for math. Single dollar signs remain literal so multiple prices cannot absorb Markdown emphasis. Chat also normalizes `\(...\)` to inline math and `\[...\]` to display math. CJK tests anchor punctuation exclusion from autolinks. Code tests wait for Shiki token output rather than assuming highlighting is synchronous.
 
 ## Performance Baseline And Review
 
@@ -78,4 +78,4 @@ Static preview behavior is anchored by `src/components/file-preview/MarkdownPrev
 
 Streaming state and rendering are anchored by `src/pages/Chat/AcpTimeline.tsx`, `src/pages/Chat/AcpAssistantTurn.tsx`, `src/pages/Chat/AcpMessageSegment.tsx`, `tests/unit/acp-chat-components.test.tsx`, and `tests/e2e/chat-streamdown-rendering.spec.ts`.
 
-Existing soft-wrap, KaTeX, plain-assistant, and table-theme behavior remains anchored by `tests/e2e/chat-code-block-wrap.spec.ts`, `tests/e2e/chat-latex-rendering.spec.ts`, `tests/e2e/chat-assistant-markdown-plain.spec.ts`, and `tests/e2e/chat-table-header-light.spec.ts`. Performance evidence is produced by `tests/e2e/renderer-performance.spec.ts` through `pnpm run perf:chat`.
+The component suite in `tests/unit/acp-chat-components.test.tsx` covers math delimiters and GFM tables. Electron checks soft wrapping in `tests/e2e/chat-code-block-wrap.spec.ts`, math in file previews in `tests/e2e/markdown-file-preview.spec.ts` and assistant Markdown in `tests/e2e/chat-assistant-markdown-plain.spec.ts`. Performance evidence is produced by `tests/e2e/renderer-performance.spec.ts` through `pnpm run perf:chat`.

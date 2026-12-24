@@ -15,9 +15,10 @@ touchedAreas:
   - tests/unit/openclaw-auth.test.ts
   - tests/unit/session-model-selection.test.ts
   - tests/e2e/chat-model-picker.spec.ts
-  - README.md
-  - README.zh-CN.md
-  - README.ja-JP.md
+  - docs/en-US/architecture.md
+  - docs/ja-JP/architecture.md
+  - docs/ru-RU/architecture.md
+  - docs/zh-CN/architecture.md
 expectedUserBehavior:
   - Selecting GPT-6.3 Astra offers the Gateway's Responses thinking levels, including on existing provider accounts.
   - Qwen4-Max on supported custom routes offers off, low, high and xhigh with high as the default.

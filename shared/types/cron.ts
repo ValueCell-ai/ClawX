@@ -51,7 +51,9 @@ export interface CronJob {
   name: string;
   message: string;
   schedule: string | CronSchedule;
-  delivery?: CronJobDelivery;
+  /** Read-only projection. Only supported routes can be supplied on create/update. */
+  delivery?: CronJobDelivery | { mode: 'managed'; channel?: never; to?: never; accountId?: never };
+  externalFailureAlert?: boolean;
   target?: CronJobTarget;
   enabled: boolean;
   createdAt: string;

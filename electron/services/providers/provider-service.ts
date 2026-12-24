@@ -9,6 +9,7 @@ import type {
   ProviderType,
 } from '../../shared/providers/types';
 import { BUILTIN_PROVIDER_TYPES } from '../../shared/providers/types';
+import { isMiniMaxPortal, miniMaxAuthMode } from './minimax-auth';
 import { ensureProviderStoreMigrated } from './provider-migration';
 import {
   deleteProviderAccount,
@@ -83,6 +84,17 @@ function inferProviderVendorIdFromOpenClawEntry(
   }
 
   return ((BUILTIN_PROVIDER_TYPES as readonly string[]).includes(key) ? key : 'custom') as ProviderType | 'custom';
+}
+
+async function importedAuthMode(
+  account: ProviderAccount,
+  key: string,
+  entry: Record<string, unknown>,
+): Promise<ProviderAccount['authMode']> {
+  if (!isMiniMaxPortal(account.vendorId)) return account.authMode;
+  const nativeKey = entry.apiKey || await getProviderApiKeyFromOpenClaw(key);
+  const mode = nativeKey === 'minimax-oauth' ? 'oauth_device' : nativeKey ? 'api_key' : account.authMode;
+  return miniMaxAuthMode(account.id, mode);
 }
 
 function providerMetadataEquals(
@@ -200,11 +212,12 @@ export class ProviderService {
             const nextMetadata = mergeSyncedProviderMetadata(kept.metadata, syncedAccount.metadata);
             const shouldSyncSelectedModel = defaultModel?.startsWith(`${key}/`) ?? false;
             const nextModel = shouldSyncSelectedModel ? syncedAccount.model : kept.model;
-            const shouldSyncModelState = kept.model !== nextModel
-              || !providerMetadataEquals(kept.metadata, nextMetadata);
-            if (shouldSyncModelState) {
+            const authMode = await importedAuthMode(kept, key, entry);
+            if (kept.model !== nextModel || kept.authMode !== authMode
+              || !providerMetadataEquals(kept.metadata, nextMetadata)) {
               kept = {
                 ...kept,
+                authMode,
                 model: nextModel,
                 metadata: nextMetadata,
                 updatedAt: new Date().toISOString(),
@@ -226,6 +239,7 @@ export class ProviderService {
             defaultModel,
           );
           for (const account of seeded) {
+            account.authMode = await importedAuthMode(account, key, entry);
             await saveProviderAccount(account);
             result.push(account);
             logger.info(`[provider-sync] Seeded provider account "${account.id}" from openclaw.json`);
@@ -381,14 +395,15 @@ export class ProviderService {
       updatedAt: patch.updatedAt ?? new Date().toISOString(),
     };
 
+    if (isMiniMaxPortal(nextAccount.vendorId) && apiKey?.trim()) nextAccount.authMode = 'api_key';
     // Only save to providerAccounts store — skip legacy saveProvider().
     await saveProviderAccount(nextAccount);
     if (apiKey !== undefined) {
       const trimmedKey = apiKey.trim();
       if (trimmedKey) {
-        await storeApiKey(accountId, trimmedKey);
+        if (!await storeApiKey(accountId, trimmedKey)) throw new Error('Failed to store provider key');
       } else {
-        await deleteApiKey(accountId);
+        if (!await deleteApiKey(accountId)) throw new Error('Failed to clear provider key');
       }
     }
 
@@ -441,6 +456,8 @@ export class ProviderService {
     const account = providerConfigToAccount(config);
     const existing = await getProviderAccount(config.id);
     if (existing) {
+      // The legacy shape has no authMode. A rename must not reset it to the vendor default.
+      account.authMode = existing.authMode;
       await this.updateAccount(config.id, account);
       return;
     }

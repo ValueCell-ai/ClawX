@@ -12,6 +12,53 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 const ICONS_DIR = path.join(PROJECT_ROOT, 'resources', 'icons');
 const SVG_SOURCE = path.join(ICONS_DIR, 'icon.svg');
 
+// png2icons uses a fixed size list. Store individual PNG frames in the ICO so
+// Windows can select native sizes at fractional display scales (e.g. 20 and 40).
+function encodeWindowsIcon(frames) {
+  const directory = Buffer.alloc(6 + 16 * frames.length);
+  directory.writeUInt16LE(1, 2); // ICONDIR: icon, not cursor
+  directory.writeUInt16LE(frames.length, 4);
+  let offset = directory.length;
+  frames.forEach(({ size, png }, index) => {
+    const entry = 6 + index * 16;
+    directory[entry] = directory[entry + 1] = size === 256 ? 0 : size;
+    directory.writeUInt16LE(1, entry + 4);
+    directory.writeUInt16LE(32, entry + 6);
+    directory.writeUInt32LE(png.length, entry + 8);
+    directory.writeUInt32LE(offset, entry + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([directory, ...frames.map(({ png }) => png)]);
+}
+
+async function generateWindowsIcon() {
+  const mark = await sharp(path.join(ICONS_DIR, 'icon-plain.svg'), { density: 192 })
+    .resize(768)
+    .extend({ top: 16, bottom: 16, left: 16, right: 16, background: 'transparent' })
+    .png().toBuffer();
+  const tile = await sharp(path.join(ICONS_DIR, 'windows-tile.svg')).png().toBuffer();
+  const frames = [];
+  for (const [sizes, weight] of [
+    [[256, 128, 96, 80, 72, 64, 60, 56], 0],
+    [[48, 42, 40, 36, 32], 6],
+    [[30, 28, 24, 20, 16], 8],
+  ]) {
+    // Thicken the fine strokes at source resolution before shrinking the mark.
+    const logo = weight ? await sharp(mark).erode(weight).png().toBuffer() : mark;
+    const source = await sharp(tile).composite([{ input: logo }]).png().toBuffer();
+    for (const size of sizes) {
+      frames.push({ size, png: await sharp(source).resize(size).png().toBuffer() });
+    }
+  }
+  await fs.writeFile(path.join(ICONS_DIR, 'icon.ico'), encodeWindowsIcon(frames));
+  echo`  ✅ Created icon.ico`;
+}
+
+if (process.argv.includes('--windows-only')) {
+  await generateWindowsIcon();
+  process.exit(0);
+}
+
 echo`🎨 Generating ClawX icons using Node.js...`;
 
 // Check if SVG source exists
@@ -37,21 +84,8 @@ try {
     .toFile(path.join(ICONS_DIR, 'icon.png'));
   echo`  ✅ Created icon.png (512x512)`;
 
-  // 2. Generate Windows .ico
-  // png2icons expects a buffer. It returns a buffer (or null).
-  // createICO(buffer, scalingAlgorithm, withSize, useMath)
-  // scalingAlgorithm: 1 = Bilinear (better), 2 = Hermite (good), 3 = Bezier (best/slowest)
-  // Defaulting to Bezier (3) for quality or Hermite (2) for speed. Let's use 2 (Hermite) as it's balanced.
-  echo`🪟 Generating Windows .ico...`;
-  const icoBuffer = png2icons.createICO(masterPngBuffer, png2icons.HERMITE, 0, false);
-  
-  if (icoBuffer) {
-    fs.writeFileSync(path.join(ICONS_DIR, 'icon.ico'), icoBuffer);
-    echo`  ✅ Created icon.ico`;
-  } else {
-    echo(chalk.red`  ❌ Failed to create icon.ico`);
-    // detailed error might not be available from png2icons simple API, often returns null on failure
-  }
+  // 2. Windows uses the larger tile for both the taskbar and notification area.
+  await generateWindowsIcon();
 
   // 3. Generate macOS .icns
   echo`🍎 Generating macOS .icns...`;

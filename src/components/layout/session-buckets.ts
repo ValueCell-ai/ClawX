@@ -17,6 +17,34 @@ export type WorkspaceSessionGroup<TSession> = {
   sessions: Array<WorkspaceSessionEntry<TSession>>;
 };
 
+export function getWorkspaceTestIdSegment(workspacePath: string): string {
+  return encodeURIComponent(workspacePath.trim() || 'workspace');
+}
+
+export function getWorkspaceGroupStateKey(workspacePath: string): string {
+  return workspacePath;
+}
+
+export function getWorkspaceGroupTestId(workspacePath: string): string {
+  return `workspace-session-group-${getWorkspaceTestIdSegment(workspacePath)}`;
+}
+
+export function getWorkspaceGroupToggleTestId(workspacePath: string): string {
+  return `workspace-session-group-toggle-${getWorkspaceTestIdSegment(workspacePath)}`;
+}
+
+export function getWorkspaceGroupRenameTestId(workspacePath: string): string {
+  return `workspace-session-group-rename-${getWorkspaceTestIdSegment(workspacePath)}`;
+}
+
+export function getWorkspaceGroupDeleteTestId(workspacePath: string): string {
+  return `workspace-session-group-delete-${getWorkspaceTestIdSegment(workspacePath)}`;
+}
+
+export function getWorkspaceLoadMoreTestId(workspacePath: string): string {
+  return `workspace-session-load-more-${getWorkspaceTestIdSegment(workspacePath)}`;
+}
+
 function getSessionCreatedAtMsFromKey(sessionKey: string): number | undefined {
   const match = sessionKey.match(/(?:^|:)session-(\d{11,})(?=$|:)/);
   if (!match) return undefined;

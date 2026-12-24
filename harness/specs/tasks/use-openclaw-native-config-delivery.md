@@ -66,7 +66,7 @@ acceptance:
   - A non-conflict RPC mutation failure does not perform an out-of-band file write; it fails the mutation without silently diverging live and persisted config.
   - Provider deletion, OAuth completion, Agent deletion, Channel save/delete/binding, skill config, image config, and hidden self-heal writes do not carry independent blanket restart policy.
   - Deleting a custom default Channel account does not recreate its mirrored top-level credentials under a literal `default` account.
-  - Channel account deletion removes matching credentials from plugin-backed account mirrors, including Agent deletion paths.
+  - Channel account deletion removes matching credentials from plugin-backed account mirrors, only on explicit account deletion. Assistant retirement preserves accounts.
   - Gateway WebSocket traces redact serialized raw config-write payloads before logging them.
   - Proxy environment changes, manual restart, heartbeat recovery, process crash recovery, app update, and app shutdown/startup retain their lifecycle behavior.
   - No production helper outside the coordinator writes the active OpenClaw config file.

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Skills } from '@/pages/Skills';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 const fetchSkillsMock = vi.fn();
 const enableSkillMock = vi.fn();
@@ -63,10 +64,6 @@ vi.mock('@/lib/host-api', () => ({
       clawhubOpenSkillPath: (...args: unknown[]) => clawhubOpenSkillPathMock(...args),
     },
   },
-}));
-
-vi.mock('@/lib/telemetry', () => ({
-  trackUiEvent: vi.fn(),
 }));
 
 vi.mock('@/extensions/registry', () => ({
@@ -145,6 +142,8 @@ describe('Skills page gateway readiness', () => {
 
     expect(fetchSkillsMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('actions.installSkill')).not.toBeInTheDocument();
+    expect(screen.queryByText('tabs.marketplace')).not.toBeInTheDocument();
+    expect(searchSkillsMock).not.toHaveBeenCalled();
   });
 
   it('filters the list via enabled and disabled buttons', async () => {
@@ -173,7 +172,35 @@ describe('Skills page gateway readiness', () => {
     expect(screen.getByText('XLSX')).toBeInTheDocument();
   });
 
-  it('shows manifest versions but still hides slug badges and hash-only preinstalled versions', async () => {
+  it('only uninstalls eligible managed skills by their local slug after confirmation', async () => {
+    gatewayState.status = { state: 'stopped', port: 18789 };
+    const managed = { source: 'openclaw-managed', enabled: false, description: 'Local skill' };
+    skillsState.skills = [
+      { ...managed, id: 'notes', name: 'Notes', slug: 'notes-helper', baseDir: 'C:\\skills\\notes-helper' },
+      { ...managed, id: 'core', name: 'Core', slug: 'core', isCore: true },
+      { ...managed, id: 'project', name: 'Project', slug: 'project', source: 'openclaw-workspace' },
+      { ...managed, id: 'bundled', name: 'Bundled', slug: 'bundled', source: 'openclaw-bundled' },
+      { ...managed, id: 'missing', name: 'Missing slug' },
+      { ...managed, id: 'different', name: 'Different folder', slug: 'notes-helper', baseDir: '/skills/other' },
+      { ...managed, id: 'invalid', name: 'Invalid slug', slug: '../other' },
+    ];
+    await act(async () => {
+      render(<TooltipProvider><Skills /></TooltipProvider>);
+    });
+    const uninstall = screen.getByRole('button', { name: 'actions.uninstall' });
+    fireEvent.click(uninstall);
+    expect(screen.getByRole('dialog')).toHaveTextContent('uninstallConfirm');
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel-button'));
+    expect(uninstallSkillMock).not.toHaveBeenCalled();
+    fireEvent.click(uninstall);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('confirm-dialog-confirm-button'));
+    });
+    expect(uninstallSkillMock).toHaveBeenCalledExactlyOnceWith('notes-helper');
+    expect(searchSkillsMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps version metadata in details without slug badges or hash-only preinstalled versions', async () => {
     gatewayState.status = { state: 'stopped', port: 18789 };
     skillsState.skills = [
       {
@@ -216,7 +243,7 @@ describe('Skills page gateway readiness', () => {
       },
     ];
 
-    render(<Skills />);
+    render(<TooltipProvider><Skills /></TooltipProvider>);
 
     await act(async () => {
       await Promise.resolve();
@@ -224,8 +251,15 @@ describe('Skills page gateway readiness', () => {
     });
 
     expect(screen.queryByText('self-improvement-agent')).not.toBeInTheDocument();
-    expect(screen.getByText('v1.0.0')).toBeInTheDocument();
-    expect(screen.getByText('v0.1.3')).toBeInTheDocument();
+    expect(screen.queryByText('v1.0.0')).not.toBeInTheDocument();
+    expect(screen.queryByText('v0.1.3')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('custom-skill'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('v0.1.3');
+    fireEvent.click(screen.getByRole('button', { name: 'detail.close' }));
+    fireEvent.click(screen.getByText('pdf'));
+    expect(screen.getByRole('dialog')).toHaveTextContent('v1.0.0');
+    fireEvent.click(screen.getByRole('button', { name: 'detail.close' }));
 
     fireEvent.click(screen.getByText('docx'));
     expect(screen.queryByText(/^v[a-f0-9]{40}$/i)).not.toBeInTheDocument();
@@ -244,8 +278,11 @@ describe('Skills page gateway readiness', () => {
       await vi.advanceTimersByTimeAsync(1_600);
     });
 
-    fireEvent.click(screen.getByText('Browser Automation'));
+    expect(screen.queryByRole('button', { name: 'actions.uninstall' })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByText('Browser Automation'));
+    });
     expect(screen.queryByText('detail.uninstall')).not.toBeInTheDocument();
-    expect(screen.getByText('detail.disable')).toBeInTheDocument();
+    expect(screen.queryByText('detail.disable')).not.toBeInTheDocument();
   });
 });

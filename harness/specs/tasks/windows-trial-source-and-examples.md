@@ -12,6 +12,8 @@ touchedAreas:
   - AGENTS.md
   - README*.md
   - docs/*/features.md
+  - docs/*/architecture.md
+  - docs/*/development.md
   - electron/main/index.ts
   - electron/shared/providers/model-compat.ts
   - harness/reference/*.md

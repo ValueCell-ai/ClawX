@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  withAgentGateway,
   mutateOpenClawConfig,
   readOpenClawConfigSnapshot,
   registerOpenClawConfigCoordinator,
@@ -99,6 +100,27 @@ describe('OpenClaw config delivery coordinator', () => {
     }
     vi.restoreAllMocks();
     await rm(testDir, { recursive: true, force: true });
+  });
+
+  it.each(['starting', 'stopped', 'reconnecting', 'stopping', 'unready'])('rejects assistant writes while %s', async state => {
+    const manager = createGatewayManager();
+    manager.getStatus.mockReturnValue(state === 'unready' ? { state: 'running', gatewayReady: false } : { state });
+    registerOpenClawConfigCoordinator(manager as never);
+    await expect(withAgentGateway(gateway => gateway.rpc('agents.create', {}))).rejects.toThrow('not ready');
+    expect(manager.rpc).not.toHaveBeenCalled();
+  });
+
+  it('does not continue an assistant operation on a new Gateway connection', async () => {
+    const manager = createGatewayManager();
+    manager.getStatus.mockReturnValue({ state: 'running', connectedAt: 1 });
+    manager.rpc.mockResolvedValue({ config: {}, hash: 'initial' });
+    registerOpenClawConfigCoordinator(manager as never);
+    await expect(withAgentGateway(async gateway => {
+      await gateway.snapshot();
+      manager.getStatus.mockReturnValue({ state: 'running', connectedAt: 2 });
+      await gateway.rpc('agents.delete', { agentId: 'writer', deleteFiles: false });
+    })).rejects.toThrow('not ready');
+    expect(manager.rpc).toHaveBeenCalledTimes(1);
   });
 
   it('mutates the running Gateway snapshot and commits it with its base hash', async () => {

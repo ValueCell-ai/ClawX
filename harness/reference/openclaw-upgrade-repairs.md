@@ -8,7 +8,8 @@ Startup snapshots migration inputs before extension/bootstrap/auth writers. SQLi
 online backup includes committed WAL; legacy session files, credentials and media
 are retained. Backup failure aborts startup and readiness no longer removes the
 snapshot. Runtime binaries, external/symlink workspaces are not a full-machine
-backup. See the three README upgrade sections for retention and secret handling.
+backup. See [snapshot retention and recovery](openclaw-2026-10-10-upgrade.md#persistence-and-failure-recovery)
+for the current baseline and precautions for handling secrets.
 
 Auth writes preserve existing schema metadata. Startup repair is limited to both
 markers being 1, app_version exactly 2026.10.5, matching agent ownership, and a full
@@ -38,6 +39,13 @@ offline maintenance/tests; it does not claim success after a failed mutation.
 Channel target discovery and Cron account recovery likewise prefer SQLite
 `entry_json` and do not let stale JSONL override a migrated agent.
 
+The Models page requests token history only while Usage is selected, the
+window is visible and the Gateway is running. Main shares overlapping requests
+with the same limit and starts a fresh worker on subsequent refreshes so that
+deletions are reflected. The worker scans the configured state directory,
+reuses one read-only connection per migrated agent, and reads legacy JSONL
+only for agents without a database. It never loads Electron services.
+
 Validation: focused snapshot/readiness tests (14); auth, agent configuration and
 host-service suites (209); consumer suites (39); review migration consumers (15);
 real Electron UI agent creation verifies schema 25, inherited credentials and
@@ -50,5 +58,4 @@ external file archives are present. Gateway auto-start also defers ClawX
 provider-auth synchronization until OpenClaw reaches ready. When an agent database
 is below the bundled schema, auth writes are deferred and the legacy JSON source
 remains available for OpenClaw Doctor; future schemas are rejected rather than
-shadowed. The three README upgrade sections remain accurate; these repairs do not
-add a new user workflow.
+shadowed. These repairs do not add a new user workflow.

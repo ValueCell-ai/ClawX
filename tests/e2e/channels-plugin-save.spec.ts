@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import { completeSetup, expect, test } from './fixtures/electron';
 
 const responses = {
@@ -7,7 +8,7 @@ const responses = {
 };
 
 test.describe('Plugin-backed channel save', () => {
-  test('submits QQBot credentials through the typed Channels host API', async ({ electronApp, page }) => {
+  test('submits QQBot credentials through the typed Channels host API', async ({ electronApp, page }, testInfo) => {
     await electronApp.evaluate(({ ipcMain }, fixtures) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (globalThis as any).__clawxPluginChannelSavePayload = null;
@@ -46,11 +47,31 @@ test.describe('Plugin-backed channel save', () => {
     }, responses);
 
     await completeSetup(page);
-    await page.getByTestId('sidebar-nav-channels').click();
+    await navigateToSection(page, 'channels');
 
     const channelsPage = page.getByTestId('channels-page');
     await expect(channelsPage).toBeVisible();
-    await channelsPage.getByRole('button', { name: /QQ Bot/ }).click();
+    const catalog = channelsPage.getByRole('region', { name: 'No apps connected yet. Choose one to get started.' });
+    const cards = catalog.getByRole('button');
+    await expect(cards).toHaveCount(8);
+    await expect(cards.first()).toHaveAccessibleName('WeChat');
+    const logos = cards.locator('img');
+    await expect(logos).toHaveCount(8);
+    await expect.poll(() => logos.evaluateAll(images => images.every(image =>
+      image instanceof HTMLImageElement && image.naturalWidth > 0 && image.width === 32 && getComputedStyle(image).filter === 'none'
+    ))).toBe(true);
+    // The catalog and the setup picker order their apps differently.
+    const brandSources = await cards.evaluateAll(buttons => Object.fromEntries(
+      buttons.map(button => [button.textContent!.trim(), button.querySelector('img')!.src]),
+    ));
+    await catalog.getByRole('button', { name: 'QQ Bot', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'QQ Bot', exact: true })).toBeVisible();
+    for (const [name, src] of Object.entries(brandSources)) {
+      await expect(dialog.getByRole('button', { name, exact: true }).locator('img')).toHaveJSProperty('src', src);
+    }
+    await expect(dialog.getByTestId('channel-setup-detail').locator('img')).toHaveJSProperty('src', brandSources['QQ Bot']);
+    await dialog.screenshot({ path: testInfo.outputPath('channel-setup-brands.png'), animations: 'disabled' });
 
     await page.locator('#appId').fill('qq-app-id');
     await page.locator('#clientSecret').fill('qq-client-secret');
@@ -66,6 +87,6 @@ test.describe('Plugin-backed channel save', () => {
         clientSecret: 'qq-client-secret',
       },
     });
-    await expect(page.getByText(/Configure QQ Bot|dialog\.configureTitle/i)).not.toBeVisible();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
   });
 });

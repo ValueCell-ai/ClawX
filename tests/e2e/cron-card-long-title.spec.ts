@@ -65,6 +65,9 @@ test.describe('Cron job card layout', () => {
       },
     });
 
+    // Gateway initialization also runs on the setup screen. Reload with the
+    // mock installed so the task list always starts with a running Gateway.
+    await page.reload();
     await completeSetup(page);
     await page.getByTestId('sidebar-nav-cron').click();
 
@@ -98,5 +101,36 @@ test.describe('Cron job card layout', () => {
     // overlap the switch container.
     const titleRight = titleBox.x + titleBox.width;
     expect(titleRight).toBeLessThanOrEqual(switchBox.x + 0.5);
+
+    const summary = page.getByTestId('cron-task-summary');
+    await expect(summary.getByRole('button', { name: 'Enabled (1)', exact: true })).toHaveText('Enabled (1)');
+    await expect(summary.getByRole('button', { name: 'Last run failed (0)' })).toBeVisible();
+    // The paused filter excludes the enabled task.
+    const pausedChip = summary.getByRole('button', { name: /Paused/ });
+    await pausedChip.click();
+    await expect(card).toHaveCount(0);
+    const paused = page.getByTestId('cron-job-card-job-short-title');
+    await expect(paused.getByText('Paused', { exact: true })).toBeVisible();
+    await paused.getByRole('button', { name: 'Run Now' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Run “喝水” now?' });
+    await expect(confirm).toContainText('keep the task paused');
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await paused.getByRole('button', { name: 'Edit 喝水' }).click();
+    await expect(page.locator('#cron-preview')).toContainText('Next if enabled');
+    await page.keyboard.press('Escape');
+    await summary.getByRole('button', { name: /^Last run failed/ }).click();
+    await expect(page.getByTestId('cron-filtered-empty')).toHaveText('No tasks failed on their last run');
+    await summary.getByRole('button', { name: /^All/ }).click();
+    await expect(card).toBeVisible();
+    const runNow = card.getByRole('button', { name: 'Run Now' });
+    await expect(runNow).toBeVisible();
+    await runNow.hover();
+    await expect(page.getByRole('tooltip', { name: 'Run Now' })).toBeVisible();
+    const edit = card.getByRole('button', { name: `Edit ${cronJobs[0].name}` });
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: `Edit "${cronJobs[0].name}"` })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeFocused();
   });
 });

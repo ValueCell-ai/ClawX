@@ -2,38 +2,29 @@
   "title": "设置",
   "subtitle": "配置您的 ClawX 体验",
   "appearance": {
-    "title": "通用",
+    "title": "外观与启动",
     "description": "自定义外观和风格",
     "theme": "主题",
     "light": "浅色",
     "dark": "深色",
     "system": "跟随系统",
     "language": "语言",
+    "replyDisplay": {
+      "title": "回复展示",
+      "description": "以末次工具调用为界启发式折叠，不保证感兴趣内容不被收起",
+      "concise": "简练",
+      "detailed": "详细"
+    },
     "menuLanguageUpdated": "菜单语言已更新",
-    "launchAtStartup": "开机自动启动",
+    "launchAtStartup": "登录时启动 ClawX",
     "launchAtStartupDesc": "登录系统后自动启动 ClawX"
   },
   "aiProviders": {
-    "title": "AI 模型提供商",
-    "description": "配置 AI 模型提供商和 API 密钥",
+    "description": "管理用于文本对话的模型提供商与可用模型",
     "overview": {
-      "title": "提供商账户",
-      "description": "这里汇总当前已配置的 provider 账户与模型信息。",
-      "noModelSelected": "未选择模型",
-      "multiAccountReady": "支持多账户",
-      "singletonVendor": "单例提供商"
+      "noModelSelected": "未选择模型"
     },
-    "authModes": {
-      "apiKey": "API 密钥",
-      "oauthDevice": "OAuth 设备登录",
-      "oauthBrowser": "OAuth 浏览器登录",
-      "local": "本地"
-    },
-    "sections": {
-      "model": "模型配置",
-      "fallback": "回退配置"
-    },
-    "add": "添加提供商",
+    "add": "添加服务",
     "custom": "自定义",
     "notRequired": "非必填",
     "empty": {
@@ -42,55 +33,53 @@
       "cta": "添加您的第一个提供商"
     },
     "dialog": {
-      "title": "添加 AI 提供商",
-      "desc": "配置新的 AI 模型提供商",
+      "title": "添加模型服务",
       "displayName": "显示名称",
       "apiKey": "API 密钥",
-      "apiKeyConfigured": "这个 provider 已经保存了 API key。",
-      "apiKeyMissing": "这个 provider 还没有保存 API key。",
-      "apiKeyStored": "您的 API 密钥存储在本地机器上。",
-      "replaceApiKey": "替换 API Key",
-      "replaceApiKeyHelp": "如果想保留当前已保存的 API key，这里留空即可。",
+      "apiKeyRequired": "请输入 API 密钥",
+      "baseUrlRequired": "请输入基础 URL",
+      "baseUrlInvalid": "请输入以 http:// 或 https:// 开头的有效 URL",
+      "modelIdSingle": "请只填写一个模型 ID",
+      "apiKeyMissing": "尚未保存 API 密钥",
+      "apiKeyStored": "您的 API 密钥存储在本地机器上",
+      "replaceApiKey": "替换 API 密钥",
+      "replaceApiKeyHelp": "留空保留已保存的 API 密钥",
       "baseUrl": "基础 URL",
       "modelId": "模型 ID",
-      "modelIdEditDisabled": "模型 ID 创建后不可修改。如需使用其他模型 ID，请删除此 Provider 后重新添加。",
-      "codePlanPreset": "Code Plan 预设",
+      "configuredModels": "已配置模型",
+      "singleModelHint": "仅支持一个模型 ID",
+      "connectionPreset": "连接预设",
+      "generalApiPreset": "通用 API",
       "codePlanMode": "Code Plan",
-      "useCodePlanPreset": "使用 Ark Code Plan 预设",
-      "codePlanPresetDesc": "Code Plan 使用 {{baseUrl}} 与模型 {{modelId}}。请勿把通用 API 端点用于 Code Plan 流量。",
       "codePlanDoc": "Code Plan 文档",
       "protocol": "协议",
       "advancedConfig": "高级配置",
       "userAgent": "User-Agent",
-      "userAgentPlaceholder": "ClawX/1.0",
-      "fallbackModels": "回退模型",
+      "userAgentPlaceholder": "留空使用默认值",
+      "fallbackScope": "仅可为 OpenClaw 默认对话模型所在的服务设置备用模型",
       "fallbackProviders": "跨 Provider 回退",
       "fallbackModelIds": "同 Provider 回退模型 ID",
       "fallbackModelIdsPlaceholder": "gpt-4.1-mini\nanother-model-id",
-      "fallbackModelIdsHelp": "每行一个模型 ID。会先使用当前 provider 的这些模型，再回退到其他 provider。",
-      "noFallbackOptions": "请先添加其他 provider，才能把它设为回退目标。",
+      "fallbackModelIdsHelp": "每行一个模型 ID；会先使用当前 provider 的这些模型，再回退到其他 provider",
+      "noFallbackOptions": "请先添加其他 provider，才能把它设为回退目标",
       "cancel": "取消",
-      "change": "更换提供商",
-      "add": "添加提供商",
+      "add": "添加服务",
       "save": "保存",
+      "serviceList": "模型服务",
+      "customService": "自定义服务",
       "customDoc": "查看文档",
-      "validate": "验证",
-      "failed": "失败"
+      "close": "关闭",
+      "showKey": "显示 API 密钥",
+      "hideKey": "隐藏 API 密钥"
     },
     "card": {
-      "default": "默认",
-      "configured": "已配置",
       "noKey": "未设置 API 密钥",
-      "none": "无",
-      "fallbacks_one": "回退：{{names}}",
-      "fallbacks_other": "回退（{{count}} 个）：{{names}}",
-      "setDefault": "设为默认",
-      "editKey": "编辑 API 密钥",
+      "editKey": "编辑配置",
       "delete": "删除提供商"
     },
     "protocols": {
       "openai": "OpenAI 兼容",
-      "openaiCompletions": "OpenAI Completions",
+      "openaiCompletions": "OpenAI Chat Completions",
       "openaiResponses": "OpenAI Responses",
       "anthropic": "Anthropic 兼容"
     },
@@ -99,86 +88,65 @@
       "failedAdd": "添加提供商失败",
       "deleted": "提供商已删除",
       "failedDelete": "删除提供商失败",
-      "defaultUpdated": "默认提供商已更新",
       "failedDefault": "设置默认失败",
       "updated": "提供商已更新",
       "failedUpdate": "更新提供商失败",
       "invalidKey": "无效的 API 密钥",
       "modelRequired": "需要模型 ID",
-      "minimaxConflict": "不能同时添加 MiniMax 国际站和国内站的服务商。",
-      "zaiConflict": "不能同时添加 Z.AI 国际站和国内站的服务商。"
+      "minimaxConflict": "不能同时添加 MiniMax 国际站和国内站的服务商",
+      "zaiConflict": "不能同时添加 Z.AI 国际站和国内站的服务商"
     },
     "oauth": {
+      "method": "认证方式",
       "loginMode": "OAuth 登录",
       "apikeyMode": "API 密钥",
-      "loginPrompt": "此提供商需要通过浏览器登录授权。",
       "loginButton": "浏览器登录",
       "getApiKey": "获取 API 密钥",
-      "waiting": "等待中...",
       "openLoginPage": "打开登录页面",
-      "waitingApproval": "等待浏览器中的授权...",
-      "cancel": "取消",
+      "waitingApproval": "等待授权…",
       "codeCopied": "代码已复制到剪贴板",
       "authFailed": "认证失败",
-      "browserFlowUnavailable": "该提供商的浏览器 OAuth 登录链路暂未接通。",
       "tryAgain": "重试",
-      "approveLogin": "确认登录",
-      "step1": "复制下方的授权码。",
-      "step2": "在浏览器中打开登录页面。",
-      "step3": "粘贴授权码以批准访问。",
-      "requestingCode": "正在获取安全登录码...",
-      "completeBrowserLogin": "完成浏览器登录",
-      "manualCallbackHelp": "打开授权页面并完成登录，然后粘贴回调 URL 或授权码。",
+      "enterDeviceCode": "在登录页输入此授权码",
+      "requestingCode": "正在获取授权码…",
       "openAuthorizationPage": "打开授权页面",
       "callbackPlaceholder": "粘贴回调 URL 或授权码",
       "submitCode": "提交授权码",
-      "tokenDanceCancelled": "TokenDance 授权已取消。",
-      "tokenDanceCallbackUnavailable": "无法启动 TokenDance 的安全本地回调。",
-      "tokenDanceTimedOut": "TokenDance 授权已超时，请重试。",
-      "tokenDanceExchangeFailed": "TokenDance 无法交换授权码（HTTP {{status}}）。",
-      "tokenDanceMissingKey": "TokenDance 已完成授权，但未返回 API 密钥。请重新授权。"
+      "tokenDanceCancelled": "TokenDance 授权已取消",
+      "tokenDanceCallbackUnavailable": "无法启动 TokenDance 的安全本地回调",
+      "tokenDanceTimedOut": "TokenDance 授权已超时，请重试",
+      "tokenDanceExchangeFailed": "TokenDance 无法交换授权码（HTTP {{status}}）",
+      "tokenDanceMissingKey": "TokenDance 已完成授权，但未返回 API 密钥，请重新授权"
     },
     "recovery": {
-      "topUpBalance": "TokenDance 账户余额不足。请充值后重试。",
-      "reauthorizeApiKey": "TokenDance 密钥已失效。请删除此提供商后重新授权 TokenDance。",
-      "apiKeyQuota": "TokenDance 密钥已达到周期额度。请等待额度刷新，或重新授权 TokenDance。"
+      "topUpBalance": "TokenDance 账户余额不足，请充值后重试",
+      "reauthorizeApiKey": "TokenDance 密钥已失效，请删除此提供商后重新授权 TokenDance",
+      "apiKeyQuota": "TokenDance 密钥已达到周期额度，请等待额度刷新，或重新授权 TokenDance"
     }
   },
   "gateway": {
-    "title": "网关",
-    "description": "OpenClaw 网关设置",
+    "title": "本地服务状态",
     "status": "状态",
     "port": "端口",
-    "logs": "日志",
     "appLogs": "应用日志",
     "openFolder": "打开文件夹",
-    "autoStart": "自动启动网关",
-    "autoStartDesc": "ClawX 启动时自动启动网关",
-    "proxyTitle": "代理",
-    "proxyDesc": "让 Electron 和 Gateway 的网络请求都走本地代理客户端。",
-    "proxyServer": "代理服务器",
-    "proxyServerHelp": "所有请求默认使用的代理。只填 host:port 时默认按 HTTP 处理。",
+    "autoStart": "随 ClawX 自动启动",
+    "proxyTitle": "网络代理",
+    "proxyDesc": "为 ClawX 和本地服务配置网络代理",
+    "proxyScopeDefault": "默认",
+    "proxySave": "保存代理设置",
+    "proxyFieldsHint": "留空时继承默认；只填 host:port 时按 HTTP 处理",
     "proxyHttpServer": "HTTP 代理",
-    "proxyHttpServerHelp": "HTTP 请求的高级覆盖项。留空时使用“代理服务器”。",
     "proxyHttpsServer": "HTTPS 代理",
-    "proxyHttpsServerHelp": "HTTPS 请求的高级覆盖项。留空时使用“代理服务器”。",
     "proxyAllServer": "ALL_PROXY / SOCKS",
-    "proxyAllServerHelp": "支持 SOCKS 的客户端和 Telegram 等协议的高级兜底代理。留空时使用“代理服务器”。",
-    "showAdvancedProxy": "显示高级代理字段",
-    "hideAdvancedProxy": "隐藏高级代理字段",
     "proxyBypass": "绕过规则",
-    "proxyBypassHelp": "使用分号、逗号或换行分隔需要直连的主机。",
-    "proxyRestartNote": "保存后会立即重新应用 Electron 网络代理，并自动重启 Gateway。若代理已关闭，Gateway 常规重启会保留 Telegram 频道已有代理；如需清空，请在关闭代理后手动保存一次。",
+    "proxyBypassHelp": "使用分号、逗号或换行分隔需要直连的主机",
     "proxySaved": "代理设置已保存",
     "proxySaveFailed": "保存代理设置失败"
   },
   "updates": {
     "title": "更新",
-    "description": "保持 ClawX 最新",
-    "autoCheck": "自动检查更新",
-    "autoCheckDesc": "启动时检查更新",
-    "autoDownload": "更新提示",
-    "autoDownloadDesc": "发现新版本时显示通知；仅在您选择更新后才下载",
+    "autoCheck": "启动时检查更新",
     "status": {
       "checking": "正在检查更新...",
       "downloading": "正在下载更新...",
@@ -187,7 +155,9 @@
       "autoInstalling": "将在 {{seconds}} 秒后重启并安装更新...",
       "failed": "检查更新失败",
       "latest": "您已拥有最新版本",
-      "check": "检查更新以获取最新功能"
+      "check": "检查更新以获取最新功能",
+      "devUnavailable": "开发版本不支持应用内更新",
+      "progress": "已下载 {{percent}}%"
     },
     "action": {
       "checking": "检查中...",
@@ -204,44 +174,41 @@
     "errorDetails": "错误详情：",
     "toast": {
       "availableTitle": "ClawX 有新版本可用",
-      "availableDescription": "v{{version}} 已可下载。准备好后可开始下载。",
+      "availableDescription": "v{{version}} 已可下载，准备好后可开始下载",
       "downloadedTitle": "ClawX 更新已就绪",
-      "downloadedDescription": "v{{version}} 已下载完成。重启即可安装。",
+      "downloadedDescription": "v{{version}} 已下载完成，重启即可安装",
       "unknownVersion": "新版本"
-    },
-    "help": "ClawX 会自动检查更新，并在下载或安装前提示您确认。"
+    }
   },
   "advanced": {
-    "title": "高级",
-    "description": "高级选项",
     "devMode": "开发者模式",
-    "devModeDesc": "显示开发者工具和快捷方式",
-    "telemetry": "匿名使用数据",
-    "telemetryDesc": "允许提供匿名的基础使用数据，用于改进 ClawX"
+    "telemetry": "匿名使用数据收集",
+    "telemetryDesc": "提供匿名的基础使用数据，协助改进 ClawX",
+    "privacy": "隐私",
+    "openclawService": "OpenClaw 服务",
+    "clawxConfig": "ClawX 配置"
   },
   "developer": {
-    "title": "开发者",
+    "title": "开发者工具",
     "description": "开发者高级选项",
-    "console": "OpenClaw 控制台",
+    "console": "控制台",
     "consoleDesc": "访问原生 OpenClaw 管理界面",
-    "openConsole": "打开开发者控制台",
+    "openConsole": "打开",
     "consoleNote": "使用注入的网关令牌打开控制台",
     "gatewayToken": "网关令牌",
     "gatewayTokenDesc": "如果需要，将此粘贴到控制台设置中",
-    "compactionReserve": "上下文压缩预留下限",
-    "compactionReserveDesc": "显式配置上下文窗口时按其 25% 应用，否则使用 50,000 token。",
-    "compactionReserveUnavailable": "无法获取已应用的预留值",
     "tokenUnavailable": "令牌不可用",
     "tokenCopied": "网关令牌已复制",
-    "cli": "OpenClaw CLI",
-    "cliDesc": "复制命令以运行 OpenClaw，无需修改 PATH。",
-    "cliPowershell": "PowerShell 命令。",
+    "cli": "CLI 位置",
+    "cliDesc": "复制命令以运行 OpenClaw，无需修改 PATH",
+    "cliPowershell": "PowerShell 命令",
     "cmdUnavailable": "命令不可用",
     "cmdCopied": "CLI 命令已复制",
-    "doctor": "OpenClaw Doctor 诊断",
-    "doctorDesc": "运行 `openclaw doctor` 并查看原始诊断输出。",
+    "doctor": "诊断与自愈",
+    "doctorDesc": "运行 `openclaw doctor` 并查看原始诊断输出",
     "runDoctor": "运行 Doctor",
     "runDoctorFix": "运行 Doctor 并修复",
+    "doctorMoreActions": "更多诊断操作",
     "doctorSucceeded": "OpenClaw doctor 已完成",
     "doctorFailed": "OpenClaw doctor 检测到问题",
     "doctorRunFailed": "运行 OpenClaw doctor 失败",
@@ -261,68 +228,58 @@
     "doctorStdout": "标准输出",
     "doctorStderr": "标准错误",
     "doctorOutputEmpty": "（空）",
-    "telemetryViewer": "埋点查看器",
-    "telemetryViewerDesc": "仅本地 UX/性能埋点，显示最近 200 条。",
-    "telemetryAggregated": "事件聚合",
-    "telemetryTotal": "总数",
-    "telemetryErrors": "错误",
-    "telemetrySlow": "慢请求（>=800ms）",
-    "telemetryEmpty": "暂无埋点",
-    "telemetryCopied": "埋点已复制",
-    "telemetryCleared": "埋点已清空",
+    "appLogsDesc": "ClawX 与本地 OpenClaw 服务的运行日志",
     "installCmd": "安装 \"openclaw\" 命令",
     "installCmdDesc": "安装 ~/.local/bin/openclaw（无需管理员权限）",
     "installTitle": "安装 OpenClaw 命令",
     "installMessage": "安装 \"openclaw\" 命令？",
-    "installDetail": "这将创建 ~/.local/bin/openclaw。确保 ~/.local/bin 在您的 PATH 中。"
+    "installDetail": "这将创建 ~/.local/bin/openclaw；确保 ~/.local/bin 在您的 PATH 中",
+    "consoleUnavailable": "暂时无法打开 OpenClaw 控制台"
   },
   "support": {
-    "title": "支持"
+    "title": "帮助与反馈"
   },
   "issueReport": {
     "actionTitle": "导出问题现场",
-    "actionDescription": "在桌面创建用于问题排查和支持的诊断 ZIP。",
+    "actionDescription": "在桌面生成诊断 ZIP",
     "open": "查看并导出",
     "dialogTitle": "导出问题现场",
-    "dialogDescription": "查看将要导出的内容，并按需选择会话。ZIP 将保存到桌面。",
+    "dialogDescription": "查看将要导出的内容，并按需选择会话；ZIP 将保存到桌面",
     "contentsTitle": "ZIP 将包含",
     "contents": {
       "transcripts": {
         "title": "会话记录",
-        "description": "所选会话（如有）的完整 JSONL 文件。"
+        "description": "所选会话（如有）的完整 JSONL 文件"
       },
       "config": {
         "title": "OpenClaw 配置",
-        "description": "已移除凭证值的 openclaw.json 副本。"
+        "description": "已移除凭证值的 openclaw.json 副本"
       },
       "logs": {
         "title": "诊断日志",
-        "description": "可用的 ClawX 和 OpenClaw 日志。"
+        "description": "可用的 ClawX 和 OpenClaw 日志"
       },
       "manifest": {
         "title": "清单",
-        "description": "记录已包含和缺失的文件。"
+        "description": "记录已包含和缺失的文件"
       }
     },
     "sessionsTitle": "会话（可选）",
     "selectAll": "全选（{{count}}）",
     "selectedCount": "已选择 {{count}} 个会话",
-    "noSessions": "暂无可用会话，仍可导出配置和日志。",
+    "noSessions": "暂无可用会话，仍可导出配置和日志",
     "export": "创建 ZIP（{{count}}）",
     "exportWithoutConversations": "创建不含会话的 ZIP",
     "exporting": "正在创建 ZIP...",
     "exportSucceeded": "问题现场已导出",
-    "skippedSessions": "有 {{count}} 个会话的本地记录不可用，已跳过并继续导出可用诊断信息。",
+    "skippedSessions": "有 {{count}} 个会话的本地记录不可用，已跳过并继续导出可用诊断信息",
     "exportFailed": "问题现场导出失败",
     "completeTitle": "问题现场已就绪",
-    "completeDescription": "ZIP 已保存到以下路径。",
+    "completeDescription": "ZIP 已保存到以下路径",
     "showInFolder": "在文件夹中显示",
     "revealFailed": "无法在文件夹中显示问题现场 ZIP"
   },
   "about": {
-    "title": "关于",
-    "appName": "ClawX",
-    "tagline": "图形化 AI 助手",
     "basedOn": "基于 OpenClaw",
     "version": "版本 {{version}}",
     "docs": "官网",
@@ -331,7 +288,6 @@
   },
   "asr": {
     "title": "语音转写",
-    "description": "配置用于输入框语音听写的语音转写服务，支持兼容 OpenAI Audio Transcriptions 或 Chat Completions 协议的端点。",
     "protocol": {
       "label": "API 类型",
       "transcriptions": "OpenAI Audio Transcriptions",
@@ -349,24 +305,64 @@
     "hints": {
       "bailianDialectPrefix": "阿里云百炼 API 输入语音需 Data URI 而非纯 Base64 编码（见 ",
       "bailianDialectLinkText": "文档",
-      "bailianDialectSuffix": "），ClawX 已适配。",
-      "bailianWorkspace": "请将 <WorkspaceId> 替换为你的百炼业务空间 ID，并按需调整地域名。"
+      "bailianDialectSuffix": "），ClawX 已适配",
+      "bailianWorkspace": "请将 <WorkspaceId> 替换为你的百炼业务空间 ID，并按需调整地域名"
     },
     "model": "模型",
     "language": "语言",
     "languageAuto": "自动识别（推荐）",
     "apiKey": "API 密钥",
-    "apiKeyConfiguredPlaceholder": "此 Provider 已配置 API 密钥，留空保持不变",
+    "apiKeyConfiguredPlaceholder": "留空以保留已保存的 API 密钥",
     "apiKeyLink": "获取 API 密钥",
     "apiKeyLinkTitle": "前往服务商控制台获取 API 密钥",
     "save": "保存",
     "toast": {
-      "saved": "语音转写设置已保存。"
+      "saved": "语音转写设置已保存"
     },
     "errors": {
-      "invalidBaseUrl": "API 地址必须以 http:// 或 https:// 开头。",
-      "modelRequired": "请填写模型名称。",
-      "request": "保存失败，请重试。"
+      "invalidBaseUrl": "API 地址必须以 http:// 或 https:// 开头",
+      "modelRequired": "请填写模型名称",
+      "request": "保存失败，请重试"
     }
+  },
+  "navigation": {
+    "label": "设置分类",
+    "openAdvanced": "前往高级设置",
+    "general": {
+      "title": "通用",
+      "description": "调整外观、语言和启动偏好"
+    },
+    "models": {
+      "title": "AI 模型",
+      "description": "管理对话、语音和图像模型，查看使用情况"
+    },
+    "channels": {
+      "title": "消息遥控",
+      "description": "通过微信、飞书等应用与 ClawX 对话，交办任务、接收结果"
+    },
+    "computer-use": {
+      "title": "电脑操作",
+      "description": "允许助手查看屏幕并操作这台电脑，管理所需的系统权限",
+      "developerHint": "电脑操作目前属于实验功能，请先在「高级」中开启开发者模式，再返回这里配置；系统权限需要单独授权"
+    },
+    "advanced": {
+      "title": "高级",
+      "description": "管理本地服务、网络连接和开发者工具"
+    },
+    "about": {
+      "title": "关于与帮助",
+      "description": "查看版本、检查更新，获取帮助或反馈问题"
+    }
+  },
+  "modelManagement": {
+    "loading": "正在读取配置…",
+    "editService": "编辑模型服务",
+    "editServiceHint": "管理服务连接和访问凭据",
+    "configure": "配置",
+    "notConfigured": "尚未配置模型",
+    "configured": "配置已保存",
+    "needsConfiguration": "待配置",
+    "voiceDescription": "配置用于将语音转成文字到输入框的服务和模型",
+    "imageDescription": "配置用于图片生成的服务和模型"
   }
 }

@@ -20,7 +20,6 @@ import type {
   ImageGenerationSettingsPayload,
   IssueReportExportPayload,
   MediaThumbnailEntry,
-  OpenClawCompactionReserveResult,
   OpenClawDoctorMode,
   OpenClawDoctorResult,
   OpenAttachmentWithPayload,
@@ -91,7 +90,6 @@ export type {
   LogContentResult,
   LogDirResult,
   OpenClawCliCommandResult,
-  OpenClawCompactionReserveResult,
   OpenClawDoctorResult,
   OpenClawStatusResult,
   OpenAttachmentResult,
@@ -128,9 +126,6 @@ export const hostApi = {
     getConfigPath: () => invokeHost('openclaw', 'getConfigPath'),
     getSkillsDir: () => invokeHost('openclaw', 'getSkillsDir'),
     getCliCommand: () => invokeHost('openclaw', 'getCliCommand'),
-    getCompactionReserve: () => (
-      invokeHost('openclaw', 'getCompactionReserve') as Promise<OpenClawCompactionReserveResult>
-    ),
   },
   computerUse: {
     status: () => invokeHost('computerUse', 'status'),
@@ -173,6 +168,7 @@ export const hostApi = {
     cancelAutoInstall: () => invokeHost('updates', 'cancelAutoInstall'),
   },
   uv: {
+    status: () => invokeHost('uv', 'status'),
     installAll: () => invokeHost('uv', 'installAll'),
   },
   settings: {
@@ -275,11 +271,8 @@ export const hostApi = {
       invokeHost('agents', 'updateModel', { id, modelRef })
     ),
     delete: (id: string) => invokeHost('agents', 'delete', { id }),
-    assignChannel: (id: string, channelType: string) => (
-      invokeHost('agents', 'assignChannel', { id, channelType })
-    ),
-    removeChannel: (id: string, channelType: string) => (
-      invokeHost('agents', 'removeChannel', { id, channelType })
+    saveInstructions: (id: string, previous: string, content: string) => (
+      invokeHost('agents', 'saveInstructions', { id, previous, content })
     ),
   },
   diagnostics: {
@@ -340,6 +333,9 @@ export const hostApi = {
     ),
     setDefaultAccount: (accountId: string) => (
       invokeHost('providers', 'setDefaultAccount', { accountId })
+    ),
+    setDefaultModel: (accountId: string, modelId: string) => (
+      invokeHost('providers', 'setDefaultModel', { accountId, modelId })
     ),
     requestOAuth: (input: ProviderOAuthRequestPayload) => invokeHost('providers', 'requestOAuth', input),
     cancelOAuth: () => invokeHost('providers', 'cancelOAuth'),
@@ -416,6 +412,7 @@ export const hostApi = {
     rename: (id: string, title: string) => (
       invokeHost('sessions', 'rename', { id, title })
     ),
+    getWorkspace: (sessionKey: string) => invokeHost('sessions', 'getWorkspace', { sessionKey }),
     summaries: (input?: { sessionKeys?: string[]; limit?: number }) => invokeHost('sessions', 'summaries', input),
     history: (input: { sessionKey?: string; agentId?: string; sessionId?: string; limit?: number }) => (
       invokeHost('sessions', 'history', input)

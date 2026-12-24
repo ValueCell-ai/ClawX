@@ -187,16 +187,11 @@ function extractTranscriptTurnTimings(records: TranscriptMessageRecord[]): Sessi
       normalizedUserText: turn.normalizedUserText,
       userOccurrenceFromTail,
       durationMs: turn.completedAt - turn.startedAt,
+      completedAtMs: turn.completedAt,
     };
   }
   return candidates.filter((candidate): candidate is SessionTurnTimingCandidate => candidate != null);
 }
-
-type SqliteDatabaseLike = {
-  prepare: (sql: string) => {
-    get: (...params: unknown[]) => unknown;
-  };
-};
 
 type SqliteStatement = {
   get: (...params: unknown[]) => unknown;
@@ -209,66 +204,54 @@ type ClosableSqliteDatabase = {
 };
 
 function normalizeCwdValue(value: unknown): string | null {
-  const cwd = typeof value === 'string' ? value.trim() : '';
-  return cwd || null;
+  if (value == null) return null;
+  if (typeof value !== 'string') throw new Error('Invalid ACP working directory');
+  return value.trim() || null;
 }
 
 function parseRuntimeOptionsCwd(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    if (!parsed || typeof parsed !== 'object') return null;
-    return normalizeCwdValue((parsed as Record<string, unknown>).cwd);
-  } catch {
-    return null;
-  }
-}
-
-function readAcpReplayCwd(db: SqliteDatabaseLike, sessionKey: string): string | null {
-  try {
-    const row = db.prepare(
-      'SELECT cwd FROM acp_replay_sessions WHERE session_key = ? ORDER BY updated_at DESC, session_id ASC LIMIT 1',
-    ).get(sessionKey) as { cwd?: unknown } | undefined;
-    return normalizeCwdValue(row?.cwd);
-  } catch {
-    return null;
-  }
-}
-
-function readAcpRuntimeMetaCwd(db: SqliteDatabaseLike, sessionKey: string): string | null {
-  try {
-    const row = db.prepare('SELECT * FROM acp_sessions WHERE session_key = ?').get(sessionKey) as {
-      runtime_options_json?: unknown;
-      cwd?: unknown;
-    } | undefined;
-    return parseRuntimeOptionsCwd(row?.runtime_options_json) ?? normalizeCwdValue(row?.cwd);
-  } catch {
-    return null;
-  }
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') throw new Error('Invalid ACP runtime options');
+  const parsed: unknown = JSON.parse(value);
+  if (parsed == null) return null;
+  if (!isRecord(parsed)) throw new Error('Invalid ACP runtime options');
+  return normalizeCwdValue(parsed.cwd);
 }
 
 async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string>> {
-  const normalizedKeys = Array.from(new Set(sessionKeys.map((sessionKey) => sessionKey.trim()).filter(Boolean)));
   const workspaceByKey = new Map<string, string>();
-  if (normalizedKeys.length === 0) return workspaceByKey;
-
   const databasePath = join(resolveOpenClawStateDir(), 'state', 'openclaw.sqlite');
   try {
     await access(databasePath);
-    const sqliteSpecifier = 'node:sqlite';
-    const { DatabaseSync } = await import(/* @vite-ignore */ sqliteSpecifier);
-    const db = new DatabaseSync(databasePath, { readOnly: true });
-    try {
-      for (const sessionKey of normalizedKeys) {
-        const cwd = readAcpReplayCwd(db, sessionKey) ?? readAcpRuntimeMetaCwd(db, sessionKey);
-        if (cwd) workspaceByKey.set(sessionKey, cwd);
+  } catch (error) {
+    // Legacy profiles may predate ACP storage. An unreadable database is different.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return workspaceByKey;
+    throw error;
+  }
+  const sqliteSpecifier = 'node:sqlite';
+  const { DatabaseSync } = await import(/* @vite-ignore */ sqliteSpecifier);
+  const db: ClosableSqliteDatabase = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    // Either table may be absent on older profiles. Propagate actual read errors
+    // so a locked or corrupt database cannot authorize a default-directory load.
+    const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+    const replay = table.get('acp_replay_sessions') ? db.prepare(
+      'SELECT cwd FROM acp_replay_sessions WHERE session_key = ? ORDER BY updated_at DESC, session_id ASC LIMIT 1',
+    ) : null;
+    const runtime = table.get('acp_sessions')
+      ? db.prepare('SELECT * FROM acp_sessions WHERE session_key = ?') : null;
+    for (const sessionKey of new Set(sessionKeys.map(key => key.trim()).filter(Boolean))) {
+      const latest = replay?.get(sessionKey) as { cwd?: unknown } | undefined;
+      let cwd = normalizeCwdValue(latest?.cwd);
+      if (!cwd) {
+        const row = runtime?.get(sessionKey) as { runtime_options_json?: unknown; cwd?: unknown } | undefined;
+        cwd = parseRuntimeOptionsCwd(row?.runtime_options_json) ?? normalizeCwdValue(row?.cwd);
       }
-      return workspaceByKey;
-    } finally {
-      db.close();
+      if (cwd) workspaceByKey.set(sessionKey, cwd);
     }
-  } catch {
-    return new Map();
+    return workspaceByKey;
+  } finally {
+    db.close();
   }
 }
 
@@ -900,13 +883,21 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
       }
       return renameSession(sessionKey, label, ctx);
     },
+    // The selected conversation must not wait for transcript scans across the catalog.
+    getWorkspace: async (payload) => {
+      const key = getSessionKey(payload).trim();
+      const paths = await readOpenClawAcpSessionCwds([key]);
+      return { workspacePath: paths.get(key) ?? null };
+    },
     summaries: async (payload) => {
       const body = isRecord(payload) ? payload as SessionPayload : {};
       const sessionKeys = Array.isArray(body.sessionKeys)
         ? body.sessionKeys.filter((value): value is string => typeof value === 'string' && value.startsWith('agent:'))
         : [];
       if (sessionKeys.length === 0) return { success: true, summaries: [] };
-      const workspaceByKey = await readOpenClawAcpSessionCwds(sessionKeys);
+      // Titles are still useful if workspace discovery fails. A missing summary
+      // path always requires an authoritative lookup before opening history.
+      const workspaceByKey = await readOpenClawAcpSessionCwds(sessionKeys).catch(() => new Map<string, string>());
       const sqliteTranscripts = createSqliteTranscriptReader();
       try {
         return {

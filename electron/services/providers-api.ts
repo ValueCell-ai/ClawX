@@ -1,7 +1,7 @@
 import type { BrowserWindow } from 'electron';
 import type { HostApiContract } from '@shared/host-api/contract';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
-import { getModelIdFromRef } from '../main/provider-model-sync';
+import { normalizeModelIdForRuntimeProvider } from '../../shared/model-id';
 import type { GatewayManager } from '../gateway/manager';
 import type { ProviderConfig } from '../utils/secure-storage';
 import { browserOAuthManager, type BrowserOAuthProviderType } from '../utils/browser-oauth';
@@ -12,6 +12,7 @@ import { logger } from '../utils/logger';
 import { getProviderService } from './providers/provider-service';
 import { providerAccountToConfig } from './providers/provider-store';
 import {
+  applyProviderFallbackEdit,
   getOpenClawProviderKey,
   syncDefaultProviderToRuntime,
   syncDeletedProviderApiKeyToRuntime,
@@ -23,6 +24,7 @@ import {
 import { validateApiKeyWithProvider } from './providers/provider-validation';
 import type { ProviderAccount } from '../shared/providers/types';
 import { isRecord } from './payload-utils';
+import { setGlobalDefaultModel } from './model-selection-service';
 
 type ProvidersApiContext = {
   gatewayManager: GatewayManager;
@@ -187,7 +189,7 @@ async function validateKey(payload: ProviderPayload<'validateKey'>): Promise<{ v
     return await validateApiKeyWithProvider(providerType, apiKey, {
       baseUrl: resolvedBaseUrl,
       apiProtocol: resolvedProtocol,
-      modelId: getModelIdFromRef(resolvedModelId?.trim(), providerKey),
+      modelId: normalizeModelIdForRuntimeProvider(resolvedModelId, providerKey) || undefined,
     });
   } catch (error) {
     return { valid: false, error: String(error) };
@@ -251,29 +253,39 @@ async function updateProviderWithKey(payload: ProviderPayload<'updateWithKey'>, 
   const previousKey = await providerService._getProviderApiKeyInternal(providerId);
   const previousOck = getOpenClawProviderKey(existing.type, providerId);
 
-  try {
-    const nextConfig: ProviderConfig = {
-      ...existing,
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
-    const ock = getOpenClawProviderKey(nextConfig.type, providerId);
+  const nextConfig: ProviderConfig = {
+    ...existing,
+    ...updates,
+    id: providerId,
+    updatedAt: new Date().toISOString(),
+  };
+  const fallbacksChanged = updates.fallbackModels !== undefined || updates.fallbackProviderIds !== undefined;
+  const persist = async () => {
     await providerService._saveProviderInternal(nextConfig);
 
     if (apiKey !== undefined) {
       const trimmedKey = apiKey.trim();
       if (trimmedKey) {
-        await providerService._setProviderApiKeyInternal(providerId, trimmedKey);
-        await syncProviderApiKeyToRuntime(nextConfig.type, providerId, trimmedKey);
-      } else {
-        await providerService._deleteProviderApiKeyInternal(providerId);
-        await removeProviderFromOpenClaw(ock);
+        if (!await providerService._setProviderApiKeyInternal(providerId, trimmedKey)) {
+          throw new Error('Failed to store provider key');
+        }
+      } else if (!await providerService._deleteProviderApiKeyInternal(providerId)) {
+        throw new Error('Failed to clear provider key');
       }
     }
+  };
 
-    await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager);
+  try {
+    if (fallbacksChanged) {
+      await applyProviderFallbackEdit(existing, nextConfig, apiKey, persist);
+    } else {
+      await persist();
+      await syncUpdatedProviderToRuntime(nextConfig, apiKey, gatewayManager);
+    }
     return { success: true };
   } catch (error) {
+    // A fallback edit owns its rollback. Legacy cleanup could remove an OAuth provider.
+    if (fallbacksChanged) return { success: false, error: String(error) };
     try {
       await providerService._saveProviderInternal(existing);
       if (previousKey) {
@@ -307,8 +319,8 @@ async function setDefaultProvider(payload: ProviderPayload<'setDefault'>, gatewa
   const providerService = getProviderService();
   const providerId = getProviderId(payload, 'setDefault');
   try {
-    await providerService._setDefaultProviderInternal(providerId);
     await syncDefaultProviderToRuntime(providerId, gatewayManager);
+    await providerService._setDefaultProviderInternal(providerId);
     return { success: true };
   } catch (error) {
     return { success: false, error: String(error) };
@@ -346,10 +358,21 @@ async function updateAccount(payload: ProviderPayload<'updateAccount'>, gatewayM
       return { success: false, error: 'Provider account not found' };
     }
     const hasPatchChanges = hasObjectChanges(existing as unknown as Record<string, unknown>, updates as Record<string, unknown>);
-    if (!hasPatchChanges && apiKey === undefined) {
+    const fallbacksChanged = updates.fallbackModels !== undefined || updates.fallbackAccountIds !== undefined;
+    if (!hasPatchChanges && apiKey === undefined && !fallbacksChanged) {
       return { success: true, noChange: true, account: existing };
     }
-    const account = await providerService.updateAccount(accountId, updates, apiKey);
+    const persist = () => providerService.updateAccount(accountId, updates, apiKey);
+    if (fallbacksChanged) {
+      const account = await applyProviderFallbackEdit(
+        providerAccountToConfig(existing),
+        providerAccountToConfig({ ...existing, ...updates, id: accountId }),
+        apiKey,
+        persist,
+      );
+      return { success: true, account };
+    }
+    const account = await persist();
     await syncUpdatedProviderToRuntime(providerAccountToConfig(account), apiKey, gatewayManager);
     return { success: true, account };
   } catch (error) {
@@ -408,12 +431,8 @@ async function setDefaultAccount(payload: ProviderPayload<'setDefaultAccount'>, 
   const providerService = getProviderService();
   const accountId = getAccountId(payload, 'setDefaultAccount');
   try {
-    const currentDefault = await providerService.getDefaultAccountId();
-    if (currentDefault === accountId) {
-      return { success: true, noChange: true };
-    }
-    await providerService.setDefaultAccount(accountId);
     await syncDefaultProviderToRuntime(accountId, gatewayManager);
+    await providerService.setDefaultAccount(accountId);
     return { success: true };
   } catch (error) {
     return { success: false, error: String(error) };
@@ -430,14 +449,13 @@ async function requestOAuth(payload: ProviderPayload<'requestOAuth'>) {
   const options = {
     accountId: typeof body.accountId === 'string' ? body.accountId : undefined,
     label: typeof body.label === 'string' ? body.label : undefined,
+    modelId: typeof body.modelId === 'string' ? body.modelId.trim() || undefined : undefined,
   };
   try {
-    if (provider === 'openai' || provider === 'tokendance') {
-      await browserOAuthManager.startFlow(provider as BrowserOAuthProviderType, options);
-    } else {
-      await deviceOAuthManager.startFlow(provider as OAuthProviderType, region, options);
-    }
-    return { success: true };
+    const started = provider === 'openai' || provider === 'tokendance'
+      ? await browserOAuthManager.startFlow(provider as BrowserOAuthProviderType, options)
+      : await deviceOAuthManager.startFlow(provider as OAuthProviderType, region, options);
+    return { success: started };
   } catch (error) {
     logger.error('providers.requestOAuth failed', error);
     return { success: false, error: String(error) };
@@ -469,6 +487,15 @@ async function submitOAuth(payload: ProviderPayload<'submitOAuth'>) {
   }
 }
 
+// Both editor APIs share the same account cache and OpenClaw profile store.
+// Serialize from the initial read through publication or rollback.
+let pendingProviderEdit = Promise.resolve();
+function queueProviderEdit<T>(edit: () => Promise<T>): Promise<T> {
+  const result = pendingProviderEdit.then(edit);
+  pendingProviderEdit = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 export function createProvidersApi(ctx: ProvidersApiContext): CompleteHostServiceRegistry['providers'] {
   const providerService = getProviderService();
   deviceOAuthManager.setWindow(ctx.mainWindow);
@@ -483,7 +510,7 @@ export function createProvidersApi(ctx: ProvidersApiContext): CompleteHostServic
     save: async (payload) => saveProvider(payload, ctx.gatewayManager),
     delete: async (payload) => deleteProvider(payload, ctx.gatewayManager),
     setApiKey: setProviderApiKey,
-    updateWithKey: async (payload) => updateProviderWithKey(payload, ctx.gatewayManager),
+    updateWithKey: async (payload) => queueProviderEdit(() => updateProviderWithKey(payload, ctx.gatewayManager)),
     deleteApiKey: deleteProviderApiKey,
     setDefault: async (payload) => setDefaultProvider(payload, ctx.gatewayManager),
     accounts: async () => providerService.listAccounts(),
@@ -494,10 +521,11 @@ export function createProvidersApi(ctx: ProvidersApiContext): CompleteHostServic
     getAccountApiKey: async (payload) => providerService.getAccountApiKey(getAccountId(payload, 'getAccountApiKey')),
     hasAccountApiKey: async (payload) => providerService.hasAccountApiKey(getAccountId(payload, 'hasAccountApiKey')),
     createAccount: async (payload) => createAccount(payload, ctx.gatewayManager),
-    updateAccount: async (payload) => updateAccount(payload, ctx.gatewayManager),
+    updateAccount: async (payload) => queueProviderEdit(() => updateAccount(payload, ctx.gatewayManager)),
     deleteAccount: async (payload) => deleteAccount(payload, ctx.gatewayManager),
     deleteAccountApiKey: async (payload) => deleteAccount({ accountId: getAccountId(payload, 'deleteAccountApiKey'), apiKeyOnly: true }, ctx.gatewayManager),
     setDefaultAccount: async (payload) => setDefaultAccount(payload, ctx.gatewayManager),
+    setDefaultModel: setGlobalDefaultModel,
     requestOAuth,
     cancelOAuth,
     submitOAuth,

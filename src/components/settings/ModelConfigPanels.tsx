@@ -1,0 +1,83 @@
+import type { ReactNode } from 'react';
+import { Loader2, Plug } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { SplitPanelLayout } from '@/components/ui/split-panel-layout';
+import { getProviderIconUrl, shouldInvertInDark } from '@/lib/providers';
+import { cn } from '@/lib/utils';
+
+export function ModelConfigPanels({
+  label,
+  options,
+  trailingOption,
+  navigationTestId,
+  listTestId,
+  detailTestId,
+  detailKey,
+  children,
+}: {
+  label: string;
+  options: ReactNode;
+  trailingOption?: ReactNode;
+  navigationTestId?: string;
+  listTestId?: string;
+  detailTestId?: string;
+  detailKey?: string;
+  children: ReactNode;
+}) {
+  return (
+    <SplitPanelLayout label={label} navigation={options} navigationFooter={trailingOption}
+      navigationTestId={navigationTestId} listTestId={listTestId} detailTestId={detailTestId} detailKey={detailKey}>
+      {children}
+    </SplitPanelLayout>
+  );
+}
+
+export function ModelServiceIcon({ provider, alt = '', fallback, className }: {
+  provider: string;
+  alt?: string;
+  fallback?: ReactNode;
+  className?: string;
+}) {
+  const icon = getProviderIconUrl(provider);
+  const size = cn('h-5 w-5 shrink-0', className);
+  return icon ? (
+    <img src={icon} alt={alt} className={cn(size, 'object-contain', shouldInvertInDark(provider) && 'dark:invert')} />
+  ) : (
+    <span aria-hidden="true" className={cn(size, 'flex items-center justify-center')}>{fallback ?? <Plug className="h-full w-full" />}</span>
+  );
+}
+
+export { SplitPanelOption as ModelConfigOption, SplitPanelHeading as ModelConfigHeading } from '@/components/ui/split-panel-layout';
+
+export function ModelConfigActions({ onCancel, cancelDisabled, label, testId, onSubmit, disabled, busy, reserveLabels, footerTestId }: {
+  onCancel: () => void | Promise<void>;
+  cancelDisabled?: boolean;
+  label: string;
+  testId: string;
+  onSubmit: () => void | Promise<void>;
+  disabled?: boolean;
+  busy?: boolean;
+  reserveLabels?: string[];
+  footerTestId?: string;
+}) {
+  const { t } = useTranslation('settings');
+  return (
+    <div data-testid={footerTestId} className="grid max-w-full grid-cols-2 gap-2">
+      <Button type="button" variant="outline" size="sm" className="min-w-0" disabled={cancelDisabled} onClick={onCancel}>
+        {t('aiProviders.dialog.cancel')}
+      </Button>
+      <div className="relative grid h-9 min-w-0">
+        {[...new Set(reserveLabels ?? [label])].map(text => (
+          <span key={text} aria-hidden="true" className="invisible col-start-1 row-start-1 self-center whitespace-nowrap border border-transparent px-3 text-sm font-medium">
+            {text}
+          </span>
+        ))}
+        <Button type="button" size="sm" className="absolute inset-0 min-w-0 gap-2" data-testid={testId} onClick={onSubmit} disabled={disabled} aria-busy={busy || undefined}>
+          {busy && <Loader2 className="absolute h-4 w-4 animate-spin" aria-hidden="true" />}
+          <span className={cn('truncate', busy && 'invisible')}>{label}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, Copy, Sparkles } from 'lucide-react';
+import { AlertCircle, Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Streamdown, type Components } from 'streamdown';
 import { BrowserLink } from '@/components/common/BrowserLink';
+import { Button } from '@/components/ui/button';
 import {
   streamdownAnimation,
   streamdownControls,
@@ -67,7 +68,7 @@ function normalizeLatexDelimiters(input: string): string {
     const part = parts[i];
     if (!part || part.startsWith('```') || part.startsWith('`')) continue;
     let next = part.replace(/\\\[([\s\S]+?)\\\]/g, (_m, body: string) => `\n$$\n${body.trim()}\n$$\n`);
-    next = next.replace(/\\\(([\s\S]+?)\\\)/g, (_m, body: string) => `$${body}$`);
+    next = next.replace(/\\\(([\s\S]+?)\\\)/g, (_m, body: string) => `$$${body}$$`);
     parts[i] = next;
   }
   return parts.join('');
@@ -141,7 +142,7 @@ export function clipboardTextForParts(parts: RenderPart[]): string {
     .join('\n\n');
 }
 
-export function AcpAssistantHoverBar({ text }: { text: string }) {
+function AcpAssistantCopyButton({ text }: { text: string }) {
   const { t } = useTranslation('chat');
   const [copied, setCopied] = useState(false);
 
@@ -155,24 +156,50 @@ export function AcpAssistantHoverBar({ text }: { text: string }) {
   const label = copied ? t('acp.copied') : t('acp.copy');
 
   return (
-    <div className="flex w-full justify-start px-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
-      <button
-        type="button"
-        data-testid="acp-assistant-copy"
-        aria-label={label}
-        title={label}
-        onClick={() => void copyContent()}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:bg-white/10"
-      >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-green-700 dark:text-green-400" aria-hidden="true" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-        )}
-      </button>
-    </div>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      data-testid="acp-assistant-copy"
+      aria-label={label}
+      title={label}
+      onClick={() => void copyContent()}
+      className="-my-1 size-6 text-muted-foreground"
+    >
+      {copied ? (
+        <Check className="size-3 text-green-700 dark:text-green-400" aria-hidden="true" />
+      ) : (
+        <Copy className="size-3" aria-hidden="true" />
+      )}
+    </Button>
   );
 }
+
+export const AcpAssistantHoverBar = memo(function AcpAssistantHoverBar({
+  text,
+  completedAtMs,
+}: {
+  text: string;
+  completedAtMs?: number;
+}) {
+  const { i18n } = useTranslation('chat');
+  const date = completedAtMs != null && completedAtMs > 0 ? new Date(completedAtMs) : null;
+  const hasTime = date && Number.isFinite(date.getTime());
+  if (!text && !hasTime) return null;
+
+  return (
+    <div className="flex max-w-full items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+      {text && <AcpAssistantCopyButton text={text} />}
+      {hasTime && (
+        <time data-testid="acp-turn-reply-time" dateTime={date.toISOString()} className="text-meta font-normal text-muted-foreground">
+          {date.toLocaleString(i18n.language, {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+          })}
+        </time>
+      )}
+    </div>
+  );
+});
 
 export const AcpRenderPart = memo(function AcpRenderPart({
   part,
@@ -186,7 +213,7 @@ export const AcpRenderPart = memo(function AcpRenderPart({
   if (part.kind === 'markdown') {
     if (tone === 'user') {
       return (
-        <div className="min-w-0 max-w-full rounded-2xl bg-brand px-4 py-3 text-white shadow-sm [overflow-wrap:anywhere]">
+        <div className="min-w-0 max-w-full rounded-2xl bg-message-user px-4 py-3 text-foreground [overflow-wrap:anywhere]">
           <p className="whitespace-pre-wrap">{part.text}</p>
         </div>
       );
@@ -212,15 +239,8 @@ export const AcpMessageSegment = memo(function AcpMessageSegment({ item }: { ite
   return (
     <div
       data-testid={isUser ? 'acp-user-message' : 'acp-assistant-message'}
-      className={cn('group flex w-full gap-3', isUser ? 'justify-end' : 'justify-start')}
+      className={cn('group flex w-full', isUser && 'justify-end')}
     >
-      {!isUser && (
-        <div className="flex h-6 shrink-0 items-center" data-testid="acp-assistant-avatar" aria-hidden="true">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-black/5 text-foreground dark:bg-white/5">
-            <Sparkles className="h-4 w-4" />
-          </div>
-        </div>
-      )}
       <div className={cn('flex min-w-0 flex-col gap-2', isUser ? 'max-w-[80%] items-end' : 'w-full items-start')}>
         {orderedParts.map((part, index) => (
           <AcpRenderPart key={`${part.kind}:${index}`} part={part} tone={item.role} />

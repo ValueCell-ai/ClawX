@@ -1,16 +1,24 @@
 # ClawX Development Guide
 
-This document provides the detailed version of the Development section in the README.
+For the desktop installer, see [Quick start](../../README.md#getting-started). This guide covers working from source.
 
 ### Prerequisites
 
-- **Node.js**: 24.16.0+ (Node 24 LTS) or 26.1.0+ (Node 26 recommended); Node 22, 23, and 25 are unsupported
-- **Package Manager**: pnpm 9+ (npm is also supported)
-- **Linux (Ubuntu/Debian)**: Install the required system libraries before running Electron:
+- Use Node.js `>=24.16.0 <25 || >=26.1.0` for both ClawX and the local Gateway.
+- Use the pnpm version pinned in the `packageManager` field of [package.json](../../package.json).
+- Linux desktop support has had limited testing. On Ubuntu or Debian, install the following libraries before running Electron.
   ```bash
   sudo apt-get install -y libnss3 libgtk-3-0 libxss1 libxtst6 libatspi2.0-0 libnotify4 xdg-utils
   ```
   On Ubuntu 24.04+, some packages use a `t64` suffix; `apt` automatically selects the correct variant when you run the command above.
+
+### Running from source
+
+Electron’s install script is allowed in `pnpm-workspace.yaml` so dependency installation can provision the desktop runtime. If an existing checkout reports `Electron failed to install correctly`, run `pnpm rebuild electron` and retry `pnpm dev`.
+
+Development file watching skips generated `build/`, `release/`, `dist-electron/`, `artifacts/`, and `playwright-report/` trees to keep runtime bundles from slowing down compilation, especially on Windows. Source files and linked extensions continue to support hot reload.
+
+During `pnpm dev`, page translation edits use renderer hot updates without restarting Electron or the Gateway. Native menu translations are separate and can still rebuild the main process.
 
 ### Project Structure
 
@@ -44,7 +52,7 @@ ClawX/
 
 ```bash
 # Development
-pnpm run init             # Install dependencies and download bundled binaries (uv, agent-browser)
+pnpm run init             # Install dependencies and prepare uv, agent-browser and supported computer-use drivers
 pnpm dev                  # Start with hot reload (auto-prepares bundled skills if missing)
 
 # Quality
@@ -64,7 +72,7 @@ pnpm run comms:compare    # Compare replay metrics against baseline thresholds
 # Build and Package
 pnpm run build:vite       # Build the frontend only
 pnpm build                # Full production build with packaging assets
-pnpm package              # Package for the current platform with bundled skills
+pnpm package              # Prepare the UI, OpenClaw runtime, plugins and skills
 pnpm package:mac          # Package for macOS
 pnpm package:win          # Package for Windows
 pnpm package:linux        # Package for Linux
@@ -116,11 +124,15 @@ The first baseline specs cover:
 
 Add future Electron flows under `tests/e2e/` and reuse the shared fixture in `tests/e2e/fixtures/electron.ts`. Keep tests parallel-safe by avoiding fixed writable paths, ports, native keychains, and other external shared state. Use `E2E_EXCLUSIVE_TAG` when isolation is not possible.
 
+### Windows signing and releases
+
+Stable Windows builds use SSL.com eSigner to sign the app, NSIS uninstaller and installer before generating update metadata. Windows alpha and beta builds skip signing. See [Windows signing and candidate testing](../../harness/reference/windows-production-signing.md) and [how to publish a release](../../harness/reference/windows-production-signing.md#publish-a-release). For a signed trial, run **Windows Build Test** on the default branch after merging. Development branches can only build unsigned alpha and beta packages in this workflow. Even a manual **Release** run can update the live OSS feed.
+
 ### Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Runtime | Electron 40+ |
+| Runtime | Electron 41 + OpenClaw |
 | UI Framework | React 19 + TypeScript |
 | Styling | Tailwind CSS + shadcn/ui |
 | State | Zustand |

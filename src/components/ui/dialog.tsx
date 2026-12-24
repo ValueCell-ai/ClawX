@@ -4,6 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
+import { FloatingContainerContext } from "./floating-container"
 
 const Dialog = DialogPrimitive.Root
 
@@ -31,21 +32,29 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const [container, setContainer] = React.useState<HTMLDivElement | null>(null)
+  const setRef = React.useCallback((node: HTMLDivElement | null) => {
+    setContainer(node)
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }, [ref])
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
-      ref={ref}
+      ref={setRef}
       className={cn(
         "clawx-dialog-content",
         className,
       )}
       {...props}
     >
-      {children}
+      <FloatingContainerContext.Provider value={container}>{children}</FloatingContainerContext.Provider>
     </DialogPrimitive.Content>
   </DialogPortal>
-))
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogTitle = DialogPrimitive.Title

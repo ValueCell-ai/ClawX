@@ -58,6 +58,8 @@ expectedUserBehavior:
   - Editable new chats list persisted recent and known session workspaces in the composer menu, alongside the default workspace and native folder picker.
   - First send initializes the OpenClaw ACP session with the selected cwd.
   - Existing sessions use OpenClaw ACP cwd as their read-only workspace context.
+  - Prioritize the selected history entry and resolve its workspace before ACP load or send. Offer retry on a failed lookup.
+  - Accept draft input during discovery and require a confirmed assistant before the first submission.
   - Historical sessions with recoverable OpenClaw cwd group under their real cwd.
   - Sessions without recoverable cwd group under the default workspace label.
   - Imported workspace display names can be renamed without changing their authoritative paths.
@@ -86,6 +88,8 @@ requiredTests:
   - pnpm run comms:compare
 acceptance:
   - OpenClaw ACP cwd is the authoritative session workspace when available.
+  - Distinguish an unresolved or failed workspace lookup from confirmed absence. Ignore stale results after navigation and keep canonical main pinned to the default.
+  - A cold-start draft follows the discovered default when main is absent and retains its text, attachments and explicit workspace. Never redirect submitted prompts or history.
   - ClawX only persists global workspace selection and recent workspaces.
   - The editable composer workspace menu shows deduplicated recent and known-session non-default workspaces with their custom display labels.
   - Bound session footer workspace is read-only.

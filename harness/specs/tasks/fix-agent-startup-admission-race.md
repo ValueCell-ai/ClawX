@@ -22,7 +22,7 @@ touchedAreas:
 expectedUserBehavior:
   - Model changes are refused before config or credential writes while Gateway startup admission is incomplete.
   - A failed admission is not shown as ready, and a superseded model publication may recover once on a ClawX-owned Gateway.
-  - Slow upgrade preparation is never interrupted by this recovery; older Gateway compatibility and offline model configuration are preserved.
+  - Preserve older Gateway compatibility and uninterrupted upgrade preparation. Assistant edits require a running Gateway that has completed admission.
 requiredProfiles:
   - fast
   - comms

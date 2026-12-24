@@ -1,12 +1,26 @@
 # ClawX Architecture
 
-This document provides the detailed version of the Architecture section in the README.
+For installation and everyday tasks, see the [user guide](features.md). For data migration and rollback, see [Upgrade and recovery](upgrade.md).
 
-ClawX uses a **dual-process architecture with a unified Host API layer**. The renderer calls one client abstraction, while protocol selection and process lifecycle are managed by Electron Main:
+The React renderer calls the shared Host API. Electron Main owns the transport, Gateway supervision, and the local ACP child process.
 
-OpenClaw configuration delivery is also managed by Electron Main. While the Gateway is running, ClawX uses the authoritative snapshot returned by `config.get` as its baseline and commits changes with `config.set`. While the Gateway is stopped or starting, the same coordinator updates the resolved JSON5 configuration file without starting the Gateway. Ordinary provider, agent, channel, binding, skill, and model changes therefore do not replace the Gateway process. Full restarts are reserved for process-launch environment changes such as proxy settings and explicit user actions. Confirmed process exits and WebSocket closes retain their existing automatic reconnect paths. The first three consecutive WebSocket heartbeat misses remain diagnostic-only so brief pong delays do not interrupt long-running work; a pong or any incoming message resets the count, while a fourth consecutive miss requests guarded automatic Gateway recovery when the lifecycle is in an auto-recoverable running state. After authentication configuration is written to SQLite, ClawX calls OpenClaw's `secrets.reload` so running agents can read new credentials without a process restart.
+### Configuration and tools
+
+When Gateway is running, Main reads the configuration and hash with `config.get` and writes changes with `config.set`. Concurrent reads share a request and timeout. If Gateway confirms a rollback after a file identity conflict, ClawX rereads the configuration and retries once. While Gateway is stopped or starting, Main updates the resolved JSON5 file under a shared lock. Credentials reload through `secrets.reload`. Changes to the launch environment, such as proxy settings, require a restart.
+
+To delete an assistant while Gateway is running, Main calls `agents.delete` before removing ClawX-managed data and workspaces. If the call fails, Main leaves the configuration intact. Offline deletion is available while Gateway is stopped. Both paths preserve external and shared workspaces.
+
+Agent and Gateway policies disable `web_search`, including Moonshot (Kimi) search. Managed browser automation and `web_fetch` remain available.
+
+ClawX also disables `gateway`, `nodes`, `create_goal`, `get_goal`, and `update_goal` for agents at both policy layers. Application-owned Gateway RPCs remain available, as do messaging, session orchestration, and agent discovery tools.
+
+### Chat and reconnection
 
 Chat uses an ACP stdio bridge owned by Electron Main. Main passes the same app-managed Gateway token to this local child through its private process environment, so ACP history replay remains authenticated when the runtime configuration reloads. If guarded Gateway recovery interrupts an accepted main-session run, the patched OpenClaw runtime starts a distinct recovery run carrying the directly interrupted run id as explicit lineage. Chat and agent events preserve that lineage; the reconnecting ACP bridge adopts each new run for its pending prompt, resets per-run stream cursors, and subscribes to session-scoped tool events. If a later restart loses process-local terminal delivery after the response was persisted, ACP passes the current run id and session key to `agent.wait`; Gateway settles only when the durable lifecycle owner matches that run. The renderer remains unaware of Gateway runtime identity and continues to receive typed host events for one in-memory ACP timeline. The Gateway remains responsible for non-Chat capabilities such as providers, models, skills, workspace, settings, diagnostics, and media configuration.
+
+While conversations are running, ClawX supplements live status events with a shared Gateway session-list check every ten seconds to recover missed or stale completion notifications. Checks stop when all known runs are idle or the Gateway is unavailable. A failed check never marks a run complete.
+
+After a restart, an accepted prompt has an eight-minute recovery window calculated by Main. An unacknowledged send has a five-second deadline. A new message can wait up to 60 seconds for ACP to reconnect. The user can cancel the wait. Failures include a sanitized reason and protocol code. See [ACP chat and replay](../../harness/reference/acp-chat.md).
 
 ### ACP Semantic Authority
 
@@ -137,3 +151,81 @@ Gateway liveness is decided in Electron Main. WebSocket pong frames are useful t
   - macOS/Linux: `lsof -nP -iTCP:18789 -sTCP:LISTEN`
   - Windows (PowerShell): `Get-NetTCPConnection -LocalPort 18789 -State Listen`
 - Clicking the window close button (`X`) hides ClawX to the tray; it does not fully quit the app. Use **Quit ClawX** in the tray menu for a complete shutdown.
+
+### Model compatibility
+
+On OpenAI-compatible providers, ClawX uses the Responses API for chat model IDs starting with `gpt` (case-insensitive), even when the provider defaults to Chat Completions. Your endpoint must support `/responses`. Other models keep their configured protocol. Both `gpt-6.2-astra` and `gpt-6.3-astra` offer thinking levels from low through max.
+
+On supported OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
+
+For supported DeepSeek V4.1 Flash routes (including the `-1017` model), **Off** explicitly disables thinking on the request. Ordinary enabled levels send `high`, while `xhigh` and `max` send `max`.
+
+### Computer operation
+
+Electron Main retains `EmbeddedCuaDriverHost`, native SDK loading, permission checks, and daemon supervision. `CLAWX_CUA_CONNECTION_FILE` identifies a private descriptor `{ v: 2, generation, driverVersion, binaryPath, socketPath }`. Existing OpenClaw `exec` invokes that absolute bundled binary with the explicit socket, and `read` supplies screenshot images to the model. No custom plugin, MCP proxy, node host, pairing, or runtime download is involved.
+
+ClawX bundles CUA SDK and Driver **0.37.0**. On macOS and Windows, it disables CUA product telemetry with `CUA_DRIVER_RS_TELEMETRY_ENABLED=false` in both Main's embedded daemon options and Gateway-launched CLI environments. The SDK allowlist supports this override since 0.22.0, superseding the 0.21.0 CLI-only workaround. This does not change system-wide environment variables, standalone CUA settings, or ClawX's own telemetry preference.
+
+The Windows console-to-GUI PE patch remains in place alongside telemetry suppression. The new SDK suppresses console allocation for its embedded daemon, but that alone does not validate every CLI child-process path. Rebuilt Windows startup, CLI output, and flash behavior still require native validation. See [validation history and limits](../../harness/reference/computer-use-cli-validation.md).
+
+CUA initializes independently of Gateway. Main publishes connection information after the SDK's readiness handshake, with an 8-second startup budget and a 2-second shutdown budget. Quitting cancels an in-flight native start. Computer operation shows live driver status below the switch and macOS permissions separately. While the driver is running, the task shortcut inserts `/computer-use` if available, preserving the draft without sending it. **Retry startup** appears after a failed start or unexpected exit.
+
+Agents invoke the bundled native CUA CLI through OpenClaw's existing `exec` tool, then view screenshot files through its image-capable `read` tool. There is no ClawX `computer` tool, OpenClaw plugin, or MCP proxy in this path. The pinned CLI's full native capabilities are available on supported platforms, including windows, accessibility elements (AX), menus, browser operations, and `verify_state`, rather than a ClawX-defined action subset. Primary-display screenshots, pointer, click, drag, scroll, text, key, and bounded wait operations remain available. Individual commands still depend on platform, application, and OS permissions.
+
+The bundled **computer-use** Skill retains the `/computer-use` picker command and is based on the [official Skill accompanying CUA 0.37.0](https://github.com/trycua/cua/tree/2d2f99228d4d2508dc6fcc84c176b296e146714a/libs/cua-driver/rust/Skills/cua-driver), from tag `cua-driver-rs-v0.37.0`, commit `2d2f99228d4d2508dc6fcc84c176b296e146714a`, not upstream's moving `main`. Its MIT-licensed documents and license ship offline with a short ClawX-specific entrypoint for the Main-owned endpoint, permissions, sessions, and image handling. Guidance uses bounded `run_steps`/`run_script` workflows when appropriate and verifies results without replaying uncertain input. Recording is unavailable in this one-shot CLI integration because its stop/status controls require the owning persistent connection.
+
+**ClawX manages the entire `~/.openclaw/skills/computer-use` directory.** On every startup, any differing same-name installation is replaced with the current bundle, including user edits and extra files or directories. Matching content is left untouched. Custom variants must use another Skill name and directory. Other-named Skills and settings, including the Computer Use enablement preference, remain unchanged. Replacement is staged with publication rollback. A same-name symlink is replaced without following or deleting its external target. This uses the current bundle comparison, not historical installation hashes, and does not change the official CUA 0.37.0 document bytes or provenance checks. Selecting the Skill neither enables the service nor grants OS permissions. See [Skill provenance and integration](../../harness/reference/computer-use-skill.md).
+
+### Startup and shutdown
+
+The packaged Windows app starts the Gateway from a cache verified at build time. If the cache is missing or damaged, ClawX loads the original modules. Database checks and migrations still run. See [Windows Gateway startup](../../harness/reference/windows-gateway-startup.md) for cache validation and deferred CLI completion checks.
+
+Gateway cold-start readiness has a finite deadline that follows Gateway output: startup fails after 180 seconds without output, or after 10 minutes in total. If an owned process remains alive without serving the readiness challenge, Main reclaims it before scheduling recovery. A readiness timeout or state-ownership conflict does not trigger the Doctor repair. Ownership conflicts retain their diagnostic for troubleshooting. ClawX does not delete locks or terminate an unverified lock holder. Stopping startup prevents that attempt from launching Doctor or retrying. A migration already running is allowed to finish without restarting the Gateway.
+
+When restarting its own Gateway, ClawX requests a graceful shutdown so the runtime can release database ownership before the next start. App quit also allows this cleanup to finish. An unresponsive process still has a bounded forced-stop fallback. Windows startup skips expensive process-identity queries for owners already confirmed dead and reuses completed webhook compatibility checks for absent channels. Restored channel settings still receive their required migration checks.
+
+After connection, Agent database preparation can continue in the background. Model switching waits for readiness. Slow preparation is not interrupted, and failed preparation is not reported as ready. For the specific “prepared model runtime publication was superseded” startup race, ClawX may restart its own Gateway once after a delayed check, but never while another Agent is still preparing. ClawX preserves diagnostics for other failures and leaves externally managed Gateways running. Older Gateway compatibility, offline model configuration, migration handling, and upgrade backups are preserved.
+
+Gateway startup also works when no scheduled-task migration evidence is needed. Optional unset launch values are omitted before creating the process, preventing the upgrade-time `Invalid value for env` failure. See the [diagnosis and validation](../../harness/reference/gateway-undefined-launch-env-20261111.md).
+
+During app quit, session writes and queued starts are cancelled. ACP and the managed Gateway stop before extensions remove their temporary runtime credentials. Encrypted login state remains available for the next launch. All shutdown work shares the existing timeout.
+
+### Database and plugin migration
+
+On Windows, upgrade cleanup recognizes both drive-letter and network plugin paths left by older installations. Missing or bundled plugin paths are removed from legacy load lists. Existing external plugins and relative package references are retained.
+
+When upgrading a 0.6.1 profile, Doctor keeps migrated channel accounts if ClawX can verify that the migration caused the configuration to shrink. An unexpected change to the file still goes through the usual recovery checks.
+
+On Windows, SQLite snapshot and legacy-session import cleanup release the parent process's retained file identity handles before deleting temporary databases. This prevents Doctor's own handles from causing `EPERM` or `ENOTEMPTY` during upgrade checks and session migration. See the [local upgrade validation](../../harness/reference/windows-sqlite-upgrade-validation-20261109.md).
+
+Doctor also recognizes the verified `2026.10.5`/schema-25 case where saving a provider before the first Gateway start left the deletion journal uninitialized. Recovery still requires the configured agent path, an unchanged original producer, a missing-journal receipt, no deletion record and verified backups.
+
+Extensions preserve the snapshot, finish offline schema preparation, restore their configuration, then start the managed Gateway. If preparation fails or is cancelled, startup stops before credentials reach an older schema. See the [Windows extension upgrade report](../../harness/reference/extension-windows-upgrade-validation-20261109.md) for coverage and limitations.
+
+### Messaging plugins and attachments
+
+The official Discord, Feishu and WhatsApp dependencies match `2026.10.10`. WeCom moves to `2026.10.30` for the current configuration API. DingTalk stays at `0.8.26` and Weixin at `2.4.10`. Existing Feishu migration behavior remains unchanged.
+
+Two channel plugins change providers with OpenClaw 2026.10.5, and ClawX migrates both before the first Gateway start. QQ Bot moves from `@openclaw/qqbot` to Tencent QQBot 2.0 (`@tencent-connect/openclaw-qqbot`, plugin id `openclaw-qqbot`). Its default account moves to the top level of `channels.qqbot`. Open DM access stays open, using the approval marker `openclaw:approval-disabled`. QQ Bot configs with approval, secret-file or group command policies are left for OpenClaw Doctor. Feishu moves from `@larksuite/openclaw-lark` to the official `@openclaw/feishu`, with the same app credentials. The official plugin provides 14 Feishu tools instead of 39: calendar, task, user OAuth, sheet and search tools are no longer available.
+
+OpenClaw 2026.10 asks for consent to the capabilities of plugins that are not official installs. ClawX accepts them for the plugins it ships (DingTalk, WeCom, Feishu, QQ Bot and the OpenAI image relay) when they are enabled. After an OpenClaw upgrade, the new Gateway must reach readiness once. On the next launch, ClawX runs `openclaw plugins enable --accept-capabilities` for pending plugins in one batch before starting the Gateway. That launch can take longer. Later launches reuse the result until the plugin installation or OpenClaw version changes. ClawX never enables a plugin you turned off, and never accepts capabilities for plugins you installed yourself.
+
+When the Gateway queues an outgoing attachment, it checks the account, channel and agent defaults in that order and uses the first configured size limit. If none is set, it allows 20 MiB for WeCom and DingTalk, 30 MiB for Feishu and 100 MiB for Weixin. Upgrades apply these defaults automatically. The connector still enforces its own upload limits for each file type.
+
+### Scheduled tasks and Windows workers
+
+Legacy scheduled tasks can recover their inference account from the verified pre-migration snapshot before scheduled dispatch, after ClawX or its extensions restore credentials. Recovery preserves task IDs, schedules, delivery settings and model inheritance, and requires the original account. Synchronizing unchanged credentials retains existing authorizations. Missing, ambiguous or changed accounts are reported instead of silently selecting another account. When a remote model disappears, tasks can use configured fallback models within the original provider and account. Explicit model locks and disabled fallback remain in force. See [scheduled-task migration and validation limits](../../harness/reference/cron-inference-upgrade.md).
+
+When upgrading on Windows, ClawX recognizes scheduled scripts in the active cron store that start a background worker and return. ClawX runs the original command and waits for its Windows Job to finish. A custom timeout such as 600 seconds still applies to the worker. An old startup-only timeout becomes one hour when the full worker budget is unknown.
+
+On Windows, an isolated scheduled agent can use `exec` with `awaitResults: true` to wait for a command and its workers, including commands run from a skill directory. The Gateway supervises the workers until they finish, the run is cancelled, or its deadline expires.
+
+An isolated Windows task can run an installed skill's Python entry point by its absolute path (`skills/<skill>/scripts/<file>.py`) with no script arguments. If the script exits successfully within the saved timeout and leaves a worker in its Windows Job, the Gateway waits up to one more hour for that worker. A task configured for 60 seconds can also use an absolute Python launcher with `--start` and stage timeouts that include a stage longer than 60 seconds. Its worker can run for up to four hours.
+
+Both forms run in the default working directory or the script directory. An exec timeout that repeats the saved task timeout covers startup. Other explicit exec limits, configured tool limits, and cancellation still apply.
+
+### Attachment and history recovery
+
+Main sends local files as references to their canonical paths. Images with stable paths use ACP resource links. Screenshots and other attachments without paths need protected temporary staging and inline image transport. Main can restore missing attachment cards for generated files confirmed by OpenClaw’s internal message delivery.
+
+The ACP adapter restores offline completions from native history, filters internal continuations, background command notices and scheduled control prompts, and keeps tool boundaries without repeating whole-turn summaries. Timing and attachment recovery follow the same visibility rules. See [workspace and navigation](../../harness/reference/chat-workspace-and-navigation.md) and [internal control filtering](../../harness/reference/acp-internal-control-replay.md).

@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import {
   closeElectronApp,
   expect,
@@ -51,7 +52,6 @@ const baseSnapshot = {
 const deletedSnapshot = {
   ...baseSnapshot,
   agents: [mainAgent],
-  removedWorkspacePath: deletedAgent.workspace,
 };
 
 test.describe('Agent deletion session reconciliation', () => {
@@ -114,15 +114,15 @@ test.describe('Agent deletion session reconciliation', () => {
       await expect(page.getByText('Deleted agent main')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText('Deleted agent chat')).toBeVisible();
 
-      await page.getByTestId('sidebar-nav-agents').click();
+      await navigateToSection(page, 'agents');
       const agentCard = page.getByTestId('agent-card-test1');
       await expect(agentCard).toBeVisible();
-      await agentCard.hover();
+      await page.getByTestId('agent-menu-test1').click();
       await page.getByTestId('agent-delete-test1').click();
 
-      await expect(page.getByText('Permanently delete Agent?')).toBeVisible();
-      await expect(page.getByText(/all associated chat history/i)).toBeVisible();
-      await expect(page.getByText(/cannot be undone/i)).toBeVisible();
+      await expect(page.getByText('Delete assistant?')).toBeVisible();
+      await expect(page.getByText(/conversations, scheduled tasks and message bindings/i)).toBeVisible();
+      await expect(page.getByText(/workspace files and messaging accounts are kept/i)).toBeVisible();
       await page.getByTestId('confirm-dialog-confirm-button').click();
 
       await expect(agentCard).toHaveCount(0);
@@ -146,22 +146,6 @@ test.describe('Agent deletion session reconciliation', () => {
       await page.waitForTimeout(200);
       await expect(page.getByText('Delayed deleted-agent event')).toHaveCount(0);
 
-      await expect.poll(async () => {
-        const invocations = await getRecordedHostInvocations(app);
-        return invocations.some((entry) => (
-          entry.module === 'settings'
-          && entry.action === 'setMany'
-          && entry.payload?.patch?.chatWorkspacePath === '~/.openclaw/workspace'
-          && JSON.stringify(entry.payload.patch.recentWorkspacePaths) === JSON.stringify([
-            '~/.openclaw/workspace',
-            mainAgent.workspace,
-          ])
-          && JSON.stringify(entry.payload.patch.workspaceLabels) === JSON.stringify({
-            [mainAgent.workspace]: 'Main workspace',
-          })
-        ));
-      }).toBe(true);
-
       await page.getByTestId('sidebar-new-chat').click();
       const workspaceSelector = page.getByTestId('chat-workspace-selector');
       await expect(workspaceSelector).not.toHaveAttribute('aria-disabled', 'true');
@@ -170,7 +154,7 @@ test.describe('Agent deletion session reconciliation', () => {
       await expect(workspaceMenu).toBeVisible();
       await expect(workspaceMenu.getByTestId(
         `chat-workspace-option-${encodeURIComponent(deletedAgent.workspace)}`,
-      )).toHaveCount(0);
+      )).toBeVisible();
 
       await expect.poll(async () => {
         const invocations = await getRecordedHostInvocations(app);

@@ -15,6 +15,8 @@ import type { MarketplaceSkill, QuickAccessSkill, Skill } from '../types/skill';
 import type { WebBrowserNavigatePayload } from '../web-browser';
 export type JsonRecord = Record<string, unknown>;
 export type HostSuccess = { success: boolean; error?: string };
+export type ModelSelectionResult = HostSuccess & { modelRef?: string | null };
+export type GlobalModelSelectionPayload = { accountId: string; modelId: string };
 export type OptionalHostSuccess = { success?: boolean; error?: string };
 
 export type OpenClawDoctorMode = 'diagnose' | 'fix';
@@ -38,9 +40,6 @@ export type OpenClawStatusResult = {
   version?: string;
 };
 export type OpenClawCliCommandResult = HostSuccess & { command?: string };
-export type OpenClawCompactionReserveResult = {
-  reserveTokensFloor?: number;
-};
 
 export type ShellPathPayload = { path: string };
 export type ShellOpenExternalPayload = { url: string };
@@ -127,6 +126,7 @@ export type SettingsSnapshot = Partial<{
   autoCheckUpdate: boolean;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
+  pinnedSessionKeys: string[];
   devModeUnlocked: boolean;
   setupComplete: boolean;
   chatWorkspacePath: string;
@@ -312,15 +312,14 @@ export type DingTalkWorkspaceAuthResult = HostSuccess & {
 export type ChannelConfiguredResult = HostSuccess & { channels?: Array<string | JsonRecord> };
 
 export type AgentSnapshotResult = AgentsSnapshot & OptionalHostSuccess;
-export type AgentDeleteResult = AgentSnapshotResult & {
-  /** Resolved path, present only when Main successfully removed a ClawX-managed workspace directory. */
-  removedWorkspacePath?: string;
-};
-export type AgentCreatePayload = { name: string; inheritWorkspace?: boolean };
+export type AgentMutationResult = AgentSnapshotResult | { success: true; refreshRequired: true };
+export type AgentCreateResult = AgentMutationResult & { initializationIncomplete?: boolean };
+export type AgentDeleteResult = AgentMutationResult & { cleanupPending?: boolean };
+export type AgentCreatePayload = { name: string; inheritWorkspace?: boolean; instructions?: string; modelRef?: string };
 export type AgentUpdatePayload = { id: string; name: string };
 export type AgentUpdateModelPayload = { id: string; modelRef: string | null };
 export type AgentIdPayload = { id: string };
-export type AgentChannelPayload = { id: string; channelType: string };
+export type AgentInstructionsPayload = { id: string; previous: string; content: string };
 
 export type AcpTraceSource = 'main' | 'renderer';
 export type AcpTraceEntry = {
@@ -508,6 +507,7 @@ export type ProviderOAuthRequestPayload = {
   region?: 'global' | 'cn';
   accountId?: string;
   label?: string;
+  modelId?: string;
 };
 export type ProviderOAuthSubmitPayload = { code: string };
 
@@ -793,6 +793,7 @@ export type SessionTurnTimingCandidate = {
   normalizedUserText: string;
   userOccurrenceFromTail: number;
   durationMs: number;
+  completedAtMs?: number;
 };
 export type SessionTurnTimingsResult = OptionalHostSuccess & {
   timings?: SessionTurnTimingCandidate[];
@@ -950,7 +951,6 @@ export type HostApiContract = {
     getConfigPath: () => string;
     getSkillsDir: () => string;
     getCliCommand: () => OpenClawCliCommandResult;
-    getCompactionReserve: () => OpenClawCompactionReserveResult;
   };
   shell: {
     openExternal: (payload: ShellOpenExternalPayload) => void;
@@ -983,6 +983,7 @@ export type HostApiContract = {
     cancelAutoInstall: () => HostSuccess;
   };
   uv: {
+    status: () => HostSuccess | null;
     installAll: () => HostSuccess;
   };
   settings: {
@@ -1037,12 +1038,11 @@ export type HostApiContract = {
   };
   agents: {
     list: () => AgentSnapshotResult;
-    create: (payload: AgentCreatePayload) => AgentSnapshotResult;
-    update: (payload: AgentUpdatePayload) => AgentSnapshotResult;
-    updateModel: (payload: AgentUpdateModelPayload) => AgentSnapshotResult;
+    create: (payload: AgentCreatePayload) => AgentCreateResult;
+    update: (payload: AgentUpdatePayload) => AgentMutationResult;
+    updateModel: (payload: AgentUpdateModelPayload) => AgentMutationResult & { publicationIncomplete?: boolean };
     delete: (payload: AgentIdPayload) => AgentDeleteResult;
-    assignChannel: (payload: AgentChannelPayload) => AgentSnapshotResult;
-    removeChannel: (payload: AgentChannelPayload) => AgentSnapshotResult;
+    saveInstructions: (payload: AgentInstructionsPayload) => { conflict: boolean; content?: string };
   };
   diagnostics: {
     gatewaySnapshot: () => DiagnosticsGatewaySnapshotResult;
@@ -1075,6 +1075,7 @@ export type HostApiContract = {
     deleteAccount: (payload: ProviderAccountIdPayload) => HostSuccess;
     deleteAccountApiKey: (payload: ProviderAccountIdPayload) => HostSuccess;
     setDefaultAccount: (payload: ProviderAccountIdPayload) => HostSuccess;
+    setDefaultModel: (payload: GlobalModelSelectionPayload) => ModelSelectionResult;
     requestOAuth: (payload: ProviderOAuthRequestPayload) => HostSuccess;
     cancelOAuth: () => HostSuccess;
     submitOAuth: (payload: ProviderOAuthSubmitPayload) => HostSuccess;
@@ -1123,6 +1124,7 @@ export type HostApiContract = {
     setModel: (payload: SessionSetModelPayload) => SessionModelSelection;
     delete: (payload: SessionDeletePayload) => HostSuccess;
     rename: (payload: SessionRenamePayload) => HostSuccess;
+    getWorkspace: (payload: { sessionKey: string }) => { workspacePath: string | null };
     summaries: (payload?: SessionSummariesPayload) => SessionSummariesResult;
     history: (payload: SessionHistoryPayload) => SessionHistoryResult;
     turnTimings: (payload: SessionTurnTimingsPayload) => SessionTurnTimingsResult;

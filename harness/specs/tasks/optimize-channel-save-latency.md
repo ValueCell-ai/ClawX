@@ -41,7 +41,6 @@ touchedAreas:
   - tests/unit/plugin-install.test.ts
   - tests/unit/channels-page.test.tsx
   - tests/e2e/channels-plugin-save.spec.ts
-  - tests/e2e/channels-plugin-activation-status.spec.ts
   - tests/e2e/channels-supported-catalog.spec.ts
 expectedUserBehavior:
   - Saving a plugin-backed channel that is already live in channels.status returns as soon as its configuration and scoped binding are durably committed instead of waiting for Gateway stop, startup, and readiness.

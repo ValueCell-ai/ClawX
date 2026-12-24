@@ -11,7 +11,7 @@ export type NormalizedSessionPatch = {
   cleared: ReadonlySet<keyof ChatSession>;
 };
 
-type SessionField = Exclude<keyof ChatSession, 'key' | 'createdLocally'>;
+type SessionField = Exclude<keyof ChatSession, 'key' | 'createdLocally' | 'agentSelected'>;
 
 const STRING_FIELDS = [
   'sessionId',
@@ -189,6 +189,9 @@ export function applyGatewaySessionsChanged(
   }
 
   const merged: ChatSession = { ...sessions[index] };
+  if (merged.sessionId && patch.values.sessionId && merged.sessionId !== patch.values.sessionId) {
+    delete merged.workspacePath;
+  }
   for (const field of patch.present) {
     if (field === 'key') continue;
     if (patch.cleared.has(field)) {

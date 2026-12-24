@@ -1,5 +1,6 @@
+import { navigateToSection } from './fixtures/navigation';
 import type { Locator } from '@playwright/test';
-import { closeElectronApp, completeSetup, expect, getStableWindow, installIpcMocks, test } from './fixtures/electron';
+import { closeElectronApp, completeSetup, expect, getRecordedHostInvocations, getStableWindow, installIpcMocks, test } from './fixtures/electron';
 
 const MAIN_SESSION_KEY = 'agent:main:main';
 const DEFAULT_WORKSPACE_SEGMENT = '~%2F.openclaw%2Fworkspace';
@@ -123,16 +124,15 @@ test.describe('dialog transitions', () => {
 
     await completeSetup(page);
 
-    await page.getByTestId('sidebar-nav-models').click();
+    await navigateToSection(page, 'models');
     await page.getByTestId('providers-add-button').click();
     const providerDialog = page.getByTestId('add-provider-dialog');
     await expectSubtleDialogAnimation(providerDialog);
 
     await page.getByTestId('add-provider-close-button').click();
-    await expect(providerDialog).toHaveAttribute('data-state', 'closed');
     await expect(providerDialog).toHaveCount(0);
 
-    await page.getByTestId('sidebar-nav-agents').click();
+    await navigateToSection(page, 'agents');
     await page.getByTestId('agents-add-button').click();
     const agentDialog = page.getByTestId('add-agent-dialog');
     await expectSubtleDialogAnimation(agentDialog);
@@ -144,7 +144,7 @@ test.describe('dialog transitions', () => {
     await expectSubtleDialogAnimation(page.getByTestId('cron-task-dialog'));
   });
 
-  test('keeps confirm dialog copy stable while closing', async ({ launchElectronApp }) => {
+  test('allows cancelling a session deletion and retrying it after a failure', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     const nowMs = Date.now();
 
@@ -192,23 +192,24 @@ test.describe('dialog transitions', () => {
       const sessionRow = page.getByTestId(defaultWorkspaceSessionGroupTestId()).getByText('Preserved session');
       await expect(sessionRow).toBeVisible();
       await sessionRow.hover();
+      await page.getByTestId(`sidebar-session-menu-${MAIN_SESSION_KEY}`).click();
       await page.getByTestId(`sidebar-session-delete-${MAIN_SESSION_KEY}`).click();
 
       const confirmDialog = page.getByRole('dialog');
       await expect(confirmDialog).toContainText('Preserved session');
 
       await page.getByTestId('confirm-dialog-cancel-button').click();
-      await expect(confirmDialog).toHaveAttribute('data-state', 'closed');
-      await expect(confirmDialog).toContainText('Preserved session');
       await expect(confirmDialog).toHaveCount(0);
 
       await expect(sessionRow).toBeVisible();
       await sessionRow.hover();
+      await page.getByTestId(`sidebar-session-menu-${MAIN_SESSION_KEY}`).click();
       await page.getByTestId(`sidebar-session-delete-${MAIN_SESSION_KEY}`).click();
 
       await expect(confirmDialog).toContainText('Preserved session');
 
       await installIpcMocks(app, {
+        recordHostInvocations: true,
         hostApi: {
           [stableStringify(['sessions', 'delete', { id: MAIN_SESSION_KEY }])]: {
             success: false,
@@ -216,8 +217,13 @@ test.describe('dialog transitions', () => {
           },
         },
       });
-      await page.getByTestId('confirm-dialog-confirm-button').click();
-      await expect(confirmDialog).toBeVisible();
+      const confirm = page.getByTestId('confirm-dialog-confirm-button');
+      await confirm.click();
+      await expect.poll(() => getRecordedHostInvocations(app)).toContainEqual(
+        expect.objectContaining({ module: 'sessions', action: 'delete', payload: { id: MAIN_SESSION_KEY } }),
+      );
+      await expect(confirm).toBeEnabled();
+      await expect(confirmDialog).toContainText('Preserved session');
       await expect(sessionRow).toBeVisible();
 
       await installIpcMocks(app, {
@@ -225,10 +231,9 @@ test.describe('dialog transitions', () => {
           [stableStringify(['sessions', 'delete', { id: MAIN_SESSION_KEY }])]: { success: true },
         },
       });
-      await page.getByTestId('confirm-dialog-confirm-button').click();
-      await expect(confirmDialog).toHaveAttribute('data-state', 'closed');
-      await expect(confirmDialog).toContainText('Preserved session');
+      await confirm.click();
       await expect(confirmDialog).toHaveCount(0);
+      await expect(sessionRow).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
     }

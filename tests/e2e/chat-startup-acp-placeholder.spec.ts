@@ -17,18 +17,60 @@ function stableStringify(value: unknown): string {
 }
 
 test.describe('ClawX cold-start session list', () => {
-  test('never flashes the Gateway ACP placeholder as session titles on cold start', async ({ launchElectronApp }) => {
+  test('uses the configured default agent for a fresh task when the roster omits main', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      const oldSession = 'agent:research:main';
+      await installIpcMocks(app, {
+        gatewayStatus: { state: 'running', port: 18789, gatewayReady: true },
+        gatewayRpc: {
+          [stableStringify(['sessions.list', SESSIONS_LIST_PAYLOAD])]: {
+            success: true, result: { sessions: [{ key: oldSession, label: 'Prior work', updatedAt: Date.now() }] },
+          },
+        },
+        hostApi: {
+          [stableStringify(['/api/agents', 'GET'])]: {
+            success: true, defaultAgentId: 'research',
+            agents: [
+              { id: 'writer', name: 'Writer', workspace: '/tmp/writer', mainSessionKey: 'agent:writer:main' },
+              { id: 'research', name: 'Research', workspace: '/tmp/research', mainSessionKey: oldSession },
+            ],
+          },
+        },
+      });
+      const page = await getStableWindow(app);
+      await page.reload();
+      await expect(page.getByTestId(`sidebar-session-${oldSession}`)).toBeVisible();
+      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
+      const agent = page.getByTestId('chat-composer-agent');
+      await expect(agent).toHaveText('Research');
+      await agent.click();
+      await expect(page.getByTestId('chat-agent-picker-menu')).toContainText('Writer');
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
+  test('shows readable titles without flashing internal session metadata on cold start', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     const nowMs = Date.now();
     const sessions = [
-      { key: MAIN_SESSION_KEY, updatedAt: nowMs },
+      {
+        key: MAIN_SESSION_KEY, updatedAt: nowMs,
+        label: '[OpenClaw heartbeat poll]', derivedTitle: '[OpenClaw heartbeat poll]',
+        lastMessagePreview: 'Real reply', workspacePath: DEFAULT_WORKSPACE,
+      },
       { key: 'agent:main:session-alpha', updatedAt: nowMs - 1_000 },
       { key: 'agent:main:session-beta', updatedAt: nowMs - 2_000 },
+      { key: 'agent:main:cron:morning', updatedAt: nowMs - 3_000, label: 'Automation: Daily briefing' },
+      { key: 'agent:main:session-empty', updatedAt: nowMs - 4_000 },
     ];
     const expectedTitles = [
       { key: MAIN_SESSION_KEY, title: 'Cold start conversation 1' },
       { key: 'agent:main:session-alpha', title: 'Cold start conversation 2' },
       { key: 'agent:main:session-beta', title: 'Cold start conversation 3' },
+      { key: 'agent:main:cron:morning', title: 'Daily briefing' },
+      { key: 'agent:main:session-empty', title: 'Untitled conversation' },
     ];
 
     try {
@@ -66,7 +108,7 @@ test.describe('ClawX cold-start session list', () => {
             success: true,
             summaries: sessions.map((session, index) => ({
               sessionKey: session.key,
-              firstUserText: `Cold start conversation ${index + 1}`,
+              firstUserText: index < 3 ? `Cold start conversation ${index + 1}` : null,
               lastTimestamp: session.updatedAt,
               workspacePath: null,
             })),
@@ -80,17 +122,19 @@ test.describe('ClawX cold-start session list', () => {
 
       const page = await getStableWindow(app);
       await page.addInitScript(() => {
-        const state = { sawAcpTitle: false };
+        const state = { sawInternalTitle: false };
         const inspect = () => {
           for (const row of document.querySelectorAll('[data-testid^="sidebar-session-"]')) {
-            if (row.textContent?.includes('ACP')) state.sawAcpTitle = true;
+            if (/ACP|agent:main:|OpenClaw heartbeat poll|Automation:/.test(row.textContent ?? '')) {
+              state.sawInternalTitle = true;
+            }
           }
         };
         const observer = new MutationObserver(() => inspect());
         observer.observe(document, { childList: true, subtree: true, characterData: true });
         document.addEventListener('DOMContentLoaded', inspect, { once: true });
         (globalThis as unknown as {
-          __acpStartupTitleObservation?: { sawAcpTitle: boolean };
+          __acpStartupTitleObservation?: { sawInternalTitle: boolean };
         }).__acpStartupTitleObservation = state;
       });
       try {
@@ -107,12 +151,20 @@ test.describe('ClawX cold-start session list', () => {
         await expect(sessionRow).not.toContainText('ACP');
       }
 
-      const sawAcpTitle = await page.evaluate(() => (
+      const sawInternalTitle = await page.evaluate(() => (
         (globalThis as unknown as {
-          __acpStartupTitleObservation?: { sawAcpTitle: boolean };
-        }).__acpStartupTitleObservation?.sawAcpTitle ?? false
+          __acpStartupTitleObservation?: { sawInternalTitle: boolean };
+        }).__acpStartupTitleObservation?.sawInternalTitle ?? false
       ));
-      expect(sawAcpTitle).toBe(false);
+      expect(sawInternalTitle).toBe(false);
+      const cronRow = page.getByTestId('sidebar-session-agent:main:cron:morning');
+      await expect(cronRow.getByRole('img', { name: 'Cron Tasks' })).toBeVisible();
+      const untitled = page.getByTestId('sidebar-session-agent:main:session-empty');
+      await untitled.dblclick();
+      const rename = page.getByPlaceholder('Untitled conversation');
+      await expect(rename).toHaveValue('');
+      await rename.press('Escape');
+      await expect(untitled).toContainText('Untitled conversation');
     } finally {
       await closeElectronApp(app);
     }

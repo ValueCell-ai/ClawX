@@ -4,7 +4,7 @@ import type { AcpTimelineSnapshot } from './timeline-types';
 
 export type AcpTurnTiming =
   | { source: 'live'; status: 'running'; startedAtMs: number }
-  | { source: 'live' | 'transcript'; status: 'complete'; durationMs: number };
+  | { source: 'live' | 'transcript'; status: 'complete'; durationMs: number; completedAtMs?: number };
 
 export function alignHistoricalTurnTimings(
   snapshot: AcpTimelineSnapshot,
@@ -30,6 +30,7 @@ export function alignHistoricalTurnTimings(
       source: 'transcript',
       status: 'complete',
       durationMs: timing.durationMs,
+      completedAtMs: timing.completedAtMs,
     };
   }
   return result;

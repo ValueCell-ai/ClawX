@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { runInNewContext } from 'node:vm';
 import { GatewayStartupHint, checkBundledPython, pendingAdmissionDelay } from '../electron/gateway/desktop-startup.ts';
 
@@ -145,9 +146,10 @@ test('only the packaged Windows bundled uv probe uses a worker and worker errors
     ['darwin', true, true, false, ['direct']], ['linux', true, true, false, ['direct']],
   ]) {
     const calls = [];
-    const { isPythonReady } = host('utils/uv-setup', ['isPythonReady'], {
+    const { ensureManagedPython } = host('utils/uv-setup', ['ensureManagedPython'], {
       process: { platform, resourcesPath: 'resources', cwd: () => 'dev' }, app: { isPackaged },
-      existsSync: () => bundled, execSync() {}, needsWinShell: () => false,
+      existsSync: () => bundled, needsWinShell: () => false, promisify,
+      execFile(_file, _args, _options, callback) { callback(null); },
       checkBundledPython(bin) {
         assert.equal(bin, join('resources', 'bin', 'uv.exe'));
         calls.push('worker');
@@ -163,7 +165,7 @@ test('only the packaged Windows bundled uv probe uses a worker and worker errors
         return child;
       },
     });
-    assert.equal(await isPythonReady(), true);
+    assert.equal((await ensureManagedPython()).success, true);
     assert.deepEqual(calls, expected);
   }
 });

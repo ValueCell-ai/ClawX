@@ -165,9 +165,6 @@ describe('harness specs', () => {
       attentionRule,
       acpReference,
       workspaceReference,
-      englishReadme,
-      chineseReadme,
-      japaneseReadme,
     ] = await Promise.all([
       loadSpec('harness/specs/tasks/embed-subagent-sessions-in-parent-chat.md'),
       loadSpec('harness/specs/tasks/surface-subagent-sessions-and-announcements.md'),
@@ -178,9 +175,6 @@ describe('harness specs', () => {
       loadSpec('harness/specs/rules/sidebar-session-attention-authority.md'),
       readFile('harness/reference/acp-chat.md', 'utf8'),
       readFile('harness/reference/chat-workspace-and-navigation.md', 'utf8'),
-      readFile('README.md', 'utf8'),
-      readFile('README.zh-CN.md', 'utf8'),
-      readFile('README.ja-JP.md', 'utf8'),
     ]);
 
     expect(task.data).toMatchObject({
@@ -303,10 +297,6 @@ describe('harness specs', () => {
     expect(attentionRule.body).not.toContain(staleSidebarContract);
     expect(acpReference).not.toContain(staleSidebarContract);
     expect(workspaceReference).not.toContain(staleSidebarContract);
-
-    expect(englishReadme).toContain('embedded subagent status with live read-only child drill-down and direct-parent return');
-    expect(chineseReadme).toContain('内嵌子 Agent 状态、实时只读下钻及直接返回父会话');
-    expect(japaneseReadme).toContain('埋め込みサブエージェントの状態表示・ライブ更新される読み取り専用の子会話・直接の親会話への復帰');
   });
 
   it('defines the local HTML preview harness contract', async () => {

@@ -116,6 +116,8 @@ async function collectNativeSession(
       server.once('error', reject);
     });
     server.on('connection', (socket) => {
+      let acceptedRunId: string | undefined;
+      let streamed = false;
       socket.send(JSON.stringify({ type: 'event', event: 'connect.challenge', payload: { nonce: 'fixture', ts: Date.now() } }));
       socket.on('message', (raw) => {
         const request = JSON.parse(String(raw)) as { id: string; method: string; params?: Json };
@@ -128,14 +130,25 @@ async function collectNativeSession(
           payload = { sessions: [{ key: NATIVE_REPLAY_SESSION_KEY, sessionId: 'native-replay-fixture', displayName: 'main' }] };
         } else if (request.method === 'sessions.get') {
           payload = { messages };
+        } else if (turn && request.method === 'sessions.messages.subscribe' && !acceptedRunId) {
+          // A new session isn't subscribable until its first send is accepted.
+          socket.send(JSON.stringify({ type: 'res', id: request.id, ok: false,
+            error: { code: 'INVALID_REQUEST', message: 'Session not found before first send' },
+          }));
+          return;
         } else if (request.method === 'chat.send') {
-          payload = { runId: request.params?.idempotencyKey, status: 'started' };
+          acceptedRunId = request.params?.idempotencyKey as string;
+          payload = { runId: acceptedRunId, status: 'started' };
         }
         socket.send(JSON.stringify({ type: 'res', id: request.id, ok: true, payload }));
-        if (request.method === 'chat.send' && turn) {
+        // ACP retries the subscription after processing the send acknowledgement.
+        // Sending the final event alongside the acknowledgement can settle the
+        // run before ACP queues the user prompt in its replay ledger.
+        if (turn && request.method === 'sessions.messages.subscribe' && acceptedRunId && !streamed) {
+          streamed = true;
           for (const [index, frame] of turn.frames.entries()) socket.send(JSON.stringify({
             type: 'event', event: frame.event, payload: {
-              sessionKey: NATIVE_REPLAY_SESSION_KEY, runId: request.params?.idempotencyKey,
+              sessionKey: NATIVE_REPLAY_SESSION_KEY, runId: acceptedRunId,
               seq: index + 1, ...frame.payload,
             },
           }));

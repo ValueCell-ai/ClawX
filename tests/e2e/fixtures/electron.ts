@@ -990,6 +990,9 @@ export async function installAttachmentHostFixture(
         }
         return respond(request.id, { success: true, messages: response.messages });
       }
+      if (request.module === 'sessions' && request.action === 'turnTimings') {
+        return respond(request.id, { success: true, timings: [] });
+      }
       if (request.module === 'files' && request.action === 'resolveWorkspaceContext') {
         const workspaceRoot = typeof request.payload?.workspaceRoot === 'string'
           ? request.payload.workspaceRoot.trim()

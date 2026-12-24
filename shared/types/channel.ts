@@ -53,7 +53,6 @@ export interface ChannelConfigField {
   type: 'text' | 'password' | 'select';
   placeholder?: string;
   required?: boolean;
-  envVar?: string;
   description?: string;
   options?: { value: string; label: string }[];
 }
@@ -67,9 +66,12 @@ export interface ChannelMeta {
   icon: string;
   description: string;
   connectionType: ChannelConnectionType;
+  /** Only for channels with an online check in validateChannelCredentials. */
+  supportsCredentialValidation?: boolean;
   docsUrl: string;
   configFields: ChannelConfigField[];
-  instructions: string[];
+  prerequisites?: string;
+  setupHint?: string;
   isPlugin?: boolean;
 }
 
@@ -128,11 +130,6 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         required: true,
       },
     ],
-    instructions: [
-      'channels:meta.qqbot.instructions.0',
-      'channels:meta.qqbot.instructions.1',
-      'channels:meta.qqbot.instructions.2',
-    ],
   },
   dingtalk: {
     id: 'dingtalk',
@@ -157,12 +154,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         required: true,
       },
     ],
-    instructions: [
-      'channels:meta.dingtalk.instructions.0',
-      'channels:meta.dingtalk.instructions.1',
-      'channels:meta.dingtalk.instructions.2',
-      'channels:meta.dingtalk.instructions.3',
-    ],
+    prerequisites: 'channels:meta.dingtalk.prerequisites',
     isPlugin: true,
   },
   wecom: {
@@ -188,11 +180,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         required: true,
       },
     ],
-    instructions: [
-      'channels:meta.wecom.instructions.0',
-      'channels:meta.wecom.instructions.1',
-      'channels:meta.wecom.instructions.2',
-    ],
+    prerequisites: 'channels:meta.wecom.prerequisites',
     isPlugin: true,
   },
   telegram: {
@@ -201,15 +189,16 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
     icon: '✈️',
     description: 'channels:meta.telegram.description',
     connectionType: 'token',
+    supportsCredentialValidation: true,
     docsUrl: 'channels:meta.telegram.docsUrl',
     configFields: [
       {
         key: 'botToken',
         label: 'channels:meta.telegram.fields.botToken.label',
+        description: 'channels:meta.telegram.fields.botToken.description',
         type: 'password',
         placeholder: 'channels:meta.telegram.fields.botToken.placeholder',
         required: true,
-        envVar: 'TELEGRAM_BOT_TOKEN',
       },
       {
         key: 'allowedUsers',
@@ -220,13 +209,6 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         required: true,
       },
     ],
-    instructions: [
-      'channels:meta.telegram.instructions.0',
-      'channels:meta.telegram.instructions.1',
-      'channels:meta.telegram.instructions.2',
-      'channels:meta.telegram.instructions.3',
-      'channels:meta.telegram.instructions.4',
-    ],
   },
   discord: {
     id: 'discord',
@@ -234,6 +216,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
     icon: '🎮',
     description: 'channels:meta.discord.description',
     connectionType: 'token',
+    supportsCredentialValidation: true,
     docsUrl: 'channels:meta.discord.docsUrl',
     configFields: [
       {
@@ -242,7 +225,6 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         type: 'password',
         placeholder: 'channels:meta.discord.fields.token.placeholder',
         required: true,
-        envVar: 'DISCORD_BOT_TOKEN',
       },
       {
         key: 'guildId',
@@ -261,14 +243,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         description: 'channels:meta.discord.fields.channelId.description',
       },
     ],
-    instructions: [
-      'channels:meta.discord.instructions.0',
-      'channels:meta.discord.instructions.1',
-      'channels:meta.discord.instructions.2',
-      'channels:meta.discord.instructions.3',
-      'channels:meta.discord.instructions.4',
-      'channels:meta.discord.instructions.5',
-    ],
+    prerequisites: 'channels:meta.discord.prerequisites',
   },
 
   whatsapp: {
@@ -279,12 +254,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
     connectionType: 'qr',
     docsUrl: 'channels:meta.whatsapp.docsUrl',
     configFields: [],
-    instructions: [
-      'channels:meta.whatsapp.instructions.0',
-      'channels:meta.whatsapp.instructions.1',
-      'channels:meta.whatsapp.instructions.2',
-      'channels:meta.whatsapp.instructions.3',
-    ],
+    setupHint: 'channels:meta.whatsapp.setupHint',
   },
   wechat: {
     id: 'wechat',
@@ -294,12 +264,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
     connectionType: 'qr',
     docsUrl: 'channels:meta.wechat.docsUrl',
     configFields: [],
-    instructions: [
-      'channels:meta.wechat.instructions.0',
-      'channels:meta.wechat.instructions.1',
-      'channels:meta.wechat.instructions.2',
-      'channels:meta.wechat.instructions.3',
-    ],
+    setupHint: 'channels:meta.wechat.setupHint',
     isPlugin: true,
   },
   feishu: {
@@ -308,6 +273,7 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
     icon: '🐦',
     description: 'channels:meta.feishu.description',
     connectionType: 'token',
+    supportsCredentialValidation: true,
     docsUrl: 'channels:meta.feishu.docsUrl',
     configFields: [
       {
@@ -316,7 +282,6 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         type: 'text',
         placeholder: 'channels:meta.feishu.fields.appId.placeholder',
         required: true,
-        envVar: 'FEISHU_APP_ID',
       },
       {
         key: 'appSecret',
@@ -324,15 +289,9 @@ export const CHANNEL_META: Record<ChannelType, ChannelMeta> = {
         type: 'password',
         placeholder: 'channels:meta.feishu.fields.appSecret.placeholder',
         required: true,
-        envVar: 'FEISHU_APP_SECRET',
       },
     ],
-    instructions: [
-      'channels:meta.feishu.instructions.0',
-      'channels:meta.feishu.instructions.1',
-      'channels:meta.feishu.instructions.2',
-      'channels:meta.feishu.instructions.3',
-    ],
+    prerequisites: 'channels:meta.feishu.prerequisites',
     isPlugin: true,
   },
 };

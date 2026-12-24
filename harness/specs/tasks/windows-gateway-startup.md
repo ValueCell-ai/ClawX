@@ -16,7 +16,7 @@ touchedAreas:
   - .github/workflows/check.yml
   - harness/specs/**
   - harness/reference/windows-gateway-startup.md
-  - README*.md
+  - docs/*/architecture.md
 expectedUserBehavior:
   - Windows startup uses the installed package and continues from the original files if its cache is unavailable.
   - The first session, model list and CLI remain available after temporary readers retire.
@@ -34,6 +34,7 @@ requiredTests:
   - tests/acp-worker-compat.test.mjs
   - tests/cli-completion.test.mjs
   - tests/desktop-startup.test.mjs
+  - tests/unit/uv-setup.test.ts
   - tests/gateway-boot-overlap.test.mjs
   - tests/gateway-cache.test.mjs
   - tests/gateway-startup-reads.test.mjs
@@ -51,9 +52,10 @@ acceptance:
 docs:
   required: true
   paths:
-    - README.md
-    - README.zh-CN.md
-    - README.ja-JP.md
+    - docs/en-US/architecture.md
+    - docs/zh-CN/architecture.md
+    - docs/ja-JP/architecture.md
+    - docs/ru-RU/architecture.md
     - harness/reference/windows-gateway-startup.md
 ---
 

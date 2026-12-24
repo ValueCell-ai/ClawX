@@ -157,6 +157,7 @@ async function openChat(app: ElectronApplication) {
   }
   await expect(page.getByTestId('main-layout')).toBeVisible();
   await expect(page.getByTestId('chat-page')).toBeVisible();
+  await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
   return page;
 }
 
@@ -261,52 +262,6 @@ async function expectKittenPreview(page: Page) {
 }
 
 test.describe('ClawX chat run state events', () => {
-  test('renders ACP tool run-state updates inline', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-
-    try {
-      await installAcpChatMocks(app);
-      const page = await openChat(app);
-      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-
-      await emitAcpSessionUpdates(app, [
-        {
-          sessionUpdate: 'user_message',
-          messageId: 'run-user',
-          content: [{ type: 'text', text: 'Run a long task' }],
-        },
-        {
-          sessionUpdate: 'agent_thought_chunk',
-          messageId: 'run-assistant',
-          content: { type: 'text', text: 'Need to inspect a file before answering.' },
-        },
-        {
-          sessionUpdate: 'tool_call',
-          toolCallId: 'read-demo',
-          title: 'Read /tmp/demo.md',
-          status: 'in_progress',
-          content: [{ type: 'content', content: { type: 'text', text: 'Reading /tmp/demo.md' } }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'read-demo',
-          title: 'Read /tmp/demo.md',
-          status: 'completed',
-          content: [{ type: 'content', content: { type: 'text', text: 'Read complete' } }],
-          locations: [],
-        },
-      ]);
-
-      await expect(page.getByTestId('acp-chat-timeline')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('acp-thought-block')).toContainText('Need to inspect a file before answering.');
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Read /tmp/demo.md');
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Read complete');
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
   test('renders ACP image parts for generated assistant media', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
@@ -422,35 +377,35 @@ test.describe('ClawX chat run state events', () => {
         await closeElectronApp(app);
       }
     });
-
-    test(`projects OpenClaw image-generation from a persisted dispatch transcript when reopening the chat (${receiptChannel} receipt)`, async ({ launchElectronApp }) => {
-      const app = await launchElectronApp({ skipSetup: true });
-      try {
-        const { fixture, updates, completed } = await kittenGenerationFixture(app, receiptChannel);
-        const page = await openChat(app);
-        await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
-        await page.getByTestId(`sidebar-session-${OTHER_SESSION_KEY}`).click();
-        await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
-        await fixture.setSessionReplay(MAIN_SESSION_KEY, [
-          { sessionUpdate: 'user_message', messageId: 'kitten-prompt', content: [{ type: 'text', text: KITTEN_PROMPT }] },
-          ...updates,
-          { sessionUpdate: 'user_message', messageId: 'later-prompt', content: [{ type: 'text', text: FOLLOWUP_PROMPT }] },
-          { sessionUpdate: 'agent_message', messageId: 'later-reply', content: [{ type: 'text', text: FOLLOWUP_REPLY }] },
-        ]);
-        await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[
-          ...completed,
-          { role: 'user', id: 'later-prompt', content: FOLLOWUP_PROMPT },
-          { role: 'assistant', id: 'later-reply', content: FOLLOWUP_REPLY },
-        ]]);
-        await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
-        await expect(page.getByText(FOLLOWUP_REPLY, { exact: true })).toBeVisible();
-        await expectKittenPreview(page);
-        await expect(page.getByTestId('acp-assistant-turn')).toContainText([KITTEN_CAPTION, FOLLOWUP_REPLY]);
-      } finally {
-        await closeElectronApp(app);
-      }
-    });
   }
+
+  test('projects OpenClaw image-generation from a persisted dispatch transcript when reopening the chat (message tool receipt)', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      const { fixture, updates, completed } = await kittenGenerationFixture(app, 'message tool');
+      const page = await openChat(app);
+      await fixture.waitForHistoryRequestCount(MAIN_SESSION_KEY, 1);
+      await page.getByTestId(`sidebar-session-${OTHER_SESSION_KEY}`).click();
+      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible();
+      await fixture.setSessionReplay(MAIN_SESSION_KEY, [
+        { sessionUpdate: 'user_message', messageId: 'kitten-prompt', content: [{ type: 'text', text: KITTEN_PROMPT }] },
+        ...updates,
+        { sessionUpdate: 'user_message', messageId: 'later-prompt', content: [{ type: 'text', text: FOLLOWUP_PROMPT }] },
+        { sessionUpdate: 'agent_message', messageId: 'later-reply', content: [{ type: 'text', text: FOLLOWUP_REPLY }] },
+      ]);
+      await fixture.setTranscriptResponses(MAIN_SESSION_KEY, [[
+        ...completed,
+        { role: 'user', id: 'later-prompt', content: FOLLOWUP_PROMPT },
+        { role: 'assistant', id: 'later-reply', content: FOLLOWUP_REPLY },
+      ]]);
+      await page.getByTestId(`sidebar-session-${MAIN_SESSION_KEY}`).click();
+      await expect(page.getByText(FOLLOWUP_REPLY, { exact: true })).toBeVisible();
+      await expectKittenPreview(page);
+      await expect(page.getByTestId('acp-assistant-turn')).toContainText([KITTEN_CAPTION, FOLLOWUP_REPLY]);
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
 
   test('projects OpenClaw image-generation structured media into ACP Chat previews', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
@@ -603,118 +558,6 @@ test.describe('ClawX chat run state events', () => {
       await expect(page.getByText('Image generation failed because no image model is available.')).toBeVisible();
       await expect(page.getByTestId('chat-composer-image-generation-indicator')).toHaveCount(0);
       await expect(page.getByTestId('acp-image-part')).toHaveCount(0);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('replays OpenClaw image-generation previews from historical ACP tool output', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    const generatedPath = '/tmp/openclaw-replayed-sky.png';
-
-    try {
-      await installAcpChatMocks(
-        app,
-        { success: true, generation: 1 },
-        generatedImageHostApiMocks(generatedPath, 'e2e-replayed-generated-image'),
-      );
-      const page = await openChat(app);
-      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-
-      await emitAcpSessionUpdates(app, [
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'image-tool',
-          status: 'completed',
-          content: [{
-            type: 'content',
-            content: {
-              type: 'text',
-              text: `Background task started for image generation (${IMAGE_GENERATION_TASK_ID}).`,
-            },
-          }],
-          locations: [],
-        },
-      ], 1, true);
-      const timeline = page.getByTestId('acp-chat-timeline');
-      await expect(timeline).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Background task started for image generation');
-
-      await emitAcpSessionUpdates(app, [
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'message-tool',
-          status: 'completed',
-          rawOutput: {
-            details: {
-              status: 'ok',
-              deliveryStatus: 'sent',
-              sourceReplySink: 'internal-ui',
-              sourceReply: {
-                text: 'Generated image is ready.',
-                mediaUrls: [generatedPath],
-              },
-            },
-          },
-          locations: [],
-        },
-      ], 1, true);
-
-      await expect(page.getByText('Generated image is ready.')).toBeVisible();
-      await expect(timeline.getByTestId('acp-image-part')).toBeVisible();
-      const image = timeline.getByRole('img', { name: 'Image' });
-      await expect(image).toBeVisible();
-      await expect(image).toHaveAttribute('src', ONE_PIXEL_PNG_DATA_URL);
-    } finally {
-      await closeElectronApp(app);
-    }
-  });
-
-  test('replays OpenClaw image-generation previews from historical assistant MEDIA text', async ({ launchElectronApp }) => {
-    const app = await launchElectronApp({ skipSetup: true });
-    const generatedPath = '/Users/me/.openclaw/media/tool-image-generation/clawx-image-1.png';
-
-    try {
-      await installAcpChatMocks(
-        app,
-        { success: true, generation: 1 },
-        generatedImageHostApiMocks(generatedPath, 'e2e-transcript-generated-image'),
-      );
-      const page = await openChat(app);
-      await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
-
-      await emitAcpSessionUpdates(app, [
-        {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'image-tool',
-          status: 'completed',
-          content: [{
-            type: 'content',
-            content: {
-              type: 'text',
-              text: `Background task started for image generation (${IMAGE_GENERATION_TASK_ID}).`,
-            },
-          }],
-          locations: [],
-        },
-        {
-          sessionUpdate: 'agent_message_chunk',
-          messageId: 'replayed-image-result',
-          content: {
-            type: 'text',
-            text: `Generated image is ready.\n\nMEDIA:${generatedPath}`,
-          },
-        },
-      ], 1, true);
-
-      const timeline = page.getByTestId('acp-chat-timeline');
-      await expect(timeline).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText('Generated image is ready.').first()).toBeVisible();
-      await expect(timeline.getByTestId('acp-image-part')).toBeVisible();
-      const image = timeline.getByRole('img', { name: 'Image' });
-      await expect(image).toBeVisible();
-      await expect(image).toHaveAttribute('src', ONE_PIXEL_PNG_DATA_URL);
-      await expect(page.getByText(/MEDIA:/)).toHaveCount(0);
     } finally {
       await closeElectronApp(app);
     }

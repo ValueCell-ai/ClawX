@@ -14,6 +14,14 @@ ClawX leaves Electron and Chromium hardware acceleration enabled by default. Mai
 
 Headless Linux and virtualized CI may report software compositing because no usable GPU is present. Tests must distinguish that environment fallback from an application-owned global disable policy. Desktop GPU assertions therefore run only where the test environment provides a real desktop GPU.
 
+## Question directory
+
+While the directory is closed, the toolbar only checks for two user messages.
+Opening the directory formats titles for the latest 300 questions. Each row
+reuses its title across streaming snapshots with unchanged text, identity and
+position. Long titles need at most 65 grapheme clusters to decide truncation.
+Include long multilingual prompts when comparing stream profiles.
+
 ## Diagnostic Contract
 
 `pnpm run perf:chat` covers both high-frequency ACP streaming and idle interaction with a rich static Markdown document. The interaction workload records sidebar-collapse and vertical-scroll frame intervals, Renderer performance metrics, DOM size, GPU feature status, and Renderer/Main CPU profiles. It uses generated content and writes only ignored Playwright artifacts.

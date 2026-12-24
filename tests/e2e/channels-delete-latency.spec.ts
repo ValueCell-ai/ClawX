@@ -1,3 +1,4 @@
+import { navigateToSection } from './fixtures/navigation';
 import { completeSetup, expect, test } from './fixtures/electron';
 
 const configuredChannels = {
@@ -46,6 +47,9 @@ test.describe('Channel deletion responsiveness', () => {
         if (request?.module === 'agents' && request.action === 'list') {
           return respond(request.id, { success: true, agents: [] });
         }
+        if (request?.module === 'channels' && request.action === 'formValues') {
+          return respond(request.id, { success: true, values: { appId: 'cli_configured' } });
+        }
         if (request?.module === 'channels' && request.action === 'deleteConfig') {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (globalThis as any).__clawxDeletePending = true;
@@ -59,15 +63,42 @@ test.describe('Channel deletion responsiveness', () => {
     }, configuredChannels);
 
     await completeSetup(page);
-    await page.getByTestId('sidebar-nav-channels').click();
+    await navigateToSection(page, 'channels');
 
     const channelsPage = page.getByTestId('channels-page');
-    await expect(channelsPage.getByTitle('Delete channel')).toBeVisible();
-    await channelsPage.getByTitle('Delete channel').click();
+    const appActions = channelsPage.getByTestId('channel-group-feishu').getByRole('button', { name: 'Feishu / Lark' });
+    const edit = channelsPage.getByRole('button', { name: 'Edit configuration' });
+    const remove = channelsPage.getByRole('button', { name: 'Account actions' });
+    await expect(channelsPage.getByText('Actions', { exact: true })).toHaveCount(1);
+    await expect(channelsPage.getByRole('button', { name: 'Add Account' })).toBeVisible();
+    await expect(channelsPage.getByRole('combobox', { name: 'Handled by' })).toBeVisible();
+    await edit.click();
+    const editDialog = page.getByRole('dialog', { name: 'Update Feishu / Lark' });
+    await expect(editDialog.locator('#appId')).toHaveValue('cli_configured');
+    const guide = editDialog.locator('footer').getByRole('link', { name: 'Feishu / Lark setup guide' });
+    await expect(guide).toBeVisible();
+    const inset = await guide.evaluate(el => el.getBoundingClientRect().left - el.closest('footer')!.getBoundingClientRect().left);
+    expect(inset).toBeLessThan(24);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    await expect(edit).toBeFocused();
+
+    await remove.click();
+    await expect(page.getByRole('menuitem', { name: 'Remove app' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Delete Account' }).click();
+    const accountConfirmation = page.getByRole('dialog', { name: 'Delete Account' });
+    await expect(accountConfirmation).toContainText('Primary Account (default)');
+    await accountConfirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(remove).toBeFocused();
+
+    await appActions.click();
+    await expect(page.getByRole('menuitem', { name: 'Delete Account' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Remove app' }).click();
+    await expect(page.getByRole('dialog', { name: 'Remove app' })).toContainText('Feishu / Lark and all its accounts');
     await page.getByTestId('confirm-dialog-confirm-button').click();
 
     await expect(page.getByTestId('confirm-dialog-confirm-button')).toBeHidden();
-    await expect(channelsPage.getByTitle('Delete channel')).toHaveCount(0);
+    await expect(appActions).toHaveCount(0);
     await expect.poll(async () => electronApp.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (globalThis as any).__clawxDeletePending;

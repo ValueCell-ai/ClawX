@@ -1,12 +1,23 @@
-# ClawX 代理设置
+# 网络代理
 
-本文档是 README「代理设置」一节的详细说明。
+ClawX 的代理设置用于桌面应用、本地 OpenClaw 服务和 Telegram 等消息应用的网络请求。请先确认本机代理客户端正在运行。
 
-- 只填写 `host:port` 时，会按 HTTP 代理处理。
-- 高级代理项留空时，会自动回退到“代理服务器”。
-- 保存代理设置后，Electron 网络层会立即重新应用代理，并自动重启 Gateway。
-- 如果启用了 Telegram，ClawX 还会把代理同步到 OpenClaw 的 Telegram 频道配置中。
-- 当 ClawX 代理处于关闭状态时，Gateway 的常规重启会保留已有的 Telegram 频道代理配置。
-- 如果你要明确清空 OpenClaw 中的 Telegram 代理，请在关闭代理后点一次“保存代理设置”。
-- 在 **设置 → 高级 → 开发者** 中，可以直接运行 **OpenClaw Doctor**，执行 `openclaw doctor --json` 并在应用内查看诊断输出。
-- 在 Windows 打包版本中，内置的 `openclaw` CLI/TUI 会通过随包分发的 `node.exe` 入口运行，以保证终端输入行为稳定。
+1. 在「设置 → 高级」中开启「开发者工具」。
+2. 在「OpenClaw 服务」中打开「网络代理」，填写默认地址。需要时再设置不同协议的代理。
+3. 点击「保存代理设置」。Electron 会立即应用新设置，本地服务会自动重启，建议等当前任务结束后再保存。
+
+| 字段 | 填写方式 |
+| --- | --- |
+| 默认 | 例如 `http://127.0.0.1:7890`。只填写 `host:port` 时使用 HTTP |
+| HTTP 代理、HTTPS 代理、ALL_PROXY / SOCKS | 按需覆盖对应协议。留空时沿用默认地址 |
+| 绕过规则 | 填写需要直连的主机，使用分号、逗号或换行分隔，例如 `localhost;127.0.0.1` |
+
+## Telegram 仍在用旧代理
+
+启用 Telegram 后，保存时会同步其 OpenClaw 频道代理。关闭 ClawX 代理后，常规重启会保留 Telegram 已有的代理配置。如需一并清除，请在关闭状态下再点击一次「保存代理设置」。
+
+## 检查连接
+
+在「设置 → 高级 → OpenClaw 服务」中查看本地服务状态。已开启开发者工具时，可点击「运行 Doctor」查看 `openclaw doctor --json` 的诊断输出。Windows 安装版使用随包的 `node.exe` 启动 OpenClaw CLI 和 TUI。
+
+[返回使用指南](features.md#设置与排障)

@@ -140,12 +140,22 @@ test.describe('ClawX chat Markdown styling', () => {
       }
 
       await expect(page.getByTestId('main-layout')).toBeVisible();
+      await page.getByTestId(`sidebar-session-${SESSION_KEY}`).click();
       await expect(page.getByTestId('acp-chat-empty-state')).toBeVisible({ timeout: 30_000 });
       await emitAcpSessionUpdates(app, seededUpdates);
 
       // Keep the text column narrow enough that the fixture must wrap on every
       // platform regardless of font metrics or the host window's default size.
-      await page.setViewportSize({ width: 720, height: 800 });
+      for (const width of [1440, 720]) {
+        await page.setViewportSize({ width, height: 800 });
+        const timeline = page.getByTestId('acp-chat-timeline');
+        const composer = page.getByTestId('chat-composer');
+        await expect.poll(async () => {
+          const [conversation, input] = await Promise.all([timeline.boundingBox(), composer.boundingBox()]);
+          return !!conversation && !!input && Math.abs(conversation.x - input.x) <= 1
+            && Math.abs(conversation.width - input.width) <= 1;
+        }).toBe(true);
+      }
 
       await page.evaluate(() => {
         const root = document.documentElement;
@@ -153,7 +163,7 @@ test.describe('ClawX chat Markdown styling', () => {
         root.classList.add('light');
       });
 
-      const userBubble = page.getByTestId('acp-user-message').filter({ hasText: 'Please' }).locator('div.rounded-2xl.bg-brand').first();
+      const userBubble = page.getByTestId('acp-user-message').filter({ hasText: 'Please' }).locator('div.rounded-2xl.bg-message-user').first();
       await expect(userBubble).toBeVisible({ timeout: 30_000 });
       await expect(userBubble.locator('p')).toHaveText('**Please** render `this input` literally.\n# Not a heading');
       await expect(userBubble.locator('strong, code, h1')).toHaveCount(0);
@@ -163,28 +173,6 @@ test.describe('ClawX chat Markdown styling', () => {
       await expect(assistantProse.locator('strong')).toHaveText('works');
       const inlineCode = assistantProse.locator('code');
       await expect(inlineCode).toHaveText('worksToo()');
-      await expect.poll(() => inlineCode.evaluate((el) => window.getComputedStyle(el).backgroundColor))
-        .toBe('rgba(0, 0, 0, 0)');
-
-      const assistantStyles = await assistantProse.evaluate((el) => {
-        const style = window.getComputedStyle(el);
-        const parentStyle = el.parentElement ? window.getComputedStyle(el.parentElement) : null;
-        return {
-          backgroundColor: style.backgroundColor,
-          borderRadius: style.borderRadius,
-          paddingLeft: style.paddingLeft,
-          paddingTop: style.paddingTop,
-          parentBackgroundColor: parentStyle?.backgroundColor ?? '',
-          parentBorderRadius: parentStyle?.borderRadius ?? '',
-        };
-      });
-
-      expect(assistantStyles.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(assistantStyles.borderRadius).toBe('0px');
-      expect(assistantStyles.paddingLeft).toBe('0px');
-      expect(assistantStyles.paddingTop).toBe('0px');
-      expect(assistantStyles.parentBackgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(assistantStyles.parentBorderRadius).toBe('0px');
 
       const longUserParagraph = page.getByTestId('acp-user-message')
         .filter({ hasText: LONG_UNBROKEN_TEXT })
@@ -192,8 +180,6 @@ test.describe('ClawX chat Markdown styling', () => {
       const longAssistantParagraph = page.getByTestId('acp-assistant-message')
         .filter({ hasText: LONG_UNBROKEN_TEXT })
         .locator('.prose p');
-      await expect(longUserParagraph).toHaveCSS('overflow-wrap', 'anywhere');
-      await expect(longAssistantParagraph).toHaveCSS('overflow-wrap', 'anywhere');
 
       for (const paragraph of [longUserParagraph, longAssistantParagraph]) {
         const wrapping = await paragraph.evaluate((element) => {

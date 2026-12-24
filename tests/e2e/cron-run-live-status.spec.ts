@@ -128,7 +128,6 @@ test.describe('ClawX cron run live status', () => {
 
       await expect(page.getByTestId('main-layout')).toBeVisible({ timeout: 30_000 });
 
-      // Open the cron session (default startup lands on the main session).
       const cronSidebarButton = page.getByTestId(`sidebar-session-${CRON_BASE_KEY}`);
       await expect(cronSidebarButton).toBeVisible({ timeout: 30_000 });
       await cronSidebarButton.click();
@@ -147,7 +146,8 @@ test.describe('ClawX cron run live status', () => {
       }]);
 
       await expect(page.getByTestId('acp-tool-call-card')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('acp-tool-call-card')).toContainText('web_search');
+      // Tool cards show the localized tool name (tool-call-presentation.ts), not the raw ACP title.
+      await expect(page.getByTestId('acp-tool-call-card')).toContainText('Search the web');
 
       await emitAcpSessionUpdates(app, CRON_BASE_KEY, [{
         sessionUpdate: 'tool_call_update',

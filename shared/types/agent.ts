@@ -17,6 +17,8 @@ export interface AgentSummary {
 export interface AgentsSnapshot {
   agents: AgentSummary[];
   defaultAgentId: string;
+  /** When true, OpenClaw's default ID is for compatibility only. */
+  selectionRequired?: boolean;
   defaultModelRef?: string | null;
   configuredChannelTypes: string[];
   channelOwners: Record<string, string>;

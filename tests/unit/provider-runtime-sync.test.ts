@@ -3,6 +3,8 @@ import type { GatewayManager } from '@electron/gateway/manager';
 import type { ProviderConfig } from '@electron/utils/secure-storage';
 
 const mocks = vi.hoisted(() => ({
+  checkProviderFallbackOwner: vi.fn(),
+  publishWithProviderKey: vi.fn((_provider, _key, publish) => publish()),
   getProviderAccount: vi.fn(),
   listProviderAccounts: vi.fn(),
   getProviderSecret: vi.fn(),
@@ -26,8 +28,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@electron/services/providers/provider-store', () => ({
+  withProviderAccountRollback: async (_id: string, persist: () => Promise<void>, publish: () => Promise<void>) => {
+    await persist();
+    await publish();
+  },
   getProviderAccount: mocks.getProviderAccount,
   listProviderAccounts: mocks.listProviderAccounts,
+  providerAccountToConfig: (account: { vendorId: string }) => ({ ...account, type: account.vendorId }),
 }));
 
 vi.mock('@electron/services/secrets/secret-store', () => ({
@@ -46,7 +53,11 @@ vi.mock('@electron/utils/provider-registry', () => ({
   getProviderDefaultModel: mocks.getProviderDefaultModel,
 }));
 
+vi.mock('@electron/gateway/config-delivery', () => ({ reloadOpenClawSecretsIfRunning: vi.fn() }));
+
 vi.mock('@electron/utils/openclaw-auth', () => ({
+  checkProviderFallbackOwner: mocks.checkProviderFallbackOwner,
+  publishWithProviderKey: mocks.publishWithProviderKey,
   ensureAnthropicMessagesModelMaxTokens: vi.fn().mockResolvedValue([]),
   ensureOpenClawProviderAgentRuntimePins: vi.fn().mockResolvedValue([]),
   migrateAllAgentAuthProfilesToSqlite: vi.fn().mockResolvedValue(undefined),
@@ -81,6 +92,7 @@ vi.mock('@electron/utils/logger', () => ({
 }));
 
 import {
+  applyProviderFallbackEdit,
   syncAgentModelOverrideToRuntime,
   syncDefaultProviderToRuntime,
   syncDeletedProviderApiKeyToRuntime,
@@ -281,6 +293,29 @@ describe('provider-runtime-sync config delivery', () => {
     expectNoGatewayLifecycleCalls(gateway);
   });
 
+  it('resolves imported custom model metadata when a legacy default switch has no account model', async () => {
+    mocks.getProvider.mockResolvedValue(createProvider({ id: 'custom-work1234', type: 'custom', model: undefined }));
+    mocks.getProviderAccount.mockResolvedValue({ id: 'custom-work1234', vendorId: 'custom', metadata: { customModels: ['model-a', 'provider/model-b'] } });
+    await syncDefaultProviderToRuntime('custom-work1234');
+    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith('custom-work1234', 'custom-work1234/model-a', expect.any(Object), undefined);
+  });
+
+  it('rejects a legacy custom default switch with no configured model', async () => {
+    mocks.getProvider.mockResolvedValue(createProvider({ id: 'custom-work1234', type: 'custom', model: undefined }));
+    mocks.getProviderAccount.mockResolvedValue({ metadata: { customModels: [] } });
+    await expect(syncDefaultProviderToRuntime('custom-work1234')).rejects.toThrow('No configured model');
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+  });
+
+  it('sets an explicitly selected imported model without changing the saved account model', async () => {
+    const provider = createProvider({ id: 'custom-work1234', type: 'custom', model: undefined });
+    mocks.getProvider.mockResolvedValue(provider);
+    mocks.getProviderAccount.mockResolvedValue({ id: provider.id, vendorId: 'custom', metadata: { customModels: ['model-a', 'provider/model-b'] } });
+    await syncDefaultProviderToRuntime(provider.id, undefined, 'provider/model-b');
+    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith(provider.id, `${provider.id}/provider/model-b`, expect.any(Object), undefined);
+    expect(provider.model).toBeUndefined();
+  });
+
   it('skips refresh after switching default provider when gateway is stopped', async () => {
     const gateway = createGateway('stopped');
     await syncDefaultProviderToRuntime('moonshot', gateway as GatewayManager);
@@ -316,7 +351,7 @@ describe('provider-runtime-sync config delivery', () => {
         baseUrl: 'https://chatgpt.com/backend-api/codex',
         api: 'openai-chatgpt-responses',
       },
-      expect.any(Array),
+      undefined,
     );
   });
 
@@ -340,15 +375,53 @@ describe('provider-runtime-sync config delivery', () => {
       'openai',
       'gpt-5.6',
       expect.objectContaining({
-        api: 'openai-responses',
-        baseUrl: 'https://api.openai.com/v1',
+        api: 'openai-chatgpt-responses',
+        baseUrl: 'https://chatgpt.com/backend-api/codex',
+        apiKeyEnv: undefined,
       }),
     );
-    expect(mocks.setOpenClawDefaultModel).toHaveBeenCalledWith(
-      'openai',
-      'openai/gpt-5.6',
-      [],
-    );
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+  });
+
+  it('publishes agent models after a combined fallback, endpoint and key update', async () => {
+    const previous = createProvider({ id: 'custom-12345678', type: 'custom', baseUrl: 'https://old.test', model: 'a' });
+    const next = { ...previous, baseUrl: 'https://new.test', fallbackModels: ['b'] };
+    mocks.getAllProviders.mockResolvedValue([previous]);
+    mocks.getApiKey.mockResolvedValue('old-key');
+    mocks.listAgentsSnapshot.mockResolvedValue({ agents: [{ id: 'main', modelRef: 'custom-12345678/a' }] });
+    const persist = vi.fn(async () => {
+      expect(mocks.syncProviderConfigToOpenClaw).not.toHaveBeenCalled();
+      expect(mocks.updateSingleAgentModelProvider).not.toHaveBeenCalled();
+      mocks.getApiKey.mockResolvedValue('new-key');
+    });
+    await applyProviderFallbackEdit(previous, next, 'new-key', persist);
+    expect(mocks.checkProviderFallbackOwner).toHaveBeenCalledBefore(persist);
+    expect(persist).toHaveBeenCalledBefore(mocks.publishWithProviderKey);
+    expect(mocks.publishWithProviderKey).toHaveBeenCalledWith(previous.id, 'new-key', expect.any(Function));
+    expect(mocks.publishWithProviderKey).toHaveBeenCalledBefore(mocks.syncProviderConfigToOpenClaw);
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledTimes(1);
+    expect(mocks.updateSingleAgentModelProvider).toHaveBeenCalledWith('main', previous.id,
+      expect.objectContaining({ baseUrl: 'https://new.test', apiKey: 'new-key' }));
+  });
+
+  it.each(['minimax-portal', 'minimax-portal-cn'] as const)('keeps a migrated %s API key on rename', async (type) => {
+    mocks.getProviderAccount.mockResolvedValue({ authMode: 'oauth_device' });
+    mocks.getProviderSecret.mockResolvedValue({ type: 'api_key', apiKey: 'sk-test' });
+    mocks.getProviderConfig.mockReturnValue({ api: 'anthropic-messages', apiKeyEnv: 'MINIMAX_API_KEY' });
+    await syncUpdatedProviderToRuntime(createProvider({ type, name: 'New name' }), undefined);
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('minimax-portal', expect.any(String),
+      expect.objectContaining({ apiKeyEnv: 'MINIMAX_API_KEY', authHeader: undefined }));
+  });
+
+  it('retains device OAuth credentials when editing MiniMax fallbacks', async () => {
+    const account = createProvider({ id: 'mini', type: 'minimax-portal-cn', model: 'm3' });
+    mocks.getProviderAccount.mockResolvedValue({ authMode: 'oauth_device' });
+    mocks.getProviderConfig.mockReturnValue({ baseUrl: 'https://api.minimaxi.com/anthropic', api: 'anthropic-messages', apiKeyEnv: 'MINIMAX_API_KEY' });
+    await applyProviderFallbackEdit(account, { ...account, fallbackModels: ['backup'] }, undefined, async () => {});
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('minimax-portal', 'm3', expect.objectContaining({
+      authHeader: true, apiKeyEnv: 'minimax-oauth', fallbackEdit: { previous: [], next: ['minimax-portal/backup'] },
+    }));
   });
 
   it('forces ClawX attribution onto TokenDance global and agent provider configs', async () => {
@@ -538,10 +611,10 @@ describe('provider-runtime-sync config delivery', () => {
         baseUrl: 'http://localhost:11434/v1',
         api: 'openai-completions',
       }),
-      expect.any(Array),
+      undefined,
     );
   });
-  it('syncs updated Ollama provider as default with correct override config', async () => {
+  it('registers an edited Ollama account without changing the native primary', async () => {
     const ollamaProvider = createProvider({
       id: 'ollamafd',
       type: 'ollama',
@@ -557,16 +630,15 @@ describe('provider-runtime-sync config delivery', () => {
     const gateway = createGateway('running');
     await syncUpdatedProviderToRuntime(ollamaProvider, undefined, gateway as GatewayManager);
 
-    // Should use the custom/ollama branch with explicit override
-    expect(mocks.setOpenClawDefaultModelWithOverride).toHaveBeenCalledWith(
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith(
       'ollama-ollamafd',
-      'ollama-ollamafd/qwen3:30b',
+      'qwen3:30b',
       expect.objectContaining({
         baseUrl: 'http://localhost:11434/v1',
         api: 'openai-completions',
       }),
-      expect.any(Array),
     );
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
     // Should NOT call the non-override path
     expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
     expectNoGatewayLifecycleCalls(gateway);
@@ -595,5 +667,53 @@ describe('provider-runtime-sync config delivery', () => {
     await syncUpdatedProviderToRuntime(createProvider(), undefined, gateway as GatewayManager);
 
     expectNoGatewayLifecycleCalls(gateway);
+  });
+
+  it('preserves native fallbacks during unrelated edits even when the service has saved fallback metadata', async () => {
+    await syncUpdatedProviderToRuntime(createProvider({
+      fallbackModels: ['kimi-backup'],
+      fallbackProviderIds: ['legacy-account'],
+    }), undefined);
+
+    expect(mocks.syncProviderConfigToOpenClaw.mock.calls[0][2]).not.toHaveProperty('fallbackEdit');
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
+  });
+
+  it('resolves explicit fallback edits from both current and legacy accounts without setting a primary', async () => {
+    const provider = createProvider({
+      fallbackModels: [' kimi-backup ', 'moonshot/kimi-backup', 'kimi-secondary'],
+      fallbackProviderIds: ['backup', 'other', 'codex', 'missing-account', 'moonshot'],
+    });
+    mocks.getDefaultProvider.mockResolvedValue(undefined);
+    mocks.getAllProviders.mockResolvedValue([
+      provider,
+      createProvider({ id: 'backup', type: 'custom', model: 'backup-model' }),
+    ]);
+    mocks.listProviderAccounts.mockResolvedValue([
+      { id: 'other', vendorId: 'zai-global', model: 'glm' },
+      { id: 'codex', authMode: 'oauth_browser', vendorId: 'openai', model: 'openai-codex/gpt-5' },
+    ]);
+
+    await applyProviderFallbackEdit(createProvider({ fallbackModels: ['old'] }), provider, undefined, async () => {});
+
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('moonshot', 'kimi-k2.6', expect.objectContaining({
+      fallbackEdit: {
+        previous: ['moonshot/old'],
+        next: ['moonshot/kimi-backup', 'moonshot/kimi-secondary', 'custom-backup/backup-model', 'zai/glm', 'openai/gpt-5'],
+      },
+    }));
+    expect(mocks.setOpenClawDefaultModel).not.toHaveBeenCalled();
+  });
+
+  it('applies an explicit clear even when the account preference refers to another provider', async () => {
+    mocks.getDefaultProvider.mockResolvedValue('another-service');
+    const provider = createProvider({ id: 'custom-12345678', type: 'custom', model: 'alpha', baseUrl: 'https://example.com/v1' });
+    await applyProviderFallbackEdit({ ...provider, fallbackModels: ['beta'] }, { ...provider, fallbackModels: [] }, undefined, async () => {});
+
+    expect(mocks.syncProviderConfigToOpenClaw).toHaveBeenCalledWith('custom-12345678', 'alpha', expect.objectContaining({
+      fallbackEdit: { previous: ['custom-12345678/beta'], next: [] },
+    }));
+    expect(mocks.setOpenClawDefaultModelWithOverride).not.toHaveBeenCalled();
   });
 });

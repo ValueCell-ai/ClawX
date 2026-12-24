@@ -17,8 +17,10 @@ capability preservation, but must not reappear as alternate built-in selections
 through synchronized `metadata.customModels`.
 
 Before writing a selected model ID to OpenClaw, strip one leading provider
-prefix when it exactly matches the resolved runtime provider key. Preserve all
-other slashes because they may be part of a valid model ID.
+prefix when it exactly matches the resolved runtime provider key. For `openai`,
+also accept the legacy `openai-codex/` prefix. Apply the same rule when building
+picker options, defaults and fallback references. Preserve other slashes because
+they may be part of a valid model ID.
 
 Custom and local multi-model accounts may continue to project all configured
 `metadata.customModels`. Do not collapse their lists to the selected model.

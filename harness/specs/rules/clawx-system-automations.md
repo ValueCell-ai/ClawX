@@ -14,5 +14,5 @@ Rules:
   - Hiding heartbeat jobs is presentation-only; do not disable heartbeats or user schedules.
 Validation:
   - Test fresh and previously enabled dreaming configurations and repeated synchronization.
-  - Test current and historical internal jobs, disabled jobs, same-name user jobs and absence of background writes to hidden jobs.
-  - Cover the task-list interaction with isolated Electron E2E fixtures.
+  - Test current and historical internal jobs, disabled jobs, same-name user jobs and absence of background writes to hidden jobs through the Main service in `tests/unit/cron-schedule.test.ts`.
+  - Cover task-list interaction in the isolated create-and-run flow in `tests/e2e/cron-result-discovery.spec.ts`.

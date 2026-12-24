@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '@/pages/Chat';
 import { useComposerDraftStore } from '@/stores/composer-drafts';
+import { hostApi } from '@/lib/host-api';
 import type { AcpTimelineSnapshot } from '@/lib/acp/timeline-types';
 
 vi.mock('react-router-dom', () => ({
@@ -62,6 +63,7 @@ const { acpState, agentsState, artifactPanelState, artifactPanelProps, chatState
     clearError: vi.fn(),
   },
   agentsState: {
+    defaultAgentId: 'main' as string | null,
     agents: [{ id: 'main', name: 'Main', workspace: '/workspace', mainSessionKey: 'agent:main:main' }],
     loading: false,
     error: null as string | null,
@@ -80,13 +82,11 @@ const { acpState, agentsState, artifactPanelState, artifactPanelProps, chatState
     currentSessionKey: 'agent:main:main',
     currentAgentId: 'main',
     sessionLabels: {},
-    loadSessions: vi.fn(),
     selectAcpSession: vi.fn(),
     acknowledgeAcpSessionCreated: vi.fn(),
   },
   gatewayState: {
     status: { state: 'running', gatewayReady: true, port: 18789 },
-    sessionCatalogAttempted: false,
   },
   settingsState: {
     chatWorkspacePath: '/workspace',
@@ -102,7 +102,7 @@ const targetPromptAdmitted = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/host-api', () => ({
   hostApi: {
-    sessions: { setModel: setSessionModel },
+    sessions: { setModel: setSessionModel, getWorkspace: vi.fn() },
     chat: {
       getAcpSessionFamily: vi.fn(async () => ({ success: true, current: null, children: [] })),
     },
@@ -160,14 +160,18 @@ vi.mock('@/pages/Chat/ChatToolbar', () => ({
 vi.mock('@/pages/Chat/ChatInput', () => ({
   ChatInput: ({
     disabled,
+    sendDisabled,
     onSend,
     onStop,
     sending,
+    welcome,
     workspaceLabel,
     workspacePath,
     workspaceReadOnly,
   }: {
+    welcome?: boolean;
     disabled?: boolean;
+    sendDisabled?: boolean;
     onSend: (text: string, attachments?: Array<Record<string, unknown>>, targetAgentId?: string | null) => Promise<boolean>;
     onStop?: () => void;
     sending?: boolean;
@@ -176,7 +180,8 @@ vi.mock('@/pages/Chat/ChatInput', () => ({
     workspaceReadOnly?: boolean;
     onSelectWorkspace?: (path: string) => void;
   }) => (
-    <div data-testid="mock-chat-input" data-disabled={disabled ? 'true' : 'false'} data-sending={sending ? 'true' : 'false'}>
+    <div data-testid="mock-chat-input" data-send-disabled={!!sendDisabled} data-disabled={disabled ? 'true' : 'false'} data-sending={sending ? 'true' : 'false'}>
+      {welcome && <div data-testid="acp-chat-empty-state">What can I do for you?</div>}
       <span data-testid="mock-workspace-label">{workspaceLabel}</span>
       <span data-testid="mock-workspace-path">{workspacePath}</span>
       <span data-testid="mock-workspace-readonly">{workspaceReadOnly ? 'readonly' : 'editable'}</span>
@@ -212,8 +217,8 @@ vi.mock('@/pages/Chat/ChatInput', () => ({
   ),
 }));
 
-vi.mock('@/components/file-preview/ArtifactPanel', () => ({
-  ArtifactPanel: (props: { fileGroups: unknown[]; uniqueFileCount: number; agent: unknown; runStartedAt?: number | null }) => {
+vi.mock('@/components/file-preview/ResponsiveArtifactPanel', () => ({
+  default: (props: { fileGroups: unknown[]; uniqueFileCount: number; agent: unknown; runStartedAt?: number | null }) => {
     artifactPanelProps.push(props);
     return <div data-testid="mock-artifact-panel" />;
   },
@@ -234,6 +239,7 @@ vi.mock('react-i18next', () => ({
         'acp.promptFailed': 'Prompt failed',
         'acp.dismiss': 'Dismiss',
         'acp.unsupportedContent': 'Unsupported content',
+        'workspace.retry': 'Retry',
         'workspace.unavailable.title': 'Workspace unavailable',
         'workspace.unavailable.description': `This folder is unavailable: ${String(options?.path ?? '')}`,
         'workspace.unavailable.boundDescription': `This chat workspace is unavailable: ${String(options?.path ?? '')}`,
@@ -304,7 +310,8 @@ function deferredPromise() {
 describe('ACP Chat page', () => {
   beforeEach(() => {
     setSessionModel.mockReset().mockImplementation(async (_key, modelRef) => ({ modelRef }));
-    useComposerDraftStore.setState({ drafts: {}, modelRefs: {}, thinkingLevels: {}, failedPrompts: {}, submissions: {} });
+    useComposerDraftStore.setState(useComposerDraftStore.getInitialState());
+    vi.mocked(hostApi.chat.getAcpSessionFamily).mockClear();
     targetPromptAdmitted.mockReset();
     ensureAcpChatSubscriptions.mockReset();
     acpState.loading = false;
@@ -342,12 +349,14 @@ describe('ACP Chat page', () => {
     acpState.clearError.mockReset();
     agentsState.agents = [{ id: 'main', name: 'Main', workspace: '/workspace', mainSessionKey: 'agent:main:main' }];
     agentsState.loading = false;
+    agentsState.defaultAgentId = 'main';
     agentsState.error = null;
     agentsState.fetchAgents.mockReset();
     agentsState.fetchAgents.mockReturnValue(new Promise<void>(() => {}));
     artifactPanelState.open = false;
     artifactPanelState.close.mockReset();
     artifactPanelProps.length = 0;
+    vi.mocked(hostApi.sessions.getWorkspace).mockReset().mockResolvedValue({ workspacePath: null });
     resolveWorkspaceContext.mockReset();
     resolveWorkspaceContext.mockImplementation(async (input: { workspaceRoot: string; executionCwd: string }) => ({
       ok: true,
@@ -358,8 +367,6 @@ describe('ACP Chat page', () => {
     chatState.sessions = [{ key: 'agent:main:main', workspacePath: '/workspace' }];
     chatState.currentSessionKey = 'agent:main:main';
     chatState.currentAgentId = 'main';
-    chatState.loadSessions.mockReset();
-    chatState.loadSessions.mockResolvedValue(undefined);
     chatState.selectAcpSession.mockReset();
     chatState.selectAcpSession.mockImplementation((sessionKey: string, workspacePath?: string) => {
       chatState.currentSessionKey = sessionKey;
@@ -379,7 +386,6 @@ describe('ACP Chat page', () => {
     settingsState.chatWorkspacePath = '/workspace';
     settingsState.setChatWorkspacePath.mockReset();
     gatewayState.status = { state: 'running', gatewayReady: true, port: 18789 };
-    gatewayState.sessionCatalogAttempted = false;
   });
 
   it('renders ACP inline timeline content', async () => {
@@ -449,7 +455,7 @@ describe('ACP Chat page', () => {
     else expect(failedPrompts[key]).toMatchObject([{ id, text: 'Ship it', error: '' }]);
   });
 
-  it('loads immediately, then corrects the default session workspace after agents resolve', async () => {
+  it('waits for the canonical main workspace instead of first replaying a stale directory', async () => {
     const deferred = deferredPromise();
     agentsState.agents = [];
     agentsState.loading = false;
@@ -459,11 +465,9 @@ describe('ACP Chat page', () => {
 
     const { rerender } = render(<Chat />);
 
-    await waitFor(() => {
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey: 'agent:main:main', workspaceRoot: '/session-workspace', cwd: '/session-workspace',
-      });
-    });
+    await act(async () => {});
+    expect(resolveWorkspaceContext).not.toHaveBeenCalled();
+    expect(acpState.loadSession).not.toHaveBeenCalled();
 
     agentsState.agents = [{ id: 'main', name: 'Main', workspace: '/resolved-workspace', mainSessionKey: 'agent:main:main' }];
     deferred.resolve();
@@ -476,111 +480,118 @@ describe('ACP Chat page', () => {
         cwd: '/resolved-workspace',
       });
     });
-    expect(acpState.loadSession).toHaveBeenCalledTimes(2);
+    expect(acpState.loadSession).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps an automatically prepared default ACP session as a draft until its first prompt', async () => {
-    acpState.activeSessionKey = null;
-    chatState.sessions = [];
-
+  it('keeps a cold draft editable but blocks submission until its assistant is known', async () => {
+    agentsState.agents = [];
+    chatState.currentSessionKey = 'agent:main:session-cold';
+    chatState.sessions = [{ key: chatState.currentSessionKey, createdLocally: true }];
     const { rerender } = render(<Chat />);
-
-    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false'));
-    expect(acpState.loadSession).not.toHaveBeenCalled();
-    gatewayState.sessionCatalogAttempted = true;
-    rerender(<Chat />);
-    await waitFor(() => {
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey: 'agent:main:main', workspaceRoot: '/workspace', cwd: '/workspace', createIfMissing: true,
-      });
-    });
-    expect(chatState.acknowledgeAcpSessionCreated).not.toHaveBeenCalled();
-    expect(chatState.sessions).toEqual([{
-      key: 'agent:main:main', workspacePath: '/workspace', createdLocally: true,
-    }]);
-
-    useComposerDraftStore.getState().setModelRef('agent:main:main', 'custom-id/model');
-    rerender(<Chat />);
-    expect(setSessionModel).not.toHaveBeenCalled();
+    await waitFor(() => expect(resolveWorkspaceContext).toHaveBeenCalled());
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false');
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'true');
     fireEvent.click(screen.getByTestId('mock-send'));
-    await waitFor(() => expect(acpState.sendPrompt).toHaveBeenCalled());
-    expect(setSessionModel).toHaveBeenCalledWith('agent:main:main', 'custom-id/model', { createIfMissing: true });
-    expect(setSessionModel.mock.invocationCallOrder[0]).toBeLessThan(acpState.sendPrompt.mock.invocationCallOrder[0]);
-    expect(chatState.acknowledgeAcpSessionCreated).toHaveBeenCalledWith('agent:main:main', '/workspace', 'Ship it');
-  });
-
-  it('does not load ACP until session discovery publishes the hydrated workspace', async () => {
-    const sessionKey = 'agent:main:hydrated-workspace';
-    chatState.sessions = [];
-
-    const { rerender } = render(<Chat />);
-    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false'));
-    expect(chatState.loadSessions).not.toHaveBeenCalled();
     expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
 
-    chatState.currentSessionKey = sessionKey;
-    chatState.sessions = [{ key: sessionKey, workspacePath: '/hydrated-workspace' }];
-    gatewayState.sessionCatalogAttempted = true;
+    agentsState.error = 'offline';
     rerender(<Chat />);
-    await waitFor(() => {
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey,
-        workspaceRoot: '/hydrated-workspace',
-        cwd: '/hydrated-workspace',
-      });
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(agentsState.fetchAgents).toHaveBeenCalledTimes(2);
+    agentsState.error = null;
+    agentsState.agents = [{ id: 'work', name: 'Work', workspace: '/work', mainSessionKey: 'agent:work:main' }];
+    chatState.currentSessionKey = 'agent:work:session-cold';
+    chatState.currentAgentId = 'work';
+    chatState.sessions = [{ key: chatState.currentSessionKey, createdLocally: true }];
+    settingsState.chatWorkspacePath = '/work';
+    rerender(<Chat />);
+    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'false'));
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('mock-send'));
+    await waitFor(() => expect(acpState.sendPrompt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionKey: 'agent:work:session-cold', cwd: '/work' }),
+    ));
   });
 
-  it('preserves an optimistic absent session when automatic ACP creation fails during catalog reconciliation', async () => {
-    const sessionKey = 'agent:main:session-auto-missing';
-    const fallbackSessionKey = 'agent:main:fallback';
-    let finishCatalog!: () => void;
-    chatState.sessions = [];
-    chatState.currentSessionKey = sessionKey;
+  it('blocks a provisional main recipient without a lookup error until the user selects it', async () => {
+    agentsState.defaultAgentId = null;
+    agentsState.agents.push({ id: 'writer', name: 'Writer', workspace: '/writer', mainSessionKey: 'agent:writer:main' });
+    const key = 'agent:main:session-cold';
+    chatState.currentSessionKey = key;
+    chatState.sessions = [{ key, createdLocally: true }];
+    const view = render(<Chat />);
+    await waitFor(() => expect(resolveWorkspaceContext).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false');
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'true');
+    fireEvent.click(screen.getByTestId('mock-send'));
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    chatState.sessions = [{ key, createdLocally: true, agentSelected: true }];
+    view.rerender(<Chat />);
+    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-send-disabled', 'false'));
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+  });
+
+  it('prepares a local draft without loading ACP and applies its staged model on first send', async () => {
+    const sessionKey = 'agent:main:session-1';
     acpState.activeSessionKey = null;
-    acpState.workspaceRoot = null;
-    acpState.cwd = null;
-    acpState.timeline = { ...emptyTimeline(), sessionId: sessionKey };
-    acpState.loadSession.mockResolvedValue(false);
-    chatState.loadSessions.mockImplementation(() => new Promise<void>((resolve) => {
-      finishCatalog = () => {
-        const optimisticSession = chatState.sessions.find((session) => session.key === sessionKey);
-        if (optimisticSession?.workspacePath) {
-          chatState.sessions = [{ ...optimisticSession, displayName: 'Reconciled automatic session' }];
-        } else {
-          chatState.currentSessionKey = fallbackSessionKey;
-          chatState.sessions = [{ key: fallbackSessionKey, workspacePath: '/fallback' }];
-        }
-        resolve();
-      };
-    }));
-    const catalogRequest = chatState.loadSessions();
+    chatState.currentSessionKey = sessionKey;
+    chatState.sessions = [{ key: sessionKey, createdLocally: true }];
+    useComposerDraftStore.getState().setModelRef(sessionKey, 'custom-id/model');
 
     render(<Chat />);
 
     await waitFor(() => {
-      expect(chatState.selectAcpSession).toHaveBeenCalledWith(sessionKey, '/workspace');
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey,
-        workspaceRoot: '/workspace',
-        cwd: '/workspace',
-        createIfMissing: true,
+      expect(acpState.prepareLocalSession).toHaveBeenCalledWith({
+        sessionKey, workspaceRoot: '/workspace', cwd: '/workspace',
+      });
+      expect(resolveWorkspaceContext).toHaveBeenCalled();
+    });
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(setSessionModel).not.toHaveBeenCalled();
+    expect(chatState.acknowledgeAcpSessionCreated).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('mock-send'));
+    await waitFor(() => expect(acpState.sendPrompt).toHaveBeenCalled());
+    expect(acpState.loadSession).toHaveBeenCalledExactlyOnceWith({
+      sessionKey, workspaceRoot: '/workspace', cwd: '/workspace', createIfMissing: true,
+    });
+    expect(setSessionModel).toHaveBeenCalledWith(sessionKey, 'custom-id/model', { createIfMissing: true });
+    expect(setSessionModel.mock.invocationCallOrder[0]).toBeLessThan(acpState.sendPrompt.mock.invocationCallOrder[0]);
+    expect(acpState.sendPrompt).toHaveBeenCalledWith(expect.objectContaining({ sessionKey }));
+    expect(chatState.acknowledgeAcpSessionCreated).toHaveBeenCalledWith(sessionKey, '/workspace', 'Ship it');
+  });
+
+  it('waits for the selected catalog entry and Gateway readiness before replaying an existing conversation', async () => {
+    const sessionKey = 'agent:main:hydrated-workspace';
+    acpState.activeSessionKey = null;
+    chatState.sessions = [];
+    chatState.currentSessionKey = sessionKey;
+
+    const { rerender } = render(<Chat />);
+
+    await waitFor(() => expect(resolveWorkspaceContext).toHaveBeenCalled());
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(chatState.selectAcpSession).not.toHaveBeenCalled();
+    expect(hostApi.chat.getAcpSessionFamily).not.toHaveBeenCalled();
+
+    gatewayState.status = { state: 'running', gatewayReady: false, port: 18789 };
+    chatState.sessions = [{ key: sessionKey, workspacePath: '/hydrated-workspace' }];
+    rerender(<Chat />);
+    await waitFor(() => expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'false'));
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(hostApi.chat.getAcpSessionFamily).not.toHaveBeenCalled();
+
+    gatewayState.status = { state: 'running', gatewayReady: true, port: 18789 };
+    rerender(<Chat />);
+    await waitFor(() => {
+      expect(acpState.loadSession).toHaveBeenCalledExactlyOnceWith({
+        sessionKey, workspaceRoot: '/hydrated-workspace', cwd: '/hydrated-workspace',
       });
     });
-    expect(chatState.acknowledgeAcpSessionCreated).not.toHaveBeenCalled();
-    expect(chatState.selectAcpSession.mock.invocationCallOrder.at(-1)!).toBeLessThan(
-      acpState.loadSession.mock.invocationCallOrder.at(-1)!,
-    );
-
-    finishCatalog();
-    await catalogRequest;
-    expect(chatState.currentSessionKey).toBe(sessionKey);
-    expect(chatState.sessions).toEqual([{
-      key: sessionKey,
-      workspacePath: '/workspace',
-      createdLocally: true,
-      displayName: 'Reconciled automatic session',
-    }]);
+    expect(hostApi.chat.getAcpSessionFamily).toHaveBeenCalledExactlyOnceWith({ sessionKey });
   });
 
   it('defers placeholder creation until send and retries failed first-send ACP creation', async () => {
@@ -643,7 +654,8 @@ describe('ACP Chat page', () => {
     });
   });
 
-  it('uses OpenClaw session workspacePath for ACP load and read-only footer', async () => {
+  it('uses the bound session workspace even without a default assistant', async () => {
+    agentsState.defaultAgentId = null;
     chatState.sessions = [{ key: 'agent:main:session-a', workspacePath: '/Users/alex/workspace/ClawX' }];
     chatState.currentSessionKey = 'agent:main:session-a';
     acpState.activeSessionKey = null;
@@ -662,40 +674,66 @@ describe('ACP Chat page', () => {
     expect(screen.getByTestId('mock-workspace-readonly')).toHaveTextContent('readonly');
   });
 
-  it('reloads the same ACP session when summary hydration replaces fallback cwd', async () => {
+  it('resolves just the selected session before any ACP load or send', async () => {
     const sessionKey = 'agent:main:session-a';
-    let resolveInitialLoad!: (loaded: boolean) => void;
-    const initialLoad = new Promise<boolean>((resolve) => {
-      resolveInitialLoad = resolve;
+    const pending = deferredPromise();
+    vi.mocked(hostApi.sessions.getWorkspace).mockImplementationOnce(async () => {
+      await pending.promise;
+      return { workspacePath: '/project' };
     });
-    chatState.sessions = [{ key: sessionKey, updatedAt: 1000 }];
+    chatState.sessions = [{ key: sessionKey }, { key: 'agent:main:session-b' }];
     chatState.currentSessionKey = sessionKey;
-    settingsState.chatWorkspacePath = '/workspace';
-    acpState.activeSessionKey = null;
-    acpState.loadSession.mockImplementation((input: { cwd: string; sessionKey: string }) => {
-      if (input.cwd === '~/.openclaw/workspace') return initialLoad;
-      return Promise.resolve(true);
-    });
+    render(<Chat />);
 
+    expect(hostApi.sessions.getWorkspace).toHaveBeenCalledExactlyOnceWith(sessionKey);
+    fireEvent.click(screen.getByTestId('mock-send'));
+    expect(resolveWorkspaceContext).not.toHaveBeenCalled();
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(acpState.sendPrompt).not.toHaveBeenCalled();
+
+    await act(async () => pending.resolve());
+    await waitFor(() => expect(acpState.loadSession).toHaveBeenCalledExactlyOnceWith({
+      sessionKey, workspaceRoot: '/project', cwd: '/project',
+    }));
+    expect(screen.getByTestId('mock-workspace-path')).toHaveTextContent('/project');
+    expect(chatState.selectAcpSession).toHaveBeenCalledWith(sessionKey, '/project');
+  });
+
+  it('blocks replay after a failed lookup and falls back only after confirmed absence', async () => {
+    const sessionKey = 'agent:main:session-retry';
+    chatState.currentSessionKey = sessionKey;
+    chatState.sessions = [{ key: sessionKey }];
+    vi.mocked(hostApi.sessions.getWorkspace).mockRejectedValueOnce(new Error('busy'));
+    render(<Chat />);
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(acpState.loadSession).not.toHaveBeenCalled();
+    expect(resolveWorkspaceContext).not.toHaveBeenCalled();
+    expect(screen.getByTestId('mock-chat-input')).toHaveAttribute('data-disabled', 'true');
+    fireEvent.click(retry);
+    await waitFor(() => expect(acpState.loadSession).toHaveBeenCalledExactlyOnceWith({
+      sessionKey, workspaceRoot: '~/.openclaw/workspace', cwd: '~/.openclaw/workspace',
+    }));
+    expect(hostApi.sessions.getWorkspace).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a late workspace response after navigating to another session', async () => {
+    const pending = deferredPromise();
+    vi.mocked(hostApi.sessions.getWorkspace).mockImplementationOnce(async () => {
+      await pending.promise;
+      return { workspacePath: '/old' };
+    });
+    const first = 'agent:main:session-first';
+    const second = 'agent:main:session-second';
+    chatState.sessions = [{ key: first }, { key: second, workspacePath: '/second' }];
+    chatState.currentSessionKey = first;
     const { rerender } = render(<Chat />);
-
-    await waitFor(() => {
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey, workspaceRoot: '~/.openclaw/workspace', cwd: '~/.openclaw/workspace',
-      });
-    });
-
-    chatState.sessions = [{ key: sessionKey, updatedAt: 1000, workspacePath: '/Users/alex/workspace/ClawX' }];
+    chatState.currentSessionKey = second;
     rerender(<Chat />);
-
-    await waitFor(() => {
-      expect(acpState.loadSession).toHaveBeenCalledWith({
-        sessionKey,
-        workspaceRoot: '/Users/alex/workspace/ClawX',
-        cwd: '/Users/alex/workspace/ClawX',
-      });
+    await waitFor(() => expect(acpState.loadSession).toHaveBeenCalled());
+    await act(async () => pending.resolve());
+    expect(acpState.loadSession).toHaveBeenCalledExactlyOnceWith({
+      sessionKey: second, workspaceRoot: '/second', cwd: '/second',
     });
-    resolveInitialLoad(true);
   });
 
   it('does not flash a greeting or spinner during a fast persisted session switch', async () => {

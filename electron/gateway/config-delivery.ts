@@ -444,6 +444,40 @@ export function registerOpenClawConfigCoordinator(
   gatewayManager = manager;
 }
 
+type AgentGatewayMethod = 'agents.list' | 'agents.create' | 'agents.update' | 'agents.delete'
+  | 'agents.files.get' | 'agents.files.set' | 'config.get' | 'config.patch';
+
+export interface AgentGateway {
+  rpc<T>(method: AgentGatewayMethod, params: unknown, timeoutMs?: number): Promise<T>;
+  snapshot(): Promise<{ config: OpenClawConfig; hash?: string }>;
+}
+
+/** Serialize lifecycle RPCs with config writes, but never replay or fall back to disk. */
+export function withAgentGateway<T>(operation: (gateway: AgentGateway) => Promise<T>): Promise<T> {
+  return enqueueTransaction(async () => {
+    const manager = gatewayManager;
+    const connectedAt = manager?.getStatus().connectedAt;
+    const rpc: AgentGateway['rpc'] = (method, params, timeout) => {
+      const status = manager?.getStatus();
+      if (!manager || gatewayManager !== manager || status?.state !== 'running'
+        || status.gatewayReady === false || status.connectedAt !== connectedAt) {
+        throw new Error('OpenClaw Gateway is not ready for assistant changes');
+      }
+      return manager.rpc(method, params, timeout);
+    };
+    return operation({
+      rpc,
+      async snapshot() {
+        const response = await rpc<ConfigSnapshot>('config.get', {});
+        return {
+          config: parseRunningConfigSnapshot(response),
+          hash: typeof response.hash === 'string' ? response.hash.trim() : undefined,
+        };
+      },
+    });
+  });
+}
+
 export function mutateOpenClawConfig(
   mutator: OpenClawConfigMutator,
   options: OpenClawConfigMutationOptions = {},

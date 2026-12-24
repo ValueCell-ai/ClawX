@@ -63,8 +63,7 @@ vi.mock('@electron/utils/uv-env', () => ({
 }));
 
 vi.mock('@electron/utils/uv-setup', () => ({
-  isPythonReady: vi.fn().mockResolvedValue(true),
-  setupManagedPython: vi.fn(),
+  ensureManagedPython: vi.fn().mockResolvedValue({ success: true }),
 }));
 
 vi.mock('@electron/utils/openclaw-cli', () => ({

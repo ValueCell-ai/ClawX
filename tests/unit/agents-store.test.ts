@@ -67,10 +67,15 @@ describe('agents store deletion', () => {
     });
   });
 
+  it('passes an explicit model in the creation request without a second mutation', async () => {
+    createAgentMock.mockResolvedValue(survivingSnapshot);
+    await useAgentsStore.getState().createAgent('Writer', { modelRef: 'openai/model-a', inheritWorkspace: false });
+    expect(createAgentMock).toHaveBeenCalledWith({ name: 'Writer', modelRef: 'openai/model-a', inheritWorkspace: false });
+  });
+
   it('forgets renderer sessions only after Main confirms agent deletion', async () => {
     deleteAgentMock.mockResolvedValue({
       ...survivingSnapshot,
-      removedWorkspacePath: '~/.openclaw/workspace-test1',
     });
 
     await useAgentsStore.getState().deleteAgent('test1');
@@ -78,10 +83,7 @@ describe('agents store deletion', () => {
     expect(deleteAgentMock).toHaveBeenCalledWith('test1');
     expect(reconcileAgentSessionTombstonesMock).toHaveBeenCalledWith(['main']);
     expect(removeAgentSessionsMock).toHaveBeenCalledWith('test1');
-    expect(removeWorkspaceMock).toHaveBeenCalledWith(
-      '~/.openclaw/workspace-test1',
-      ['/tmp/test1-workspace'],
-    );
+    expect(removeWorkspaceMock).not.toHaveBeenCalled();
     expect(useAgentsStore.getState().agents).toEqual(survivingSnapshot.agents);
   });
 
@@ -167,25 +169,21 @@ describe('agents store deletion', () => {
     expect(reconcileAgentSessionTombstonesMock).toHaveBeenCalledWith(['main', 'test1']);
   });
 
-  it('keeps unmanaged workspace metadata when Main does not report removing it', async () => {
-    deleteAgentMock.mockResolvedValue(survivingSnapshot);
-
-    await useAgentsStore.getState().deleteAgent('test1');
-
+  it('reconciles committed removal while native cleanup is pending', async () => {
+    deleteAgentMock.mockResolvedValue({ ...survivingSnapshot, cleanupPending: true });
+    await expect(useAgentsStore.getState().deleteAgent('test1')).resolves.toBe(true);
+    expect(removeAgentSessionsMock).toHaveBeenCalledWith('test1');
     expect(removeWorkspaceMock).not.toHaveBeenCalled();
   });
 
-  it('does not turn workspace-metadata persistence failure into an agent deletion failure', async () => {
-    deleteAgentMock.mockResolvedValue({
-      ...survivingSnapshot,
-      removedWorkspacePath: '~/.openclaw/workspace-test1',
-    });
-    removeWorkspaceMock.mockRejectedValue(new Error('settings unavailable'));
-
-    await expect(useAgentsStore.getState().deleteAgent('test1')).resolves.toBeUndefined();
-
+  it('reloads the roster after a confirmed deletion with a missing follow-up snapshot', async () => {
+    deleteAgentMock.mockResolvedValue({ success: true, refreshRequired: true });
+    listAgentsMock.mockResolvedValue(survivingSnapshot);
+    await useAgentsStore.getState().deleteAgent('test1');
+    expect(listAgentsMock).toHaveBeenCalledTimes(1);
+    expect(deleteAgentMock).toHaveBeenCalledTimes(1);
     expect(removeAgentSessionsMock).toHaveBeenCalledWith('test1');
-    expect(useAgentsStore.getState().error).toBeNull();
+    expect(useAgentsStore.getState().agents).toEqual(survivingSnapshot.agents);
   });
 
   it('preserves renderer sessions when Main rejects agent deletion', async () => {

@@ -123,7 +123,26 @@ describe('getSessionDisplayTitle', () => {
     expect(getSessionDisplayTitle({
       key: session.key,
       displayName: 'ACP',
-    })).toBe(session.key)
+    })).toBe('')
+  })
+
+  it('skips internal values in every source and honors localized fallback text', () => {
+    for (const marker of [session.key, session.sessionId, '[OpenClaw heartbeat poll]', 'HEARTBEAT_OK']) {
+      const row = { ...session, label: marker, derivedTitle: marker, displayName: marker }
+      expect(getSessionDisplayTitle(row, { [session.key]: marker }, 'Untitled')).toBe('Untitled')
+      expect(getSessionDisplayTitle({ ...row, derivedTitle: 'First question' })).toBe('First question')
+      expect(getSessionDisplayTitle(row, { [session.key]: 'My label' })).toBe('My label')
+    }
+  })
+
+  it('only removes generated automation prefixes from scheduled tasks', () => {
+    const key = 'agent:main:cron:job-id'
+    const label = 'Automation: morning report'
+    expect(getSessionDisplayTitle({ key, label })).toBe('morning report')
+    expect(getSessionDisplayTitle({ key, label }, { [key]: 'Custom name' })).toBe('Custom name')
+    expect(getSessionDisplayTitle({ key, label: 'Automation: job-id' }, {}, 'Untitled')).toBe('Untitled')
+    expect(getSessionDisplayTitle({ key: session.key, label })).toBe(label)
+    expect(getSessionDisplayTitle({ key: session.key, label: 'Explain HEARTBEAT_OK' })).toBe('Explain HEARTBEAT_OK')
   })
 
   it('prefers the derived title over the Gateway ACP placeholder display name', () => {

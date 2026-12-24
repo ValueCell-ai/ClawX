@@ -132,6 +132,18 @@ function collectLeafKeys(obj: JsonValue, prefix = '', out: Set<string> = new Set
   return out;
 }
 
+function collectLeafEntries(obj: JsonValue, prefix = '', out: Array<[string, string]> = []): Array<[string, string]> {
+  if (typeof obj === 'string') {
+    out.push([prefix, obj]);
+    return out;
+  }
+  if (obj === null || typeof obj !== 'object') return out;
+  for (const [key, value] of Object.entries(obj)) {
+    collectLeafEntries(value, prefix ? `${prefix}.${key}` : key, out);
+  }
+  return out;
+}
+
 function getValueAtPath(obj: JsonValue, dottedPath: string): JsonValue | undefined {
   if (!dottedPath) return obj;
   const segments = dottedPath.split('.');
@@ -267,5 +279,16 @@ describe('i18n locale parity', () => {
       expect(extractTokens(getValueAtPath(chat, 'acp.subagentSessions.aggregateStatus') ?? '')).toEqual(new Set(['status']));
       expect(extractTokens(getValueAtPath(chat, 'acp.subagentSessions.rowStatus') ?? '')).toEqual(new Set(['status', 'title']));
     }
+  });
+
+  it('omits full stops both within and at the end of Chinese UI copy', () => {
+    const offenders: string[] = [];
+    for (const namespace of listNamespaces('zh')) {
+      const entries = collectLeafEntries(readJson(path.join(LOCALES_DIR, 'zh', `${namespace}.json`)));
+      for (const [key, value] of entries) {
+        if (/[。．]/u.test(value)) offenders.push(`${namespace}.${key}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

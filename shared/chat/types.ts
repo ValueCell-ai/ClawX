@@ -103,6 +103,8 @@ export interface ChatSession {
   workspacePath?: string;
   /** Renderer-local placeholder created by New Chat before ACP has created the backing session. */
   createdLocally?: boolean;
+  /** A local draft can have a provisional agent prefix before roster discovery. */
+  agentSelected?: boolean;
 }
 
 export type GatewaySessionsChangedPayload = Record<string, unknown> & {
@@ -144,7 +146,7 @@ export interface ChatState {
   handleSessionsChanged: (payload: GatewaySessionsChangedPayload) => void;
   switchSession: (key: string) => void;
   selectAcpSession: (key: string, workspacePath?: string) => void;
-  newSession: () => void;
+  newSession: (options?: { agentId: string; preserveDraft?: boolean }) => void;
   acknowledgeAcpSessionCreated: (key: string, workspacePath?: string, initialPrompt?: string) => void;
   deleteSession: (key: string) => Promise<DeleteSessionResult>;
   deleteSessions: (keys: string[]) => Promise<DeleteSessionsResult>;

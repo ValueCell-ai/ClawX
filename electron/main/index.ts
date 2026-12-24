@@ -646,7 +646,8 @@ if (gotTheLock) {
   });
 
   if (process.platform === 'win32') {
-    app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
+    // Keep dev windows separate from the installed shortcut and its cached taskbar icon.
+    app.setAppUserModelId(app.isPackaged ? WINDOWS_APP_USER_MODEL_ID : `${WINDOWS_APP_USER_MODEL_ID}.dev`);
   }
 
   gatewayManager = new GatewayManager();

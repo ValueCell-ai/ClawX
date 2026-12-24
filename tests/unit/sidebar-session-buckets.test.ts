@@ -1,15 +1,16 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSessionActivityMs } from '@/components/layout/session-buckets';
+import { Sidebar } from '@/components/layout/Sidebar';
 import {
-  Sidebar,
+  getSessionActivityMs,
   getWorkspaceGroupRenameTestId,
   getWorkspaceGroupStateKey,
   getWorkspaceGroupTestId,
   getWorkspaceGroupToggleTestId,
-} from '@/components/layout/Sidebar';
+} from '@/components/layout/session-buckets';
 import { formatSessionRelativeTime } from '@/lib/relative-time';
 import { useAgentsStore } from '@/stores/agents';
 import { useChatStore } from '@/stores/chat';
@@ -30,7 +31,7 @@ function renderSidebar(initialEntry = '/') {
     React.createElement(
       MemoryRouter,
       { initialEntries: [initialEntry] },
-      React.createElement(Sidebar),
+      React.createElement(TooltipProvider, null, React.createElement(Sidebar)),
     ),
   );
 }
@@ -75,6 +76,23 @@ afterEach(() => {
 });
 
 describe('sidebar session helpers', () => {
+  it('hides only the configured default agent badge and keeps ownership in hover titles', () => {
+    seedSidebarState();
+    const coderKey = 'agent:coder:session-sidebar-test';
+    useChatStore.setState({ sessions: [
+      { key: sidebarSessionKey, displayName: 'Main task', updatedAt: 1 },
+      { key: coderKey, displayName: 'Coder task', updatedAt: 2 },
+    ] });
+    useAgentsStore.setState({ defaultAgentId: 'main' });
+    renderSidebar();
+    expect(screen.queryByTestId(`sidebar-session-agent-${sidebarSessionKey}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`sidebar-session-agent-${coderKey}`)).toHaveTextContent('coder');
+    expect(screen.getByTestId(`sidebar-session-${sidebarSessionKey}`)).toHaveAttribute('title', expect.stringContaining('main'));
+    act(() => useAgentsStore.setState({ defaultAgentId: 'coder' }));
+    expect(screen.queryByTestId(`sidebar-session-agent-${coderKey}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`sidebar-session-agent-${sidebarSessionKey}`)).toHaveTextContent('main');
+  });
+
   it('hides locally-created empty sessions until they have content', () => {
     const pendingKey = 'agent:main:session-pending';
     seedSidebarState();
@@ -329,7 +347,7 @@ describe('sidebar session helpers', () => {
     const renameSession = vi.fn().mockResolvedValue(undefined);
     seedSidebarState(renameSession);
     renderSidebar();
-    fireEvent.click(screen.getByLabelText('Rename'));
+    fireEvent.doubleClick(screen.getByTestId(`sidebar-session-${sidebarSessionKey}`));
     const input = screen.getByLabelText('Session title');
     const saveButton = screen.getByLabelText('Save session title');
 
@@ -353,7 +371,7 @@ describe('sidebar session helpers', () => {
     seedSidebarState(renameSession);
     renderSidebar();
 
-    fireEvent.click(screen.getByLabelText('Rename'));
+    fireEvent.doubleClick(screen.getByTestId(`sidebar-session-${sidebarSessionKey}`));
     fireEvent.click(screen.getByLabelText('Save session title'));
 
     await waitFor(() => {
@@ -368,7 +386,8 @@ describe('sidebar session helpers', () => {
     useChatStore.setState({ deleteSession });
     renderSidebar();
 
-    fireEvent.click(screen.getByTestId(`sidebar-session-delete-${sidebarSessionKey}`));
+    fireEvent.keyDown(screen.getByTestId(`sidebar-session-menu-${sidebarSessionKey}`), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByTestId(`sidebar-session-delete-${sidebarSessionKey}`));
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm-button'));
 
     await waitFor(() => expect(deleteSession).toHaveBeenCalledWith(sidebarSessionKey));
@@ -381,7 +400,8 @@ describe('sidebar session helpers', () => {
     useChatStore.setState({ deleteSession });
     renderSidebar();
 
-    fireEvent.click(screen.getByTestId(`sidebar-session-delete-${sidebarSessionKey}`));
+    fireEvent.keyDown(screen.getByTestId(`sidebar-session-menu-${sidebarSessionKey}`), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByTestId(`sidebar-session-delete-${sidebarSessionKey}`));
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm-button'));
 
     await waitFor(() => {
@@ -393,7 +413,7 @@ describe('sidebar session helpers', () => {
     const renameSession = vi.fn().mockResolvedValue(undefined);
     seedSidebarState(renameSession);
     renderSidebar();
-    fireEvent.click(screen.getByLabelText('Rename'));
+    fireEvent.doubleClick(screen.getByTestId(`sidebar-session-${sidebarSessionKey}`));
     const input = screen.getByLabelText('Session title');
     const cancelButton = screen.getByLabelText('Cancel renaming');
 

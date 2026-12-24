@@ -1,3 +1,4 @@
+import { normalizeModelIdForRuntimeProvider } from '@shared/model-id';
 import type { ProviderAccount, ProviderVendorInfo, ProviderWithKeyInfo } from '@/lib/providers';
 
 export interface ConfiguredModelOption {
@@ -38,6 +39,7 @@ export function resolveRuntimeProviderKey(account: ProviderAccount): string {
   if (account.vendorId === 'minimax-portal-cn') {
     return 'minimax-portal';
   }
+  if (account.vendorId === 'zai-global') return 'zai';
 
   return account.vendorId;
 }
@@ -53,14 +55,7 @@ export function splitModelRef(modelRef: string | null | undefined): { providerKe
   };
 }
 
-export function normalizeModelIdForRuntimeProvider(
-  modelId: string | null | undefined,
-  runtimeProviderKey: string,
-): string {
-  const value = (modelId || '').trim();
-  const prefix = `${runtimeProviderKey}/`;
-  return value.startsWith(prefix) ? value.slice(prefix.length) : value;
-}
+export { normalizeModelIdForRuntimeProvider };
 
 export function formatModelRefLabel(modelRef: string | null | undefined): string {
   const parsed = splitModelRef(modelRef);
@@ -127,11 +122,7 @@ export function buildRuntimeProviderOptions(
     if (!runtimeProviderKey || deduped.has(runtimeProviderKey)) continue;
     const vendor = vendorMap.get(account.vendorId);
     const label = `${account.label} (${vendor?.name || account.vendorId})`;
-    const configuredModelId = account.model
-      ? (account.model.startsWith(`${runtimeProviderKey}/`)
-        ? account.model.slice(runtimeProviderKey.length + 1)
-        : account.model)
-      : undefined;
+    const configuredModelId = normalizeModelIdForRuntimeProvider(account.model, runtimeProviderKey) || undefined;
 
     deduped.set(runtimeProviderKey, {
       runtimeProviderKey,
