@@ -1,4 +1,5 @@
 import { isRecord } from '../../services/payload-utils';
+import { CLAWX_OPENAI_IMAGE_PROVIDER_KEY } from '../../utils/openclaw-image-relay-constants';
 
 function removeLegacyBodyEffort(agents: unknown, modelRef: string): void {
   if (!isRecord(agents) || !isRecord(agents.defaults) || !isRecord(agents.defaults.models)) return;
@@ -12,12 +13,11 @@ function removeLegacyBodyEffort(agents: unknown, modelRef: string): void {
   }
 }
 
-const astraResponsesModels = new Set(['gpt-6.2-astra', 'gpt-6.3-astra']);
-
-export function isAstraResponsesModel(modelId: string): boolean {
-  return astraResponsesModels.has(modelId.trim().toLowerCase());
+export function isGptModel(modelId: string): boolean {
+  return modelId.trim().toLowerCase().startsWith('gpt');
 }
 
+const astraReasoningModels = new Set(['gpt-6.2-astra', 'gpt-6.3-astra']);
 const deepSeekFlashAliases = new Set(['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017']);
 
 /** Normalize the model row shared by the Gateway catalog and agent transport. */
@@ -26,7 +26,7 @@ export function applyProviderModelCompatibility(
   providerKey: string,
   agents?: unknown,
 ): void {
-  if (!Array.isArray(provider.models)) return;
+  if (providerKey === CLAWX_OPENAI_IMAGE_PROVIDER_KEY || !Array.isArray(provider.models)) return;
   for (const model of provider.models) {
     if (!isRecord(model) || typeof model.id !== 'string') continue;
     const api = model.api ?? provider.api;
@@ -62,12 +62,18 @@ export function applyProviderModelCompatibility(
       }
       continue;
     }
-    if (!isAstraResponsesModel(model.id)) continue;
+    if (!isGptModel(model.id)) continue;
     if (api !== 'openai-completions' && api !== 'openai-responses' && api !== 'openai-chatgpt-responses') continue;
+
+    // Routing is independent of whether a deployment supports reasoning.
+    if (api === 'openai-completions') model.api = 'openai-responses';
+    const hasAstraProfile = astraReasoningModels.has(model.id.trim().toLowerCase());
+    if (hasAstraProfile || (providerKey.startsWith('custom-') && /astra/i.test(model.id))) {
+      removeLegacyBodyEffort(agents, `${providerKey}/${model.id}`);
+    }
+    if (!hasAstraProfile) continue;
     if (isRecord(model.compat) && model.compat.supportsReasoningEffort === false) continue;
-    model.api = api === 'openai-completions' ? 'openai-responses' : api;
     model.reasoning = true;
-    removeLegacyBodyEffort(agents, `${providerKey}/${model.id}`);
     if (!model.thinkingLevelMap && !(isRecord(model.compat) && Array.isArray(model.compat.supportedReasoningEfforts))) {
       model.thinkingLevelMap = { off: null, minimal: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' };
     }

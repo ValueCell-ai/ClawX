@@ -156,7 +156,7 @@ Windows 升级会识别旧安装遗留的盘符路径和网络插件路径，从
 
 在聊天输入框中选择具体模型后，只有当前会话的后续消息会使用它。选择器显示当前模型，菜单列出已配置的模型。尚未选择模型的会话会自动使用 Agent 的默认模型；选择后会为当前会话保存该模型。从 0.6.1 升级时，原有的 Agent 默认模型和会话独立选择的模型都会保留。
 
-在已配置的 OpenAI 兼容服务中，ClawX 会通过 Responses API 调用 `gpt-6.2-astra` 和 `gpt-6.3-astra`，并提供从 low 到 max 的原生思考档位。
+对于 OpenAI 兼容服务，即使默认协议是 Chat Completions，ClawX 也会通过 Responses API 调用所有模型 ID 以 `gpt` 开头的聊天模型（不区分大小写）。服务端需要支持 `/responses`。其他模型沿用原有协议。`gpt-6.2-astra` 和 `gpt-6.3-astra` 提供从 low 到 max 的原生思考档位。
 
 在支持此功能的 OpenAI 兼容服务中，`qwen4-max` 可选择关闭、低、高（默认）和特高。OpenClaw 的 Ultra 模式使用该模型的最高档 `xhigh`。
 
