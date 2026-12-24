@@ -74,6 +74,9 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await selectValue(page.getByTestId('cron-recurrence-select'), 'custom');
   await page.getByTestId('cron-custom-input').fill(input.schedule);
   await dialog.getByRole('button', { name: 'Messaging app', exact: true }).click();
+  // Check the automatic reveal before opening a select can interrupt the scroll.
+  const target = dialog.locator('#delivery-target-select');
+  await expect(target).toBeInViewport();
   await expect(dialog.getByRole('combobox', { name: 'Channel', exact: true })).toHaveText('WeChat');
   await expect(dialog.locator('#delivery-channel img')).toHaveCount(1);
   await dialog.locator('#delivery-channel').click();
@@ -81,8 +84,6 @@ test('creates a WeChat task with account-scoped recipients from real SQLite meta
   await expect(page.getByRole('option', { name: 'Select a channel' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   const account = dialog.locator('#delivery-account');
-  const target = dialog.locator('#delivery-target-select');
-  await expect(target).toBeInViewport();
   const recipientList = page.getByRole('listbox');
   const primaryRecipient = recipientList.locator('[data-value="PrimaryPeer@im.wechat"]');
   const secondaryRecipient = recipientList.locator('[data-value="SecondaryPeer@im.wechat"]');

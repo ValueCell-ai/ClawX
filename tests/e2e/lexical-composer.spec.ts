@@ -1,3 +1,4 @@
+import type { ElectronApplication } from '@playwright/test';
 import { test, expect, completeSetup, installIpcMocks } from './fixtures/electron';
 import { settleFloatingSurface } from './fixtures/floating-ui';
 
@@ -55,7 +56,11 @@ test.beforeEach(async ({ electronApp, page }) => {
   await expect(page.getByTestId('chat-home-skill-docx')).toBeEnabled();
 });
 
-test('slash suggestions keep focus, support pointer and keyboard, dismiss and animate', async ({ page }, testInfo) => {
+function recordedPrompts(app: ElectronApplication) {
+  return app.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts);
+}
+
+test('slash suggestions keep focus and only intercept Enter with an active option', async ({ page, electronApp }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const input = page.getByTestId('chat-composer-input');
   const composer = page.getByTestId('chat-composer');
@@ -127,6 +132,13 @@ test('slash suggestions keep focus, support pointer and keyboard, dismiss and an
   await expect(menu).toHaveCSS('animation-name', 'none');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+
+  await input.fill('/unknown');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('option')).toHaveCount(0);
+  await input.press('Enter');
+  await expect.poll(() => recordedPrompts(electronApp)).toMatchObject([{ message: '/unknown' }]);
+  await expect(input).toHaveText('');
 });
 
 test('tokens delete atomically, undo and copy/paste without an overlay', async ({ page }) => {
@@ -170,19 +182,15 @@ test('tokens delete atomically, undo and copy/paste without an overlay', async (
   await expect(page.getByTestId('chat-composer-highlight')).toHaveCount(0);
 });
 
-test('does not tokenize paths or send unknown slash queries; sends the selected skill as plain text', async ({ page, electronApp }) => {
+test('ignores paths and inline slashes and sends the selected skill as plain text', async ({ page, electronApp }) => {
   const input = page.getByTestId('chat-composer-input');
   const menu = page.getByTestId('chat-composer-input-slash-menu');
   await input.fill('/Users/me/file');
   await expect(menu).toHaveCount(0);
   await input.fill('explain /docx');
   await expect(menu).toHaveCount(0);
-  await input.fill('/unknown');
-  await expect(menu).toBeVisible();
-  await input.press('Enter');
-  await expect(input).toHaveText('/unknown');
-  expect(await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts.length)).toBe(0);
   await input.fill('/doc');
+  await expect(page.getByTestId('chat-composer-input-slash-docx')).toHaveAttribute('aria-selected', 'true');
   await input.press('Enter');
   await expect(page.getByTestId('chat-composer-skill-token')).toHaveCount(1);
   await page.keyboard.type('你好');
@@ -191,10 +199,8 @@ test('does not tokenize paths or send unknown slash queries; sends the selected 
   await input.press('Shift+Enter');
   await page.keyboard.type('second line');
   await input.press('Enter');
-  await expect.poll(() => electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts)).toHaveLength(1);
-  const payload = await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts[0]);
-  expect(JSON.stringify(payload)).toContain('/docx  你好');
-  expect(JSON.stringify(payload)).not.toContain('clawx-skill');
+  await expect.poll(() => recordedPrompts(electronApp)).toMatchObject([{ message: '/docx  你好\nsecond line' }]);
+  expect(JSON.stringify(await recordedPrompts(electronApp))).not.toContain('clawx-skill');
   await expect(input).toHaveText('');
 });
 
@@ -232,14 +238,14 @@ test('recovers a pasted folder without losing a skill or sending before recovery
   await expect(page.getByTestId('chat-composer-skill-token')).toHaveCount(1);
   await expect(page.getByTestId('chat-composer-send')).toBeDisabled();
   await input.press('Enter');
-  expect(await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts)).toHaveLength(0);
+  expect(await recordedPrompts(electronApp)).toHaveLength(0);
 
   await expect.poll(() => electronApp.evaluate(() => !!(globalThis as unknown as { composerClipboard: { release?: () => void } }).composerClipboard.release)).toBe(true);
   await electronApp.evaluate(() => (globalThis as unknown as { composerClipboard: { release: () => void } }).composerClipboard.release());
   await expect(page.getByTestId('chat-composer-send')).toBeEnabled();
   await input.press('Enter');
-  await expect.poll(() => electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts)).toHaveLength(1);
-  const payload = await electronApp.evaluate(() => (globalThis as unknown as { composerPrompts: unknown[] }).composerPrompts[0]);
+  await expect.poll(() => recordedPrompts(electronApp)).toHaveLength(1);
+  const [payload] = await recordedPrompts(electronApp);
   expect(JSON.stringify(payload)).toContain('/tmp/copied-folder');
   expect(JSON.stringify(payload)).toContain('path-0');
   expect(JSON.stringify(payload)).toContain('/docx  review this');

@@ -183,6 +183,7 @@ requiredTests:
   - tests/e2e/chat-workspace-context.spec.ts
   - tests/e2e/computer-use.spec.ts
   - tests/e2e/cron-card-long-title.spec.ts
+  - tests/e2e/cron-delivery-targets.spec.ts
   - tests/e2e/cron-schedule.spec.ts
   - tests/e2e/cron-skill-picker.spec.ts
   - tests/e2e/developer-mode.spec.ts
