@@ -619,6 +619,10 @@ test.describe('ClawX ACP inline timeline', () => {
     // including the terminal whole-run snapshot that originally repeated both.
     expect(text(turn.live)).toBe(NATIVE_MULTI_STAGE.first + NATIVE_MULTI_STAGE.second);
     expect(text(turn.replay)).toBe(text(turn.live));
+    const prompts = turn.replay.filter(({ notification }) => notification.update.sessionUpdate === 'user_message_chunk');
+    expect(prompts).toMatchObject([
+      { notification: { update: { content: { type: 'text', text: NATIVE_MULTI_STAGE.request } } } },
+    ]);
     const app = await launchElectronApp({ skipSetup: true });
     const awayKey = 'agent:main:session-multi-stage-away';
     try {
@@ -643,7 +647,7 @@ test.describe('ClawX ACP inline timeline', () => {
         const timeline = page.getByTestId('acp-chat-timeline');
         await expect(timeline.getByText(NATIVE_MULTI_STAGE.first, { exact: true })).toHaveCount(1);
         await expect(timeline.getByText(NATIVE_MULTI_STAGE.second, { exact: true })).toHaveCount(1);
-        await expect(timeline.getByTestId('acp-user-message')).toHaveCount(1);
+        await expect(timeline.getByTestId('acp-user-message')).toHaveText([NATIVE_MULTI_STAGE.request]);
         if (await page.getByTestId('acp-tool-calls-group').isVisible()) await expandAcpToolCallsGroup(page);
         const tool = timeline.getByTestId('acp-tool-call-card');
         await expect(tool).toHaveCount(1);

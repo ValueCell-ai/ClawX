@@ -80,6 +80,7 @@ requiredRules:
   - assistant-workspace-identity
   - attachment-access-safety
   - backend-communication-boundary
+  - clawx-system-automations
   - comms-regression
   - docs-sync
   - e2e-parallel-isolation
@@ -184,6 +185,7 @@ requiredTests:
   - tests/e2e/computer-use.spec.ts
   - tests/e2e/cron-card-long-title.spec.ts
   - tests/e2e/cron-delivery-targets.spec.ts
+  - tests/e2e/cron-result-discovery.spec.ts
   - tests/e2e/cron-schedule.spec.ts
   - tests/e2e/cron-skill-picker.spec.ts
   - tests/e2e/developer-mode.spec.ts
@@ -214,6 +216,8 @@ acceptance:
   - Exercise keyboard and pointer input, light and dark themes, reduced motion, narrow windows and all four locales.
   - Keep Gateway state authoritative and use existing typed Host API clients. Main owns transport, credentials, configuration delivery and file authorization.
   - Preserve user data and pending edits on cancellation, failed writes, delayed responses and navigation. Opening a view alone never changes a model or grants access.
+  - Validate the replacement key against the saved model in the service edit flow. A rejected key must leave the stored account unchanged.
+  - Verify that native ACP replay includes the original prompt and both responses before testing settlement, session switching and reload in Electron.
   - Check localized documentation, run the selected profiles and build the renderer with pnpm run build:vite.
 docs:
   required: true

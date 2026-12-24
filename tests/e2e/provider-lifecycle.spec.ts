@@ -4,8 +4,8 @@ import { completeSetup, expect, test } from './fixtures/electron';
 const TEST_PROVIDER_ID = 'moonshot-e2e';
 const TEST_PROVIDER_LABEL = 'Moonshot E2E';
 
-async function seedTestProvider(page: Parameters<typeof completeSetup>[0]): Promise<void> {
-  await page.evaluate(async ({ providerId, providerLabel }) => {
+async function seedTestProvider(page: Parameters<typeof completeSetup>[0], apiKey?: string): Promise<void> {
+  await page.evaluate(async ({ providerId, providerLabel, apiKey }) => {
     const now = new Date().toISOString();
     await window.electron.ipcRenderer.invoke('provider:save', {
       id: providerId,
@@ -16,22 +16,59 @@ async function seedTestProvider(page: Parameters<typeof completeSetup>[0]): Prom
       enabled: true,
       createdAt: now,
       updatedAt: now,
-    });
-  }, { providerId: TEST_PROVIDER_ID, providerLabel: TEST_PROVIDER_LABEL });
+    }, apiKey);
+  }, { providerId: TEST_PROVIDER_ID, providerLabel: TEST_PROVIDER_LABEL, apiKey });
 }
 
 test.describe('ClawX provider lifecycle', () => {
-  test('renames a service without changing its identity or saved model', async ({ page }) => {
+  test('renames a service and validates its replacement key against the saved model', async ({ electronApp, page }) => {
     await completeSetup(page);
-    await seedTestProvider(page);
+    await seedTestProvider(page, 'sk-existing');
     await navigateToSection(page, 'models');
     const card = page.getByTestId(`provider-card-${TEST_PROVIDER_ID}`);
     await expect(card).toContainText(TEST_PROVIDER_LABEL);
+
+    // Keep reads and writes on the real isolated account. Stub only the online probe.
+    await electronApp.evaluate(({ ipcMain }, accountId) => {
+      type Request = {
+        id: string;
+        module: string;
+        action: string;
+        payload?: { accountId?: string; apiKey?: string; options?: { modelId?: string } };
+      };
+      const handlers = (ipcMain as unknown as {
+        _invokeHandlers: Map<string, (event: unknown, request: Request) => unknown>;
+      })._invokeHandlers;
+      const original = handlers.get('host:invoke')!;
+      ipcMain.removeHandler('host:invoke');
+      ipcMain.handle('host:invoke', (event, request: Request) => {
+        if (request.module !== 'providers' || request.action !== 'validateKey') return original(event, request);
+        const input = request.payload;
+        const matches = input?.accountId === accountId && input?.options?.modelId === 'kimi-k2.6';
+        const data = matches && input?.apiKey === 'sk-good'
+          ? { valid: true }
+          : { valid: false, error: matches ? 'Invalid API key' : 'Unexpected account or model' };
+        return { id: request.id, ok: true, data };
+      });
+    }, TEST_PROVIDER_ID);
+    const storedKey = () => page.evaluate(id => window.electron.ipcRenderer.invoke('provider:getApiKey', id), TEST_PROVIDER_ID);
     await page.getByTestId(`provider-edit-${TEST_PROVIDER_ID}`).click();
     const dialog = page.getByTestId(`provider-edit-dialog-${TEST_PROVIDER_ID}`);
+    await expect(dialog.getByTestId(`provider-edit-models-${TEST_PROVIDER_ID}`).getByRole('listitem')).toHaveText(['kimi-k2.6']);
+    const key = dialog.getByTestId(`provider-edit-key-input-${TEST_PROVIDER_ID}`);
+    const save = dialog.getByTestId(`provider-edit-save-${TEST_PROVIDER_ID}`);
     await dialog.getByLabel('Display Name', { exact: true }).fill('Research service');
-    await dialog.getByTestId(`provider-edit-save-${TEST_PROVIDER_ID}`).click();
+    await key.fill('sk-bad');
+    await save.click();
+    await expect(dialog.getByRole('alert')).toContainText('Invalid API key');
+    await expect(card).toContainText(TEST_PROVIDER_LABEL);
+    expect(await storedKey()).toBe('sk-existing');
+
+    await key.fill('sk-good');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await save.click();
     await expect(dialog).toHaveCount(0);
+    expect(await storedKey()).toBe('sk-good');
     await expect(card).toContainText('Research service');
     await expect(card.getByTestId(`provider-model-${TEST_PROVIDER_ID}`)).toHaveText('kimi-k2.6');
     await expect(page.getByTestId('providers-settings').getByText(TEST_PROVIDER_LABEL, { exact: true })).toHaveCount(0);
@@ -565,104 +602,6 @@ test.describe('ClawX provider lifecycle', () => {
     await page.getByTestId('add-provider-submit-button').click();
 
     await expect(page.getByTestId('provider-card-custom')).toContainText('LM Studio Local');
-  });
-
-  test('edit form validates the new API key inline before saving (single button)', async ({ electronApp, page }) => {
-    await completeSetup(page);
-
-    await electronApp.evaluate(async ({ app: _app }) => {
-      const { ipcMain } = process.mainModule!.require('electron') as typeof import('electron');
-
-      let provider = {
-        id: 'moonshot-edit',
-        vendorId: 'moonshot',
-        label: 'Moonshot Edit',
-        authMode: 'api_key',
-        baseUrl: 'https://api.moonshot.cn/v1',
-        model: 'kimi-k2.6',
-        enabled: true,
-        isDefault: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      let storedKey = 'sk-existing';
-      let keyInfo = [{ accountId: provider.id, hasKey: true, keyMasked: 'sk-***' }];
-      const originalHostInvoke = (ipcMain as unknown as {
-        _invokeHandlers?: Map<string, (event: unknown, request: unknown) => Promise<unknown>>;
-      })._invokeHandlers?.get('host:invoke');
-
-      const respond = (id: unknown, data: unknown) => ({
-        id: typeof id === 'string' ? id : undefined,
-        ok: true,
-        data,
-      });
-
-      ipcMain.removeHandler('host:invoke');
-      ipcMain.handle('host:invoke', async (event: unknown, request: {
-        id?: string;
-        module?: string;
-        action?: string;
-        payload?: Record<string, unknown>;
-      }) => {
-        if (request?.module !== 'providers') {
-          return originalHostInvoke?.(event, request) ?? respond(request?.id, undefined);
-        }
-
-        const body = request.payload ?? {};
-        if (request.action === 'accounts') return respond(request.id, [provider]);
-        if (request.action === 'accountKeyInfo') return respond(request.id, keyInfo);
-        if (request.action === 'vendors') return respond(request.id, []);
-        if (request.action === 'getDefaultAccount') return respond(request.id, { accountId: provider.id });
-        if (request.action === 'list') return respond(request.id, [provider]);
-
-        if (request.action === 'validateKey') {
-          if (body.apiKey === 'sk-good') {
-            const options = body.options as Record<string, unknown> | undefined;
-            if (options?.modelId !== 'kimi-k2.6') {
-              return respond(request.id, {
-                valid: false,
-                error: `unexpected validation model: ${String(options?.modelId)}`,
-              });
-            }
-            return respond(request.id, { valid: true });
-          }
-          return respond(request.id, { valid: false, error: 'Invalid API key' });
-        }
-
-        if (request.action === 'updateAccount') {
-          provider = {
-            ...provider,
-            ...(body.updates as Record<string, unknown> | undefined),
-            updatedAt: new Date().toISOString(),
-          };
-          if (body.apiKey) storedKey = String(body.apiKey);
-          keyInfo = [{ accountId: provider.id, hasKey: Boolean(storedKey), keyMasked: 'sk-***' }];
-          return respond(request.id, { success: true, account: provider });
-        }
-
-        return respond(request.id, {});
-      });
-    });
-
-    await navigateToSection(page, 'models');
-    await expect(page.getByTestId('providers-settings')).toBeVisible();
-    await expect(page.getByTestId('provider-card-moonshot-edit')).toBeVisible();
-
-    await page.getByTestId('provider-card-moonshot-edit').hover();
-    await page.getByTestId('provider-edit-moonshot-edit').click();
-
-    await expect(page.getByTestId('provider-edit-models-moonshot-edit').getByRole('listitem')).toHaveText(['kimi-k2.6']);
-    await expect(page.getByTestId('provider-edit-dialog-moonshot-edit').locator('input[id$="-model"]')).toHaveCount(0);
-
-    await page.getByTestId('provider-edit-key-input-moonshot-edit').fill('sk-bad');
-    await page.getByTestId('provider-edit-save-moonshot-edit').click();
-    await expect(page.getByTestId('provider-edit-validation-error-moonshot-edit')).toContainText('Invalid API key');
-
-    await page.getByTestId('provider-edit-key-input-moonshot-edit').fill('sk-good');
-    await expect(page.getByTestId('provider-edit-validation-error-moonshot-edit')).toHaveCount(0);
-    await page.getByTestId('provider-edit-save-moonshot-edit').click();
-
-    await expect(page.getByTestId('provider-edit-save-moonshot-edit')).toHaveCount(0);
   });
 
   test('shows Z.AI CN/Global options and Code Plan endpoint toggle', async ({ page }) => {

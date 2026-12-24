@@ -34,7 +34,7 @@ requiredRules:
 requiredTests:
   - tests/unit/openclaw-auth.test.ts
   - tests/unit/cron-schedule.test.ts
-  - tests/e2e/cron-system-jobs.spec.ts
+  - tests/e2e/cron-result-discovery.spec.ts
   - pnpm run comms:replay
   - pnpm run comms:compare
 acceptance:
