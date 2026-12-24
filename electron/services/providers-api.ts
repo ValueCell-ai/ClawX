@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron';
 import type { HostApiContract } from '@shared/host-api/contract';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
+import { normalizeModelIdForRuntimeProvider } from '../../shared/model-id';
 import type { GatewayManager } from '../gateway/manager';
 import type { ProviderConfig } from '../utils/secure-storage';
 import { browserOAuthManager, type BrowserOAuthProviderType } from '../utils/browser-oauth';
@@ -184,10 +185,11 @@ async function validateKey(payload: ProviderPayload<'validateKey'>): Promise<{ v
     const resolvedBaseUrl = options?.baseUrl || account?.baseUrl || legacyProvider?.baseUrl || registryBaseUrl;
     const resolvedProtocol = options?.apiProtocol || account?.apiProtocol || legacyProvider?.apiProtocol;
     const resolvedModelId = options?.modelId || account?.model || legacyProvider?.model;
+    const providerKey = getOpenClawProviderKey(providerType, account?.id ?? legacyProvider?.id ?? lookupId);
     return await validateApiKeyWithProvider(providerType, apiKey, {
       baseUrl: resolvedBaseUrl,
       apiProtocol: resolvedProtocol,
-      modelId: resolvedModelId,
+      modelId: normalizeModelIdForRuntimeProvider(resolvedModelId, providerKey) || undefined,
     });
   } catch (error) {
     return { valid: false, error: String(error) };

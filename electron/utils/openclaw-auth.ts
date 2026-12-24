@@ -29,7 +29,7 @@ import {
   isOAuthProviderType,
   isOpenClawOAuthPluginProviderKey,
 } from './provider-keys';
-import { applyProviderModelCompatibility, isAstraResponsesModel } from '../shared/providers/model-compat';
+import { applyProviderModelCompatibility, isGptModel } from '../shared/providers/model-compat';
 import { normalizePiAiModelCost, type PiAiModelCostRates } from '../shared/pi-ai-model-cost';
 import {
   mutateOpenClawConfig,
@@ -2060,6 +2060,23 @@ function mergeProviderModels(
   return merged;
 }
 
+// Older Astra rows also copied the provider API. A previous GPT route must
+// not mask a switch between API key and ChatGPT subscription transports.
+function clearGptRouteOnProtocolChange(
+  models: Record<string, unknown>[],
+  previousApi: unknown,
+  nextApi: string | undefined,
+): void {
+  if (!nextApi || nextApi === previousApi) return;
+  const previousRoute = previousApi === 'openai-completions' ? 'openai-responses' : previousApi;
+  if (previousRoute !== 'openai-responses' && previousRoute !== 'openai-chatgpt-responses') return;
+  for (const model of models) {
+    if (model?.api === previousRoute && typeof model.id === 'string' && isGptModel(model.id)) {
+      delete model.api;
+    }
+  }
+}
+
 function hasConfiguredReasoningEffort(params: Record<string, unknown>): boolean {
   const candidates = [params, params.extra_body, params.extraBody];
   return candidates.some((candidate) => (
@@ -2076,7 +2093,7 @@ function ensureCustomAstraCompletionsReasoningEffort(
 ): boolean {
   if (!provider.startsWith('custom-') || api !== 'openai-completions') return false;
 
-  const astraModelIds = modelIds.filter((modelId) => /astra/i.test(modelId) && !isAstraResponsesModel(modelId));
+  const astraModelIds = modelIds.filter((modelId) => /astra/i.test(modelId) && !isGptModel(modelId));
   if (astraModelIds.length === 0) return false;
 
   const agents = isPlainRecord(config.agents) ? config.agents : {};
@@ -2374,6 +2391,7 @@ function upsertOpenClawProviderEntry(
   const existingModels = options.mergeExistingModels && Array.isArray(existingProvider.models)
     ? (existingProvider.models as Array<Record<string, unknown>>)
     : [];
+  clearGptRouteOnProtocolChange(existingModels, existingProvider.api, options.api);
   const registryModels = options.includeRegistryModels
     ? ((getProviderConfig(provider)?.models ?? []).map((m) => ({ ...m })) as Array<Record<string, unknown>>)
     : [];
@@ -3339,6 +3357,7 @@ async function updateModelsJsonProviderEntriesForAgents(
     const existingModels = Array.isArray(existing.models)
       ? (existing.models as Array<Record<string, unknown>>)
       : [];
+    clearGptRouteOnProtocolChange(existingModels, existing.api, entry.api);
 
     const mergedModels = (entry.models ?? []).map((m) => {
       const prev = existingModels.find((e) => e.id === m.id);

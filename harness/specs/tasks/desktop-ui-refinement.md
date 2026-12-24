@@ -12,6 +12,7 @@ touchedAreas:
   - DESIGN.md
   - design-*.md
   - README*.md
+  - docs/*/architecture.md
   - docs/*/features.md
   - harness/reference/*.md
   - harness/specs/rules/*.md

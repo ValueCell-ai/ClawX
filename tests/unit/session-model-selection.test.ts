@@ -141,17 +141,31 @@ describe('bundled OpenClaw session model selection', () => {
     expect(profile.thinkingLevels.map(({ id }: { id: string }) => id)).toEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
   }, 30_000);
 
-  it('respects explicit Astra deployment capabilities and leaves other model IDs alone', () => {
+  it('routes GPT IDs independently of reasoning support and preserves explicit protocols', () => {
     const id = 'gpt-6.3-astra';
     const limited = { id, api: 'openai-chatgpt-responses', compat: { supportedReasoningEfforts: ['low', 'high'] } };
-    const unchanged = [
+    const routed = [
       { id, reasoning: false, compat: { supportsReasoningEffort: false } },
-      { id, api: 'anthropic-messages' },
       { id: 'gpt-6.3-astra-preview' },
+      { id: ' GPTnext ', api: 'openai-completions', reasoning: false },
+      { id: 'gpt-4o', name: 'Custom', input: ['text'] },
+      { id: 'gpt-5', reasoning: true, thinkingLevelMap: { high: 'high' } },
     ];
-    const entry = { api: 'openai-completions', models: structuredClone([limited, ...unchanged]) };
-    applyProviderModelCompatibility(entry, 'custom-enterpri');
-    expect(entry.models).toEqual([{ ...limited, reasoning: true }, ...unchanged]);
+    const unchanged = [
+      { id, api: 'anthropic-messages' },
+      { id: 'gpt-4o', api: 'openai-chatgpt-responses' },
+      { id: 'gpt-5', api: 'azure-openai-responses' },
+      { id: 'vendor/gpt-5', name: 'GPT-5' },
+      { id: 'my-gpt' },
+    ];
+    const entry = { api: 'openai-completions', models: structuredClone([limited, ...routed, ...unchanged]) };
+    applyProviderModelCompatibility(entry, 'custom-other');
+    expect(entry.api).toBe('openai-completions');
+    expect(entry.models).toEqual([
+      { ...limited, reasoning: true },
+      ...routed.map(model => ({ ...model, api: 'openai-responses' })),
+      ...unchanged,
+    ]);
   });
 
   it('projects the pinned runtime profiles for reasoning and non-reasoning models', async () => {

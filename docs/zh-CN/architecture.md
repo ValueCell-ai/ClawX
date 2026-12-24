@@ -121,7 +121,7 @@ ACP Chat 也可在 runtime 以可信结构化媒体投递图像生成结果时�
 | Z.AI | 国内站与国际站共用 `zai` 和 `ZAI_API_KEY`，只能选择其一。通用 API 和 Code Plan 分别使用 `/api/paas/v4` 与 `/api/coding/paas/v4`。默认 `glm-5.3-flash` 支持图片，`glm-5.3` 仅支持文本，两者的上下文上限均为百万级 |
 | DeepSeek | `deepseek` 使用 `DEEPSEEK_API_KEY`。默认 `deepseek-flash` 和旧别名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 按支持图片处理，`deepseek-v4-pro` 仍为纯文本 |
 | DeepSeek V4.1 Flash（含 `-1017`） | 支持此功能的服务每轮显式传递思考开关。关闭时清除推理强度和回放推理内容，普通开启档位映射为 `high`，`xhigh` 和 `max` 映射为 `max` |
-| OpenAI 兼容服务 | `gpt-6.2-astra` 和 `gpt-6.3-astra` 使用 Responses API，提供 `low` 到 `max` 的原生思考档位 |
+| OpenAI 兼容服务 | 即使默认协议为 Chat Completions，模型 ID 以 `gpt` 开头（不区分大小写）的聊天模型也使用 Responses API，服务端需支持 `/responses`。其他模型沿用原协议。`gpt-6.2-astra` 和 `gpt-6.3-astra` 提供 `low` 到 `max` 的原生思考档位 |
 | `qwen4-max` | 在支持思考强度的 OpenAI 兼容服务中，可选择关闭、低、高（默认）和特高。OpenClaw 的 Ultra 模式使用模型的最高档 `xhigh` |
 | Anthropic、Google、Moonshot | 预设分别为 `claude-opus-5`、`gemini-3.8-flash`、`kimi-k3`，支持图片输入 |
 | OpenRouter | `~deepseek/deepseek-flash-latest` 的 `~` 标识浮动别名，对应的固定版本为 `deepseek/deepseek-v4.1-flash` |

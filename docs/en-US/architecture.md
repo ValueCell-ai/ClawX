@@ -154,7 +154,7 @@ Gateway liveness is decided in Electron Main. WebSocket pong frames are useful t
 
 ### Model compatibility
 
-For configured OpenAI-compatible providers, ClawX uses the Responses API for `gpt-6.2-astra` and `gpt-6.3-astra` and offers thinking levels from low through max.
+On OpenAI-compatible providers, ClawX uses the Responses API for chat model IDs starting with `gpt` (case-insensitive), even when the provider defaults to Chat Completions. Your endpoint must support `/responses`. Other models keep their configured protocol. Both `gpt-6.2-astra` and `gpt-6.3-astra` offer thinking levels from low through max.
 
 On supported OpenAI-compatible routes, `qwen4-max` offers Off, Low, High (default) and Extra high. OpenClaw's Ultra mode uses the model's highest effort, `xhigh`.
 

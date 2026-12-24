@@ -575,6 +575,18 @@ describe('provider-runtime-sync config delivery', () => {
     expectNoGatewayLifecycleCalls(gateway);
   });
 
+  it('passes the bare GPT model ID to the agent catalog when selecting a custom default', async () => {
+    const id = 'custom-12345678';
+    mocks.getProvider.mockResolvedValue(createProvider({
+      id, type: 'custom', model: `${id}/gpt-5.5`, baseUrl: 'https://example.com/v1',
+    }));
+    await syncDefaultProviderToRuntime(id);
+    expect(mocks.updateAgentModelProvider).toHaveBeenCalledWith(id, expect.objectContaining({
+      api: 'openai-completions',
+      models: [expect.objectContaining({ id: 'gpt-5.5' })],
+    }));
+  });
+
   it('syncs Ollama as default provider with correct baseUrl and api protocol', async () => {
     const ollamaProvider = createProvider({
       id: 'ollamafd',

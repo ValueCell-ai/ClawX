@@ -154,7 +154,7 @@ Gatewayの存活判定はElectron Mainが行います。WebSocket pongは有用�
 
 ### モデルの互換性
 
-設定済みの OpenAI 互換プロバイダーでは、ClawX は `gpt-6.2-astra` と `gpt-6.3-astra` に Responses API を使用します。思考の強度は low から max まで選べます。
+OpenAI 互換プロバイダーの既定のプロトコルが Chat Completions でも、ClawX はモデル ID が `gpt` で始まるチャットモデルに Responses API を使用します。大文字と小文字は区別しません。接続先は `/responses` に対応している必要があります。他のモデルは設定済みのプロトコルを使います。`gpt-6.2-astra` と `gpt-6.3-astra` では、思考の強度を low から max まで選べます。
 
 この機能に対応する OpenAI 互換サービスでは、`qwen4-max` の思考の強度をオフ、低、高（既定）、非常に高いから選べます。OpenClaw の Ultra モードでは、このモデルの最高レベル `xhigh` を使用します。
 

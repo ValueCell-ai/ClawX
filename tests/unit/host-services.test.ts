@@ -646,6 +646,20 @@ describe('host services', () => {
     });
   });
 
+  it.each([
+    ['openai/gpt-5.5', 'gpt-5.5'],
+    ['openai-codex/gpt-5.5', 'gpt-5.5'],
+    ['vendor/gpt-5.5', 'vendor/gpt-5.5'],
+  ])('strips only the local provider prefix when validating %s', async (model, expected) => {
+    providerServiceMock.getAccount.mockResolvedValue({ id: 'account-1', vendorId: 'openai', model });
+    const { createProvidersApi } = await import('@electron/services/providers-api');
+    const api = createProvidersApi({ gatewayManager: {} as never, mainWindow: {} as never });
+    await api.validateKey({ accountId: 'account-1', apiKey: 'sk-test' });
+    expect(validateApiKeyWithProviderMock).toHaveBeenCalledWith('openai', 'sk-test', expect.objectContaining({
+      modelId: expected,
+    }));
+  });
+
   it('creates provider accounts and syncs runtime config through the typed providers service', async () => {
     const account = {
       id: 'custom-local',

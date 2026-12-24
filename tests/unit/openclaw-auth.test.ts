@@ -695,14 +695,19 @@ describe('sanitizeOpenClawConfig', () => {
     expect(result.agents).not.toHaveProperty('entries');
   });
 
-  it('migrates legacy custom Astra reasoning effort before Gateway launch', async () => {
+  it('routes existing GPT models on startup and removes only obsolete Astra defaults', async () => {
     await writeOpenClawJson({
       models: {
         providers: {
           'custom-example': {
             baseUrl: 'https://example.com/v1',
             api: 'openai-completions',
-            models: [{ id: 'gpt-6-astra', name: 'Astra' }],
+            models: [
+              { id: 'gpt-6-astra', name: 'Astra' },
+              { id: 'GPT-6.4-Astra', reasoning: false },
+              { id: 'gpt-5.5', api: 'openai-completions' },
+              { id: 'relay-astra' },
+            ],
           },
         },
       },
@@ -713,6 +718,9 @@ describe('sanitizeOpenClawConfig', () => {
               alias: 'astra',
               params: { extra_body: { reasoning_effort: 'none', keep: true } },
             },
+            'custom-example/GPT-6.4-Astra': { params: { extraBody: { reasoning_effort: 'low', keep: true } } },
+            'custom-example/gpt-5.5': { params: { extra_body: { reasoning_effort: 'low' } } },
+            'custom-example/relay-astra': { params: { extra_body: { reasoning_effort: 'none' } } },
           },
         },
       },
@@ -724,12 +732,23 @@ describe('sanitizeOpenClawConfig', () => {
     await sanitizeOpenClawConfig();
 
     const result = await readOpenClawJson();
+    expect(result).toHaveProperty(['models', 'providers', 'custom-example', 'models'], [
+      { id: 'gpt-6-astra', name: 'Astra', api: 'openai-responses' },
+      { id: 'GPT-6.4-Astra', reasoning: false, api: 'openai-responses' },
+      { id: 'gpt-5.5', api: 'openai-responses' },
+      { id: 'relay-astra' },
+    ]);
     const agents = result.agents as Record<string, Record<string, unknown>>;
     const configuredModels = agents.defaults.models as Record<string, Record<string, unknown>>;
     expect(configuredModels['custom-example/gpt-6-astra']).toEqual({
       alias: 'astra',
-      params: { extra_body: { reasoning_effort: 'low', keep: true } },
+      params: { extra_body: { keep: true } },
     });
+    expect(configuredModels['custom-example/GPT-6.4-Astra'].params).toEqual({ extraBody: { keep: true } });
+    expect(configuredModels['custom-example/gpt-5.5'].params).toEqual({ extra_body: { reasoning_effort: 'low' } });
+    expect(configuredModels['custom-example/relay-astra'].params).toEqual({ extra_body: { reasoning_effort: 'low' } });
+    await sanitizeOpenClawConfig();
+    expect(await readOpenClawJson()).toEqual(result);
     logSpy.mockRestore();
   });
 
@@ -1837,6 +1856,45 @@ describe('syncProviderConfigToOpenClaw', () => {
     expect(await readOpenClawJson()).toEqual({ fallbackOnly: true });
   });
 
+  it('lets GPT models inherit the subscription transport after switching protocols', async () => {
+    const provider = 'custom-example';
+    const id = 'gpt-5.5';
+    const baseUrl = 'https://example.com/v1';
+    const modelsPath = join(testHome, '.openclaw', 'agents', 'main', 'agent', 'models.json');
+    await writeOpenClawJson({ agents: { list: [{ id: 'main' }] } });
+    const { syncProviderConfigToOpenClaw, updateAgentModelProvider } = await import('@electron/utils/openclaw-auth');
+    for (const api of ['openai-completions', 'openai-chatgpt-responses']) {
+      await syncProviderConfigToOpenClaw(provider, id, { baseUrl, api });
+      await updateAgentModelProvider(provider, { baseUrl, api, models: [{ id, name: id }] });
+      const config = await readOpenClawJson();
+      const agent = JSON.parse(await readFile(modelsPath, 'utf8'));
+      for (const catalog of [config.models, agent]) {
+        const entry = catalog.providers[provider];
+        expect(entry.api).toBe(api);
+        expect(entry.models[0].api ?? entry.api).toBe(
+          api === 'openai-completions' ? 'openai-responses' : 'openai-chatgpt-responses',
+        );
+      }
+    }
+  });
+
+  it.each([
+    ['openai-responses', 'openai-chatgpt-responses'],
+    ['openai-chatgpt-responses', 'openai-responses'],
+  ])('replaces the old inherited Astra route when switching from %s to %s', async (previous, api) => {
+    const id = 'gpt-6.3-astra';
+    const baseUrl = 'https://example.com/v1';
+    await writeOpenClawJson({ models: { providers: { openai: {
+      baseUrl, api: previous, models: [{ id, api: previous }, { id: 'other', api: previous }],
+    } } } });
+    const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
+    await syncProviderConfigToOpenClaw('openai', id, { baseUrl, api });
+    const config = await readOpenClawJson();
+    const entry = (config.models as { providers: { openai: { api: string; models: { api?: string }[] } } }).providers.openai;
+    expect(entry.models[0].api ?? entry.api).toBe(api);
+    expect(entry.models[1].api).toBe(previous);
+  });
+
   it('preserves existing custom-provider model metadata during provider sync', async () => {
     await writeOpenClawJson({
       models: {
@@ -1972,11 +2030,15 @@ describe('syncProviderConfigToOpenClaw', () => {
     }
   }, 60_000);
 
-  it('defaults custom Astra completions runtime params to reasoning_effort low', async () => {
+  it('defaults only non-GPT Astra completions runtime params to reasoning_effort low', async () => {
     await writeOpenClawJson({ models: { providers: {} } });
 
     const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
     await syncProviderConfigToOpenClaw('custom-example', 'gpt-6-astra', {
+      baseUrl: 'https://example.com/v1',
+      api: 'openai-completions',
+    });
+    await syncProviderConfigToOpenClaw('custom-example', 'relay-astra', {
       baseUrl: 'https://example.com/v1',
       api: 'openai-completions',
     });
@@ -1985,18 +2047,19 @@ describe('syncProviderConfigToOpenClaw', () => {
     const agents = result.agents as Record<string, Record<string, unknown>>;
     const configuredModels = agents.defaults.models as Record<string, Record<string, unknown>>;
 
-    expect(configuredModels['custom-example/gpt-6-astra'].params).toEqual({
+    expect(configuredModels['custom-example/gpt-6-astra']).toBeUndefined();
+    expect(configuredModels['custom-example/relay-astra'].params).toEqual({
       extra_body: { reasoning_effort: 'low' },
     });
   });
 
-  it('migrates legacy Astra reasoning_effort none to low', async () => {
+  it('migrates legacy non-GPT Astra reasoning_effort none to low', async () => {
     await writeOpenClawJson({
       models: { providers: {} },
       agents: {
         defaults: {
           models: {
-            'custom-example/gpt-6-astra': {
+            'custom-example/relay-astra': {
               alias: 'astra',
               params: {
                 keepAtParams: true,
@@ -2009,7 +2072,7 @@ describe('syncProviderConfigToOpenClaw', () => {
     });
 
     const { syncProviderConfigToOpenClaw } = await import('@electron/utils/openclaw-auth');
-    await syncProviderConfigToOpenClaw('custom-example', 'gpt-6-astra', {
+    await syncProviderConfigToOpenClaw('custom-example', 'relay-astra', {
       baseUrl: 'https://example.com/v1',
       api: 'openai-completions',
     });
@@ -2018,7 +2081,7 @@ describe('syncProviderConfigToOpenClaw', () => {
     const agents = result.agents as Record<string, Record<string, unknown>>;
     const configuredModels = agents.defaults.models as Record<string, Record<string, unknown>>;
 
-    expect(configuredModels['custom-example/gpt-6-astra']).toEqual({
+    expect(configuredModels['custom-example/relay-astra']).toEqual({
       alias: 'astra',
       params: {
         keepAtParams: true,
@@ -3567,6 +3630,8 @@ describe('anthropic-messages maxTokens', () => {
     const result = JSON.parse(await readFile(modelsPath, 'utf8'));
     expect(result.providers['custom-example'].models.map((model: { input?: string[] }) => model.input))
       .toEqual([['text', 'image'], ['text'], ['text']]);
+    expect(result.providers['custom-example'].models.map((model: { api?: string }) => model.api))
+      .toEqual(['openai-responses', undefined, 'openai-responses']);
   });
 
   it('adds maxTokens to agent models.json for anthropic-messages providers', async () => {
