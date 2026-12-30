@@ -219,11 +219,25 @@ test.describe('ClawX main navigation without setup flow', () => {
     }
   });
 
-  test('refreshes native menu labels after switching language', async ({ launchElectronApp }) => {
+  test('refreshes application and tray menus after switching language', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 
     try {
       const page = await getStableWindow(app);
+      // E2E skips the OS tray icon. Capture the real Electron menu built for it.
+      const tray = await app.evaluateHandle(({ Menu }) => {
+        const state = { menu: null as Electron.Menu | null };
+        const build = Menu.buildFromTemplate;
+        Menu.buildFromTemplate = (template) => {
+          const menu = build.call(Menu, template);
+          if (menu.getMenuItemById('tray-show')) {
+            state.menu = menu;
+            Menu.buildFromTemplate = build;
+          }
+          return menu;
+        };
+        return state;
+      });
 
       await page.getByTestId('sidebar-nav-settings').click();
       await page.getByRole('button', { name: 'English' }).click();
@@ -234,6 +248,16 @@ test.describe('ClawX main navigation without setup flow', () => {
         file: '文件',
         newChat: '新对话',
       });
+      const actions = await tray.evaluate(({ menu }) => {
+        const quickActions = menu?.items.find(item => item.submenu);
+        return [quickActions?.label, ...quickActions?.submenu?.items.map(item => item.label) ?? []];
+      });
+      expect(actions).toEqual(['快捷操作', '打开聊天', '打开设置']);
+      await tray.evaluate(({ menu }) => {
+        const chat = menu?.items.find(item => item.submenu)?.submenu?.items[0];
+        chat?.click(undefined, undefined, undefined);
+      });
+      await expect(page.getByTestId('chat-page')).toBeVisible();
     } finally {
       await closeElectronApp(app);
     }

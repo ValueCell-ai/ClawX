@@ -8,6 +8,16 @@
     "unhide": "すべてを表示",
     "quit": "{{appName}} を終了"
   },
+  "tray": {
+    "tooltip": "{{appName}} - AI アシスタント",
+    "show": "{{appName}} を表示",
+    "gatewayStatus": "ゲートウェイの状態",
+    "running": "実行中",
+    "quickActions": "クイックアクション",
+    "openChat": "チャットを開く",
+    "openSettings": "設定を開く",
+    "checkForUpdates": "更新を確認..."
+  },
   "file": {
     "label": "ファイル",
     "newChat": "新しいチャット",

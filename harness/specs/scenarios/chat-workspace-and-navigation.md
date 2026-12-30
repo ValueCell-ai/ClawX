@@ -8,6 +8,7 @@ ownedPaths:
   - electron/services/sessions-api.ts
   - electron/main/index.ts
   - electron/main/menu.ts
+  - electron/main/tray.ts
   - electron/main/new-chat-shortcut.ts
   - electron/main/main-window-guard.ts
   - src/lib/workspace-context.ts
@@ -43,6 +44,8 @@ ownedPaths:
   - shared/host-api/contract.ts
   - electron/utils/store.ts
   - shared/i18n/locales/*/chat.json
+  - shared/i18n/locales/*/menu.json
+  - tests/unit/menu.test.ts
   - tests/unit/workspace-context.test.ts
   - tests/unit/session-title.test.ts
   - tests/unit/session-catalog.test.ts
@@ -84,6 +87,7 @@ requiredProfiles:
   - fast
 conditionalProfiles:
   e2e:
+    - native application or tray menu changes
     - workspace selection, binding, sidebar, browser, or question navigation changes
     - Markdown file-preview rendering or syntax highlighting changes
 requiredRules:
@@ -98,6 +102,10 @@ requiredRules:
   - electron-rendering-performance
   - docs-sync
 ---
+
+The system tray uses the same language as the application menu at startup and
+after a language change. Its quick actions still open Chat and Settings in
+the main window.
 
 File New Chat and CmdOrCtrl+N reuse the sidebar's session action in the existing
 main window. CmdOrCtrl+N input that bypasses macOS NSMenu is handled by Main's
