@@ -344,12 +344,28 @@ diff --git a/dist/infra/sqlite-readonly-location.worker.js b/dist/infra/sqlite-r
 index 60287df..3e67635 100644
 --- a/dist/infra/sqlite-readonly-location.worker.js
 +++ b/dist/infra/sqlite-readonly-location.worker.js
-@@ -14245,10 +14245,13 @@
+@@ -14245,10 +14245,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -358,7 +374,7 @@ index 60287df..3e67635 100644
  	let active = true;
  	let pending;
  	let retainedCleanup;
-@@ -19486,6 +19489,15 @@
+@@ -19486,6 +19505,15 @@
  	const owner = GatewayProcessNamespaceSchema.safeParse(value).data;
  	const ownerHost = owner?.host ?? options.ownerHost;
  	const foreignHost = ownerHost !== void 0 && ownerHost !== os.hostname();
@@ -374,7 +390,7 @@ index 60287df..3e67635 100644
  	if (value === void 0 && !foreignHost) return "same";
  	const current = readGatewayLockProcessNamespace();
  	if (owner && current) {
-@@ -20213,6 +20225,12 @@
+@@ -20213,6 +20241,12 @@
  function inspectStaleLockOwner(params) {
  	const payload = readLockFileOwnerPayload(params.payload);
  	if (!payload?.pid) return null;
@@ -484,12 +500,28 @@ index b3910e8..9f24684 100644
  	const observedStarttime = payload.starttime === void 0 ? null : (params.getProcessStartTime ?? getFileLockProcessStartTime)(payload.pid);
  	const identity = {
  		pid: payload.pid,
-@@ -69225,10 +69240,13 @@
+@@ -69225,10 +69240,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -535,12 +567,28 @@ diff --git a/dist/package-update-activation-recovery.mjs b/dist/package-update-a
 index 5b070bc..5a3520b 100644
 --- a/dist/package-update-activation-recovery.mjs
 +++ b/dist/package-update-activation-recovery.mjs
-@@ -69571,10 +69571,13 @@
+@@ -69571,10 +69571,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -549,7 +597,7 @@ index 5b070bc..5a3520b 100644
  	let active = true;
  	let pending;
  	let retainedCleanup;
-@@ -77494,6 +77497,15 @@
+@@ -77494,6 +77513,15 @@
  	const owner = GatewayProcessNamespaceSchema.safeParse(value).data;
  	const ownerHost = owner?.host ?? options.ownerHost;
  	const foreignHost = ownerHost !== void 0 && ownerHost !== os.hostname();
@@ -565,7 +613,7 @@ index 5b070bc..5a3520b 100644
  	if (value === void 0 && !foreignHost) return "same";
  	const current = readGatewayLockProcessNamespace();
  	if (owner && current) {
-@@ -78161,6 +78173,12 @@
+@@ -78161,6 +78189,12 @@
  function inspectStaleLockOwner(params) {
  	const payload = readLockFileOwnerPayload(params.payload);
  	if (!payload?.pid) return null;
@@ -649,12 +697,28 @@ index 319136e..2c82729 100644
  	const observedStarttime = payload.starttime === void 0 ? null : (params.getProcessStartTime ?? getFileLockProcessStartTime)(payload.pid);
  	const identity = {
  		pid: payload.pid,
-@@ -39718,10 +39733,13 @@
+@@ -39718,10 +39733,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -2731,7 +2795,7 @@ diff --git a/dist/zod-schema-BhFMUqIz.mjs b/dist/zod-schema-BhFMUqIz.mjs
 diff --git a/dist/sqlite-readonly-location-cleanup-Cck2PywQ.mjs b/dist/sqlite-readonly-location-cleanup-Cck2PywQ.mjs
 --- a/dist/sqlite-readonly-location-cleanup-Cck2PywQ.mjs
 +++ b/dist/sqlite-readonly-location-cleanup-Cck2PywQ.mjs
-@@ -352,11 +352,14 @@
+@@ -352,11 +352,30 @@
  function sealRetainedSnapshotTempDirectory(directory, options) {
  	const owner = snapshotDirectories.get(directory);
  	if (!owner?.releaseRetained) throw new SqliteSnapshotCleanupError("SQLite snapshot has no retained cleanup owner");
@@ -2740,6 +2804,22 @@ diff --git a/dist/sqlite-readonly-location-cleanup-Cck2PywQ.mjs b/dist/sqlite-re
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -2750,12 +2830,28 @@ diff --git a/dist/config-doctor/openclaw-state-db-cache-BBhRV-OR.js b/dist/confi
 index e35ef04..ef466e4 100644
 --- a/dist/config-doctor/openclaw-state-db-cache-BBhRV-OR.js
 +++ b/dist/config-doctor/openclaw-state-db-cache-BBhRV-OR.js
-@@ -4360,10 +4360,13 @@
+@@ -4360,10 +4360,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs$1.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs$1.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -2764,7 +2860,7 @@ index e35ef04..ef466e4 100644
  	let active = true;
  	let pending;
  	let retainedCleanup;
-@@ -7501,6 +7504,15 @@
+@@ -7501,6 +7520,15 @@
  	const owner = GatewayProcessNamespaceSchema.safeParse(value).data;
  	const ownerHost = owner?.host ?? options.ownerHost;
  	const foreignHost = ownerHost !== void 0 && ownerHost !== os.hostname();
@@ -2783,7 +2879,7 @@ index e35ef04..ef466e4 100644
 diff --git a/dist/native-hook-relay/sqlite-snapshot-staging-owner-DhKDO7I3.mjs b/dist/native-hook-relay/sqlite-snapshot-staging-owner-DhKDO7I3.mjs
 --- a/dist/native-hook-relay/sqlite-snapshot-staging-owner-DhKDO7I3.mjs
 +++ b/dist/native-hook-relay/sqlite-snapshot-staging-owner-DhKDO7I3.mjs
-@@ -1534,11 +1534,14 @@
+@@ -1534,11 +1534,30 @@
  function sealRetainedSnapshotTempDirectory(directory, options) {
  	const owner = snapshotDirectories.get(directory);
  	if (!owner?.releaseRetained) throw new SqliteSnapshotCleanupError("SQLite snapshot has no retained cleanup owner");
@@ -2792,6 +2888,22 @@ diff --git a/dist/native-hook-relay/sqlite-snapshot-staging-owner-DhKDO7I3.mjs b
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fsSync.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fsSync.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -2802,12 +2914,28 @@ diff --git a/dist/state-retention/openclaw-state-db-cache-R82_ufLk.js b/dist/sta
 index 9dd4936..508b981 100644
 --- a/dist/state-retention/openclaw-state-db-cache-R82_ufLk.js
 +++ b/dist/state-retention/openclaw-state-db-cache-R82_ufLk.js
-@@ -4887,10 +4887,13 @@
+@@ -4887,10 +4887,29 @@
  	if (options?.requireRequested && !owner.retirementStarted) throw new SqliteSnapshotCleanupError("SQLite snapshot is still owned; cleanup has not been requested");
  	assertSnapshotReadersRetired(owner);
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs$1.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs$1.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
@@ -2816,7 +2944,7 @@ index 9dd4936..508b981 100644
  	let active = true;
  	let pending;
  	let retainedCleanup;
-@@ -13304,6 +13307,15 @@
+@@ -13304,6 +13323,15 @@
  	const owner = GatewayProcessNamespaceSchema.safeParse(value).data;
  	const ownerHost = owner?.host ?? options.ownerHost;
  	const foreignHost = ownerHost !== void 0 && ownerHost !== os.hostname();
@@ -2835,7 +2963,7 @@ index 9dd4936..508b981 100644
 diff --git a/dist/state/openclaw-state-read-sqlite-snapshot-staging-owner-DazbInYM.mjs b/dist/state/openclaw-state-read-sqlite-snapshot-staging-owner-DazbInYM.mjs
 --- a/dist/state/openclaw-state-read-sqlite-snapshot-staging-owner-DazbInYM.mjs
 +++ b/dist/state/openclaw-state-read-sqlite-snapshot-staging-owner-DazbInYM.mjs
-@@ -1034,11 +1034,14 @@
+@@ -1034,11 +1034,30 @@
  function sealRetainedSnapshotTempDirectory(directory, options) {
  	const owner = snapshotDirectories.get(directory);
  	if (!owner?.releaseRetained) throw new SqliteSnapshotCleanupError("SQLite snapshot has no retained cleanup owner");
@@ -2844,6 +2972,22 @@ diff --git a/dist/state/openclaw-state-read-sqlite-snapshot-staging-owner-DazbIn
  	owner.retirementStarted = true;
 +	// ClawX: the host retains identity descriptors that a cleanup child cannot close.
 +	for (const location of owner.admissionLocations ?? []) retireSqliteDatabaseAdmissionForPath(location);
++	// ClawX: owner.sqlite is a separate host admission, including nested snapshot lock files.
++	const pendingOwnerDirs = [directory];
++	while (pendingOwnerDirs.length) {
++		const currentOwnerDir = pendingOwnerDirs.pop();
++		let ownerEntries = [];
++		try {
++			ownerEntries = fs.readdirSync(currentOwnerDir, { withFileTypes: true });
++		} catch {}
++		for (const ownerName of ["owner.sqlite", "owner.sqlite-journal", "owner.sqlite-wal", "owner.sqlite-shm"]) {
++			const ownerLocation = path.join(currentOwnerDir, ownerName);
++			if (fs.existsSync(ownerLocation)) retireSqliteDatabaseAdmissionForPath(ownerLocation);
++		}
++		for (const ownerEntry of ownerEntries) {
++			if (ownerEntry.isDirectory() && ownerEntry.name.startsWith("openclaw-sqlite-readonly-")) pendingOwnerDirs.push(path.join(currentOwnerDir, ownerEntry.name));
++		}
++	}
  }
  function adoptPreparedLocation(location, ownedRoot, requireCleanup = false, onCleanupFailure) {
  	const tempDir = ownedRoot ?? path.dirname(location);
