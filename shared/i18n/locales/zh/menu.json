@@ -8,6 +8,16 @@
     "unhide": "全部显示",
     "quit": "退出 {{appName}}"
   },
+  "tray": {
+    "tooltip": "{{appName}} - AI 助手",
+    "show": "显示 {{appName}}",
+    "gatewayStatus": "网关状态",
+    "running": "运行中",
+    "quickActions": "快捷操作",
+    "openChat": "打开聊天",
+    "openSettings": "打开设置",
+    "checkForUpdates": "检查更新..."
+  },
   "file": {
     "label": "文件",
     "newChat": "新对话",

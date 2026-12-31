@@ -6,6 +6,7 @@ import { Menu, app, shell, BrowserWindow } from 'electron';
 import { MENU_LABELS } from '@shared/i18n/resources';
 import { resolveSupportedLanguage, type LanguageCode } from '@shared/language';
 import { getSetting } from '../utils/store';
+import { updateTrayMenu } from './tray';
 
 function applyAppName(label: string): string {
   return label.replaceAll('{{appName}}', app.name);
@@ -38,7 +39,7 @@ export function openNewChat(): void {
 }
 
 /**
- * Create application menu
+ * Build both native menus from the same language selection.
  */
 export async function createMenu(language?: string, mainWindowProvider?: () => BrowserWindow | null): Promise<void> {
   if (mainWindowProvider) getMainWindow = mainWindowProvider;
@@ -242,4 +243,10 @@ export async function createMenu(language?: string, mainWindowProvider?: () => B
   
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
+  updateTrayMenu({
+    ...labels.tray,
+    show: applyAppName(labels.tray.show),
+    tooltip: applyAppName(labels.tray.tooltip),
+    quit: applyAppName(labels.app.quit),
+  }, getMainWindow);
 }

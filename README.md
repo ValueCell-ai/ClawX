@@ -138,7 +138,7 @@ When you launch ClawX for the first time, the **Setup Wizard** will guide you th
 3. **Skill Bundles** - Select pre-configured skills for common use cases
 4. **Verification** - Test your configuration before entering the main interface
 
-The wizard preselects your system language when it is supported, and falls back to English otherwise.
+The wizard preselects your system language when it is supported, and falls back to English otherwise. Changing the language in Settings immediately updates the application menu and the system tray menu.
 
 The Windows app starts the Gateway using a cache verified at build time. If the cache is missing or damaged, ClawX loads the original modules. Database checks and any required migrations still run. ClawX checks shell completions about 40 seconds after CLI setup. See [Windows Gateway startup](harness/reference/windows-gateway-startup.md).
 

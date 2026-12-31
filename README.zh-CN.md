@@ -139,6 +139,8 @@ Windows 稳定版在生成更新元数据前使用 SSL.com eSigner 签署应用�
 3. **技能包** – 选择适用于常见场景的预配置技能
 4. **验证** – 在进入主界面前测试你的配置
 
+向导默认选择系统语言。若系统语言暂不受支持，则使用英语。在设置中切换语言后，应用菜单和系统托盘菜单会立即更新。
+
 Windows 版使用构建时验证过的缓存启动 Gateway。缓存缺失或损坏时，ClawX 会自动读取原始模块。数据库检查和必要的迁移仍会照常执行。命令行工具初始化约 40 秒后，ClawX 会检查命令补全文件。详见 [Windows Gateway 启动说明](harness/reference/windows-gateway-startup.md)。
 
 ### 升级已有 OpenClaw 数据

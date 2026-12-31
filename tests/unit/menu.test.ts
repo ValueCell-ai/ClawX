@@ -18,13 +18,21 @@ const electronMock = vi.hoisted(() => {
   return {
     buildFromTemplate: vi.fn((template) => ({ template })),
     setApplicationMenu: vi.fn(),
+    tray: {
+      setContextMenu: vi.fn(),
+      setToolTip: vi.fn(),
+      on: vi.fn(),
+      destroy: vi.fn(),
+    },
     getFocusedWindow: vi.fn(() => window),
     window,
   };
 });
 
 vi.mock('electron', () => ({
-  app: { name: 'ClawX', getLocale: () => 'en' },
+  app: { name: 'ClawX', getLocale: () => 'en', getPreferredSystemLanguages: () => ['zh-CN'] },
+  Tray: vi.fn(function () { return electronMock.tray; }),
+  nativeImage: { createFromPath: () => ({ isEmpty: () => false, setTemplateImage: vi.fn() }) },
   BrowserWindow: {
     getFocusedWindow: electronMock.getFocusedWindow,
     getAllWindows: () => [electronMock.window],
@@ -36,8 +44,12 @@ vi.mock('electron', () => ({
   shell: { openExternal: vi.fn() },
 }));
 
-vi.mock('@electron/utils/store', () => ({
-  getSetting: vi.fn().mockResolvedValue('en'),
+// Exercise the real default-language selection with an empty profile.
+vi.mock('electron-store', () => ({
+  default: class {
+    constructor(private options: { defaults: Record<string, unknown> }) {}
+    get(key: string) { return this.options.defaults[key]; }
+  },
 }));
 
 describe('application menu', () => {
@@ -48,11 +60,42 @@ describe('application menu', () => {
     electronMock.getFocusedWindow.mockReturnValue(electronMock.window);
   });
 
+  function applicationTemplate(): Electron.MenuItemConstructorOptions[] {
+    return electronMock.setApplicationMenu.mock.lastCall?.[0].template;
+  }
+
   function newChatItem(): Electron.MenuItemConstructorOptions {
-    const template = electronMock.buildFromTemplate.mock.lastCall?.[0] as Electron.MenuItemConstructorOptions[];
-    return template.flatMap((item) => Array.isArray(item.submenu) ? item.submenu : [])
+    return applicationTemplate().flatMap((item) => Array.isArray(item.submenu) ? item.submenu : [])
       .find((item) => item.id === 'new-chat')!;
   }
+
+  it('uses the Chinese system default and refreshes the existing tray when the language changes', async () => {
+    const { createMenu } = await import('@electron/main/menu');
+    const { createTray, destroyTray } = await import('@electron/main/tray');
+    const { tray } = electronMock;
+    const items = (): Electron.MenuItemConstructorOptions[] => tray.setContextMenu.mock.lastCall?.[0].template;
+
+    await createMenu(undefined, () => electronMock.window as never);
+    createTray(electronMock.window as never);
+    try {
+      expect(newChatItem().label).toBe('新对话');
+      expect(tray.setToolTip).toHaveBeenLastCalledWith('ClawX - AI 助手');
+      expect(items().filter(item => item.type !== 'separator').map(item => item.label?.trim())).toEqual([
+        '显示 ClawX', '网关状态', '运行中', '快捷操作', '检查更新...', '退出 ClawX',
+      ]);
+      expect(items().find(item => item.submenu)?.submenu).toMatchObject([
+        { label: '打开聊天' }, { label: '打开设置' },
+      ]);
+
+      await createMenu('en-US');
+      expect(tray.setToolTip).toHaveBeenLastCalledWith('ClawX - AI Assistant');
+      expect(items()[0].label).toBe('Show ClawX');
+      expect(tray.setContextMenu).toHaveBeenCalledTimes(2);
+      expect(tray.on).toHaveBeenCalledTimes(2);
+    } finally {
+      destroyTray();
+    }
+  });
 
   it('claims CmdOrCtrl+N and sends New Chat only to main even when another window is focused', async () => {
     const { createMenu } = await import('@electron/main/menu');
@@ -102,8 +145,7 @@ describe('application menu', () => {
     const { createMenu } = await import('@electron/main/menu');
     await createMenu('en');
 
-    const template = electronMock.buildFromTemplate.mock.calls[0]?.[0] as Electron.MenuItemConstructorOptions[];
-    const reloadItems = template
+    const reloadItems = applicationTemplate()
       .flatMap((item) => Array.isArray(item.submenu) ? item.submenu : [])
       .filter((item) => item.id === 'reload' || item.id === 'force-reload');
 
