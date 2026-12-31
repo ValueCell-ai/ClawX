@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
 import { stripAcpWorkingDirectoryPrefix } from '@shared/chat/session-title';
 import { isOpenClawHeartbeatPollText } from '@shared/chat/openclaw-internal';
+import { getGeneratedChatAgentId } from '@shared/workspace';
 import type { RawMessage } from '@shared/chat/types';
 import type { SessionModelSelection, SessionTurnTimingCandidate, ThinkingProfile } from '@shared/host-api/contract';
 import { resolveOpenClawStateDir } from '../utils/paths';
-import { readSessionWorkspaces, removeSessionWorkspaces } from '../utils/session-workspaces';
+import { forgetSessionWorkspace, readSessionWorkspaces } from '../utils/session-workspaces';
 import { logger } from '../utils/logger';
 import {
   removeSessionEntry,
@@ -248,9 +249,17 @@ function readAcpRuntimeMetaCwd(db: SqliteDatabaseLike, sessionKey: string): stri
   }
 }
 
-async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string>> {
+async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string | null>> {
   const normalizedKeys = Array.from(new Set(sessionKeys.map((sessionKey) => sessionKey.trim()).filter(Boolean)));
-  const workspaceByKey = readSessionWorkspaces(normalizedKeys);
+  let workspaceByKey: Map<string, string | null>;
+  try {
+    workspaceByKey = readSessionWorkspaces(normalizedKeys);
+  } catch (error) {
+    // Null reserves an unreadable binding for retry, never a potentially stale
+    // replay cwd. Other keys still get their normal OpenClaw metadata.
+    logger.warn('[sessions:summaries] Failed to read workspace bindings', error);
+    workspaceByKey = new Map(normalizedKeys.filter(getGeneratedChatAgentId).map((key) => [key, null]));
+  }
   if (workspaceByKey.size === normalizedKeys.length) return workspaceByKey;
 
   const databasePath = join(resolveOpenClawStateDir(), 'state', 'openclaw.sqlite');
@@ -895,13 +904,7 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
     delete: async (payload) => {
       const sessionKey = getSessionKey(payload);
       const result = await deleteSession(sessionKey, ctx);
-      if (result.success) {
-        try {
-          removeSessionWorkspaces({ sessionKey });
-        } catch (error) {
-          logger.warn('[session:delete] Failed to remove workspace binding', { sessionKey, error });
-        }
-      }
+      if (result.success) forgetSessionWorkspace(sessionKey);
       return result;
     },
     rename: async (payload) => {
@@ -924,13 +927,11 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
       try {
         return {
           success: true,
-          summaries: await Promise.all(sessionKeys.map((sessionKey) => (
-            loadSessionSummary(
-              sessionKey,
-              workspaceByKey.get(sessionKey.trim()) ?? null,
-              sqliteTranscripts.read,
-            )
-          ))),
+          summaries: await Promise.all(sessionKeys.map(async (sessionKey) => {
+            const cwd = workspaceByKey.get(sessionKey.trim());
+            const summary = await loadSessionSummary(sessionKey, cwd ?? null, sqliteTranscripts.read);
+            return cwd === null ? { ...summary, workspaceLookupFailed: true } : summary;
+          })),
         };
       } finally {
         await sqliteTranscripts.close();

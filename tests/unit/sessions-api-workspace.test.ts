@@ -409,6 +409,64 @@ describe('sessions API workspace summaries', () => {
     });
   });
 
+  it('recovers from an interrupted first initialization without migrating historical rows', async () => {
+    const { bindSessionWorkspace, readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const legacy = 'agent:main:session-1700000000000';
+    const key = 'agent:main:session-1799999999999';
+    seedAcpReplayCwd(legacy, '/legacy');
+    writeFileSync(join(testOpenClawDir, 'state', 'clawx-session-workspaces.sqlite'), '');
+    const list = async () => (await createSessionsApi().summaries({ sessionKeys: [legacy, key] }))
+      .summaries?.map((entry) => entry.workspacePath);
+    expect(await list()).toEqual(['/legacy', null]);
+    expect(readSessionWorkspaces([key]).size).toBe(0);
+    bindSessionWorkspace(key, '/project');
+    expect(await list()).toEqual(['/legacy', '/project']);
+    expect(readSessionWorkspaces([legacy, key])).toEqual(new Map([[key, '/project']]));
+  });
+
+  it('keeps committed bindings and historical replay paths readable while a writer holds the database', async () => {
+    const { bindSessionWorkspace, readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const key = 'agent:main:session-1799999999999';
+    const legacy = 'agent:main:session-1700000000000';
+    bindSessionWorkspace(key, '/project');
+    seedAcpReplayCwd(legacy, '/original');
+    const db = new DatabaseSync(join(testOpenClawDir, 'state', 'clawx-session-workspaces.sqlite'));
+    try {
+      db.exec('BEGIN EXCLUSIVE; DELETE FROM session_workspaces');
+      expect(readSessionWorkspaces([key, legacy])).toEqual(new Map([[key, '/project']]));
+      const result = await createSessionsApi().summaries({ sessionKeys: [key, legacy] });
+      expect(result.summaries?.map((entry) => entry.workspacePath)).toEqual(['/project', '/original']);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('isolates a locked workspace store from unrelated summaries and retries after unlocking', async () => {
+    const { bindSessionWorkspace, readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const key = 'agent:main:session-1799999999999';
+    const other = 'agent:coder:main';
+    bindSessionWorkspace(key, '/project');
+    seedAcpReplayCwd(key, '/stale');
+    seedAcpCwd(other, '/coder');
+    seedTranscript(key, [{ role: 'user', content: 'Project title', timestamp: 10000 }]);
+    const list = async () => (await createSessionsApi().summaries({ sessionKeys: [key, other] })).summaries;
+    const db = new DatabaseSync(join(testOpenClawDir, 'state', 'clawx-session-workspaces.sqlite'));
+    try {
+      db.exec('PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE');
+      expect(() => readSessionWorkspaces([key])).toThrow(/locked/);
+      expect(await list()).toMatchObject([
+        { sessionKey: key, firstUserText: 'Project title', workspacePath: null, workspaceLookupFailed: true },
+        { sessionKey: other, workspacePath: '/coder' },
+      ]);
+    } finally {
+      db.close();
+    }
+    expect((await list())?.map((entry) => entry.workspacePath)).toEqual(['/project', '/coder']);
+  });
+
   it('keeps a first-send binding across conflicting, evicted and missing replay data in mixed lists', async () => {
     const { bindSessionWorkspace } = await import('@electron/utils/session-workspaces');
     const { createSessionsApi } = await import('@electron/services/sessions-api');
@@ -433,6 +491,44 @@ describe('sessions API workspace summaries', () => {
     expect(await list()).toEqual([project, '/legacy']);
     rmSync(stateDb);
     expect(await list()).toEqual([project, null]);
+  });
+
+  it('retries an external deletion if a concurrent writer prevented cleanup', async () => {
+    const { bindSessionWorkspace, handleWorkspaceSessionChange, readSessionWorkspaces } =
+      await import('@electron/utils/session-workspaces');
+    const key = 'agent:main:session-1799999999998';
+    const other = 'agent:main:session-1799999999997';
+    bindSessionWorkspace(key, '/deleted');
+    bindSessionWorkspace(other, '/unrelated');
+    const db = new DatabaseSync(join(testOpenClawDir, 'state', 'clawx-session-workspaces.sqlite'));
+    try {
+      db.exec('BEGIN EXCLUSIVE');
+      handleWorkspaceSessionChange({ reason: 'delete', sessionKey: key });
+      expect(readSessionWorkspaces([key, other])).toEqual(new Map([[other, '/unrelated']]));
+    } finally {
+      db.close();
+    }
+    expect(readSessionWorkspaces([key]).size).toBe(0);
+    bindSessionWorkspace(key, '/new');
+    expect(readSessionWorkspaces([key]).get(key)).toBe('/new');
+  });
+
+  it('forgets an externally deleted chat before a different conversation reuses the key', async () => {
+    const { bindSessionWorkspace, handleWorkspaceSessionChange, readSessionWorkspaces } =
+      await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const sessionKey = 'agent:main:session-1799999999999';
+    const other = 'agent:coder:session-1799999999999';
+    bindSessionWorkspace(sessionKey, '/old');
+    bindSessionWorkspace(other, '/keep');
+    handleWorkspaceSessionChange({ reason: 'delete' });
+    handleWorkspaceSessionChange({ reason: 'reset', sessionKey, sessionId: 'rotated' });
+    expect(readSessionWorkspaces([sessionKey]).get(sessionKey)).toBe('/old');
+    handleWorkspaceSessionChange({ reason: 'delete', sessionKey, sessionId: 'rotated' });
+    seedAcpReplayCwd(sessionKey, '/recreated');
+    const result = await createSessionsApi().summaries({ sessionKeys: [sessionKey, other] });
+    expect(result.summaries?.map((summary) => summary.workspacePath)).toEqual(['/recreated', '/keep']);
+    expect(readSessionWorkspaces([sessionKey]).size).toBe(0);
   });
 
   it('forgets only the successfully deleted conversation and ignores non-desktop keys', async () => {

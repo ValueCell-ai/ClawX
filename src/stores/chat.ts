@@ -412,12 +412,29 @@ function getRemovedSessionKeys(before: ChatSession[], after: ChatSession[]): Set
   return new Set(before.filter((session) => !remainingKeys.has(session.key)).map((session) => session.key));
 }
 
+type SummaryRequest = { session: ChatSession; version: string };
+
+function finishSummaryRequests(
+  requests: readonly SummaryRequest[],
+  summaries: SessionLabelSummary[] | null,
+): void {
+  const byKey = new Map(summaries?.map((summary) => [summary.sessionKey, summary]));
+  for (const { session, version } of requests) {
+    const summary = byKey.get(session.key);
+    const label = toAutomaticSessionLabel(summary?.firstUserText || '');
+    const failed = !summaries || summary?.workspaceLookupFailed;
+    finishSessionLabelHydration(session.key, version, failed ? 'error' : label ? 'labeled' : 'empty');
+  }
+}
+
 function applySessionLabelSummaries(
   set: ChatSet,
   summaries: SessionLabelSummary[],
-  requestVersions?: ReadonlyMap<string, string>,
+  requests: readonly SummaryRequest[],
+  source: 'list' | 'event' = 'list',
 ): void {
   if (summaries.length === 0) return;
+  const byKey = new Map(requests.map((request) => [request.session.key, request]));
   set((state) => {
     let nextLabels = state.sessionLabels;
     let nextActivity = state.sessionLastActivity;
@@ -426,16 +443,23 @@ function applySessionLabelSummaries(
     let changed = false;
 
     for (const summary of summaries) {
-      const session = nextSessions.find((entry) => entry.key === summary.sessionKey);
-      if (requestVersions) {
-        const requestVersion = requestVersions.get(summary.sessionKey);
-        if (
-          !requestVersion
-          || !session
-          || !isSessionLabelHydrationVersionCurrent(summary.sessionKey, requestVersion)
-          || getSessionLabelHydrationVersion(session, nextActivity) !== requestVersion
-        ) continue;
+      const request = byKey.get(summary.sessionKey);
+      const index = nextSessions.findIndex((entry) => entry.key === summary.sessionKey);
+      const session = nextSessions[index];
+      if (!request || !session || !isSessionLabelHydrationVersionCurrent(summary.sessionKey, request.version)) continue;
+
+      // Activity can advance during the one lookup for a new desktop row.
+      // Its cwd still applies to the same transcript, but stale labels and activity do not.
+      const current = getSessionLabelHydrationVersion(session, nextActivity) === request.version;
+      const workspacePath = typeof summary.workspacePath === 'string' ? summary.workspacePath.trim() : '';
+      const sameDesktopSession = !session.workspacePath && !session.createdLocally
+        && getGeneratedChatAgentId(session.key) && session.sessionId === request.session.sessionId;
+      if (workspacePath && workspacePath !== session.workspacePath && (current || sameDesktopSession)) {
+        if (nextSessions === state.sessions) nextSessions = [...state.sessions];
+        nextSessions[index] = { ...session, workspacePath };
+        changed = true;
       }
+      if (!current) continue;
 
       if (isHeartbeatOnlySummaryForSession(session, summary)) {
         nextSessions = nextSessions.filter((entry) => entry.key !== summary.sessionKey);
@@ -472,20 +496,11 @@ function applySessionLabelSummaries(
       }
 
       if (typeof summary.lastTimestamp === 'number' && Number.isFinite(summary.lastTimestamp)) {
-        if (nextActivity[summary.sessionKey] !== summary.lastTimestamp) {
+        const previous = nextActivity[summary.sessionKey];
+        if (source === 'event' && previous > summary.lastTimestamp) continue;
+        if (previous !== summary.lastTimestamp) {
           if (nextActivity === state.sessionLastActivity) nextActivity = { ...state.sessionLastActivity };
           nextActivity[summary.sessionKey] = summary.lastTimestamp;
-          changed = true;
-        }
-      }
-
-      const workspacePath = typeof summary.workspacePath === 'string' ? summary.workspacePath.trim() : '';
-      if (workspacePath) {
-        const sessionIndex = nextSessions.findIndex((entry) => entry.key === summary.sessionKey);
-        const existingSession = sessionIndex >= 0 ? nextSessions[sessionIndex] : undefined;
-        if (existingSession && existingSession.workspacePath !== workspacePath) {
-          if (nextSessions === state.sessions) nextSessions = [...state.sessions];
-          nextSessions[sessionIndex] = { ...existingSession, workspacePath };
           changed = true;
         }
       }
@@ -522,7 +537,17 @@ async function fetchChatSessionsList(): Promise<Record<string, unknown>> {
   });
 }
 
-async function hydrateBackgroundSummaries(set: ChatSet, state: ChatState, sessions: ChatSession[]): Promise<void> {
+function needsEventWorkspaceLookup(session: ChatSession, previous?: ChatSession): boolean {
+  return !session.workspacePath && !session.createdLocally && !!getGeneratedChatAgentId(session.key)
+    && (!previous || session.sessionId !== previous.sessionId);
+}
+
+async function hydrateBackgroundSummaries(
+  set: ChatSet,
+  state: ChatState,
+  sessions: ChatSession[],
+  source: 'list' | 'event' = 'list',
+): Promise<void> {
   let pending = sessions.flatMap((session) => {
     const candidate = getSessionLabelHydrationCandidate(
       session,
@@ -530,23 +555,20 @@ async function hydrateBackgroundSummaries(set: ChatSet, state: ChatState, sessio
       state.sessionLastActivity,
       { includeWorkspacePath: true },
     );
-    return candidate && beginSessionLabelHydration(session.key, candidate.version) ? [candidate] : [];
+    return candidate && beginSessionLabelHydration(session.key, candidate.version)
+      ? [{ session, version: candidate.version }] : [];
   });
   for (let attempt = 0; pending.length > 0; attempt += 1) {
     try {
-      const summaries = await fetchSessionLabelSummaries(pending.map(({ sessionKey }) => sessionKey));
-      applySessionLabelSummaries(set, summaries, new Map(pending.map(({ sessionKey, version }) => [sessionKey, version])));
-      const byKey = new Map(summaries.map((summary) => [summary.sessionKey, summary]));
-      for (const { sessionKey, version } of pending) {
-        const label = toAutomaticSessionLabel(byKey.get(sessionKey)?.firstUserText || '');
-        finishSessionLabelHydration(sessionKey, version, label ? 'labeled' : 'empty');
-      }
+      const summaries = await fetchSessionLabelSummaries(pending.map(({ session }) => session.key));
+      applySessionLabelSummaries(set, summaries, pending, source);
+      finishSummaryRequests(pending, summaries);
       return;
     } catch (error) {
-      for (const { sessionKey, version } of pending) abandonSessionLabelHydration(sessionKey, version);
+      for (const { session, version } of pending) abandonSessionLabelHydration(session.key, version);
       if (!isGatewayStartupError(error) || attempt >= LABEL_FETCH_RETRY_DELAYS_MS.length) return;
       await delay(LABEL_FETCH_RETRY_DELAYS_MS[attempt]!);
-      pending = pending.filter(({ sessionKey, version }) => beginSessionLabelHydration(sessionKey, version));
+      pending = pending.filter(({ session, version }) => beginSessionLabelHydration(session.key, version));
     }
   }
 }
@@ -1001,33 +1023,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
               });
               applySessionBackendLabels(set, sessionsWithCurrent);
               if (awaitedSummaries) {
-                applySessionLabelSummaries(
-                  set,
-                  awaitedSummaries,
-                  new Map(awaitedHydrations.map(
-                    ({ session, version }) => [session.key, version],
-                  )),
-                );
+                applySessionLabelSummaries(set, awaitedSummaries, awaitedHydrations);
               }
-              for (const { session, version } of awaitedHydrations) {
-                const summary = awaitedSummaries?.find(
-                  (entry) => entry.sessionKey === session.key,
-                );
-                const labelText = toAutomaticSessionLabel(summary?.firstUserText || '');
-                finishSessionLabelHydration(
-                  session.key,
-                  version,
-                  awaitedHydrationFailed ? 'error' : labelText ? 'labeled' : 'empty',
-                );
-              }
+              finishSummaryRequests(awaitedHydrations, awaitedSummaries);
 
-              if (!awaitedHydrationFailed) void hydrateBackgroundSummaries(set, get(), sessionsWithCurrent);
+              // The awaited batch already included every candidate. Retry faults on the next refresh.
+              if (!awaitedHydrationFailed && !awaitedSummaries?.some((summary) => summary.workspaceLookupFailed)) {
+                void hydrateBackgroundSummaries(set, get(), sessionsWithCurrent);
+              }
             }
           }
         } catch (error) {
           console.warn('Failed to load sessions:', error);
           if (generation === sessionCatalogGeneration) {
             let reducedSessions = get().sessions;
+            const sessionsBeforeEvents = new Map(reducedSessions.map((session) => [session.key, session]));
             const applicableEvents = context.events.filter((event) => !isDeletedAgentSessionEvent(event));
             const uncertainty = getSessionEventUncertainty(applicableEvents);
             const toOrderableAttentionRows = (rows: ChatSession[]): ChatSession[] => (
@@ -1108,7 +1118,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 };
               });
               applySessionBackendLabels(set, get().sessions);
-              void hydrateBackgroundSummaries(set, get(), reducedSessions);
+              const inserted = reducedSessions.filter((session) => needsEventWorkspaceLookup(
+                session,
+                removedSessionKeys.has(session.key) ? undefined : sessionsBeforeEvents.get(session.key),
+              ));
+              if (inserted.length) void hydrateBackgroundSummaries(set, get(), inserted, 'event');
             }
             needsFollowUp = true;
           }
@@ -1223,9 +1237,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
       applySessionBackendLabels(set, get().sessions);
-      if (affectedRow && !affectedRow.workspacePath && !affectedRow.createdLocally
-        && !result.requiresReload && getGeneratedChatAgentId(affectedRow.key)) {
-        void hydrateBackgroundSummaries(set, get(), [affectedRow]);
+      if (affectedRow && !result.requiresReload && needsEventWorkspaceLookup(
+        affectedRow, sessionsBeforeEvent.find((session) => session.key === eventKey),
+      )) {
+        void hydrateBackgroundSummaries(set, get(), [affectedRow], 'event');
       }
     }
     if (result.requiresReload) requestForcedReload();

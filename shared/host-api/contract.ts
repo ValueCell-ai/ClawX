@@ -803,6 +803,8 @@ export type SessionLabelSummary = {
   firstUserText: string | null;
   lastTimestamp: number | null;
   workspacePath: string | null;
+  /** Retry this key on refresh. Other summaries in the same batch remain valid. */
+  workspaceLookupFailed?: boolean;
   heartbeatOnly?: boolean;
 };
 export type SessionSummariesResult = HostSuccess & {

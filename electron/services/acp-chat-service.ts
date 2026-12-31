@@ -36,7 +36,7 @@ import { recordAcpTrace } from './acp-trace';
 import { describeAcpError } from './acp-error';
 import { AcpSessionAccessRegistry, type AcpSessionAccessContext } from './acp-session-access-registry';
 import { expandPath } from '../utils/paths';
-import { bindSessionWorkspace, readSessionWorkspaces } from '../utils/session-workspaces';
+import { bindSessionWorkspace, readSessionWorkspaces, recordSessionCreation } from '../utils/session-workspaces';
 import { getSetting } from '../utils/store';
 import {
   ACP_ACCEPTED_PROMPT_RECOVERY_GRACE_MS,
@@ -131,6 +131,19 @@ function cancelledPermissionResponse(): RequestPermissionResponse {
 
 function isValidSessionKey(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('agent:') && value.length > 'agent:'.length;
+}
+
+// Windows realpath reflects a case-only rename. Compare file identities too,
+// since Windows supports case-sensitive directories and junctions.
+async function isSameWindowsDirectory(bound: string, current: string): Promise<boolean> {
+  if (process.platform !== 'win32' || bound.toLowerCase() !== current.toLowerCase()) return false;
+  const { lstat } = await import('node:fs/promises');
+  const [original, candidate] = await Promise.all([
+    lstat(bound, { bigint: true }),
+    lstat(current, { bigint: true }),
+  ]);
+  return original.isDirectory() && candidate.isDirectory()
+    && original.ino !== 0n && original.ino === candidate.ino && original.dev === candidate.dev;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -444,7 +457,8 @@ export class AcpChatService {
       // Reject stale Renderer fallbacks before either ACP operation can run.
       const boundCwd = readSessionWorkspaces([payload.sessionKey]).get(payload.sessionKey)
         ?? (payload.createIfMissing ? undefined : this.pendingWorkspaceBindings.get(payload.sessionKey));
-      if (boundCwd && boundCwd !== preparedAccessGrant.executionCwd) {
+      if (boundCwd && boundCwd !== preparedAccessGrant.executionCwd
+        && !(await isSameWindowsDirectory(boundCwd, preparedAccessGrant.executionCwd))) {
         throw new Error('ACP session is already bound to a different workspace');
       }
 
@@ -563,7 +577,8 @@ export class AcpChatService {
       }
       // A prepared draft may still be abandoned or change folders. Commit only
       // on its first send, before the bridge can accept any user content.
-      if (this.pendingWorkspaceBindings.has(payload.sessionKey)) {
+      const firstSend = this.pendingWorkspaceBindings.has(payload.sessionKey);
+      if (firstSend) {
         bindSessionWorkspace(payload.sessionKey, accessGrant.executionCwd);
         this.pendingWorkspaceBindings.delete(payload.sessionKey);
       }
@@ -590,6 +605,14 @@ export class AcpChatService {
         // so the Gateway can classify and fold command replies into chat final.
         _meta: { sessionKey: payload.sessionKey, prefixCwd: !isSlashCommand, messageId },
       });
+      if (firstSend) {
+        try {
+          recordSessionCreation(payload.sessionKey, accessGrant.executionCwd);
+        } catch (error) {
+          // The prompt has already succeeded. Never ask the user to resend it.
+          logger.warn('[acp-chat] Failed to record session creation time', error);
+        }
+      }
       this.trace('session/prompt:success', {
         sessionKey: payload.sessionKey,
         generation,

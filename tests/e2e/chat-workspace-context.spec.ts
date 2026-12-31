@@ -104,7 +104,7 @@ type WorkspaceMockOptions = {
   sessionSummaryFirstUserText?: string | null;
   sessionKey?: string;
   sessionRowWorkspacePath?: string;
-  sessionSummaryWorkspacePath?: string;
+  sessionSummaryWorkspacePath?: string | null;
 };
 
 async function installWorkspaceMocks(app: ElectronApplication, options: WorkspaceMockOptions = {}) {
@@ -120,7 +120,7 @@ async function installWorkspaceMocks(app: ElectronApplication, options: Workspac
     ...inheritedRecentWorkspacePaths.filter((path) => path !== GLOBAL_WORKSPACE),
   ].slice(0, 10);
   const sessionKey = options.sessionKey ?? SESSION_KEY;
-  const summaryWorkspacePath = options.sessionSummaryWorkspacePath ?? SESSION_WORKSPACE;
+  const { sessionSummaryWorkspacePath: summaryWorkspacePath = SESSION_WORKSPACE } = options;
   const settingsSnapshot = {
     language: 'en',
     setupComplete: true,
@@ -291,6 +291,46 @@ async function setCreatedSessionListed(app: ElectronApplication, listed: boolean
 }
 
 test.describe('ClawX chat workspace context', () => {
+  test('keeps an active legacy chat first without re-reading its transcript on status updates', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      const key = 'agent:main:session-1780000000000';
+      const other = 'agent:main:session-1780000000001';
+      await installWorkspaceMocks(app, { sessionKey: key, sessionLabel: 'Legacy chat', sessionSummaryWorkspacePath: null });
+      const page = await getStableWindow(app);
+      try {
+        await page.reload();
+      } catch (error) {
+        if (!String(error).includes('ERR_FILE_NOT_FOUND')) throw error;
+      }
+      const group = page.getByTestId(workspaceSessionGroupTestId(DEFAULT_WORKSPACE));
+      await expect(group.getByTestId(`sidebar-session-${key}`)).toBeVisible({ timeout: 30_000 });
+      const reads = async () => (await getRecordedHostInvocations(app)).filter((call) => (
+        call.module === 'sessions' && call.action === 'summaries'
+        && Array.isArray(call.payload?.sessionKeys) && call.payload.sessionKeys.includes(key)
+      )).length;
+      await expect.poll(reads).toBeGreaterThan(0);
+      const before = await reads();
+      const update = (session: Record<string, unknown>) => app.evaluate(({ BrowserWindow }, row) => {
+        for (const win of BrowserWindow.getAllWindows()) {
+          win.webContents.send('gateway:notification', {
+            method: 'sessions.changed', params: { ts: Date.now(), sessionKey: row.key, session: row },
+          });
+        }
+      }, session);
+      const now = Date.now();
+      const first = group.getByTestId(/^sidebar-session-agent:main:session-/).first();
+      await update({ key: other, label: 'Other chat', updatedAt: now + 1000, workspacePath: DEFAULT_WORKSPACE });
+      await expect(first).toHaveAttribute('data-testid', `sidebar-session-${other}`);
+      await update({ key, updatedAt: now + 2000, status: 'running' });
+      await update({ key, updatedAt: now + 3000, status: 'done' });
+      await expect(first).toHaveAttribute('data-testid', `sidebar-session-${key}`);
+      expect(await reads()).toBe(before);
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
   test('reopens a new project chat in its original workspace after reload and a temporary catalog omission', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
     try {
