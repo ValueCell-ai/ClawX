@@ -314,6 +314,14 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
           maxTokens: 131072,
         },
         {
+          id: 'MiniMax-M4',
+          name: 'MiniMax M4',
+          reasoning: true,
+          input: ['text', 'image'],
+          contextWindow: 1000000,
+          maxTokens: 262144,
+        },
+        {
           id: 'MiniMax-M2.7',
           name: 'MiniMax M2.7',
           reasoning: false,
@@ -356,6 +364,14 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
           contextWindow: 524288,
           maxTokens: 131072,
+        },
+        {
+          id: 'MiniMax-M4',
+          name: 'MiniMax M4',
+          reasoning: true,
+          input: ['text', 'image'],
+          contextWindow: 1000000,
+          maxTokens: 262144,
         },
         {
           id: 'MiniMax-M2.7',
