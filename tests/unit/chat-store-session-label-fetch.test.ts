@@ -97,6 +97,191 @@ describe('chat store session label summary hydration', () => {
     vi.useRealTimers();
   });
 
+  it.each(['list', 'event'] as const)('restores the workspace immediately when an omitted row returns by %s', async (source) => {
+    const main = { key: 'agent:main:main', workspacePath: '/main' };
+    const row = { key: 'agent:main:session-1790000000001', sessionId: 'original', label: 'Project', updatedAt: 1000 };
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    const workspace = () => useChatStore.getState().sessions.find((entry) => entry.key === row.key)?.workspacePath;
+    hostApiFetchMock.mockResolvedValue({
+      success: true,
+      summaries: [{ sessionKey: row.key, workspacePath: '/project' }],
+    });
+    gatewayRpcMock
+      .mockResolvedValueOnce({ ts: 1, sessions: [main, row] })
+      .mockResolvedValueOnce({ ts: 2, sessions: [main] })
+      .mockResolvedValueOnce({ ts: 3, sessions: [main, row] })
+      .mockResolvedValueOnce({ ts: 5, sessions: [main, { ...row, workspacePath: '/main' }] });
+    await chat.loadSessions({ force: true });
+    expect(workspace()).toBe('/project');
+    await chat.loadSessions({ force: true });
+    expect(useChatStore.getState().sessions).toEqual([main]);
+    if (source === 'list') await chat.loadSessions({ force: true });
+    else chat.handleSessionsChanged({ ts: 3, session: row });
+    expect(workspace()).toBe('/project');
+    chat.handleSessionsChanged({ ts: 4, session: { key: row.key, workspacePath: null } });
+    expect(workspace()).toBe('/project');
+    if (source === 'list') await chat.loadSessions({ force: true });
+    else chat.handleSessionsChanged({ ts: 5, session: { ...row, workspacePath: '/main' } });
+    expect(workspace()).toBe('/project');
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks the same version when a pending summary arrived while its row was omitted', async () => {
+    const main = { key: 'agent:main:main', workspacePath: '/main' };
+    const row = { key: 'agent:main:session-1790000000001', label: 'Project', updatedAt: 1000 };
+    const first = deferred<Record<string, unknown>>();
+    hostApiFetchMock.mockReturnValueOnce(first.promise).mockResolvedValueOnce({
+      success: true, summaries: [{ sessionKey: row.key, workspacePath: '/project' }],
+    });
+    gatewayRpcMock.mockResolvedValueOnce({ ts: 1, sessions: [main, row] })
+      .mockResolvedValueOnce({ ts: 2, sessions: [main] });
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    await chat.loadSessions({ force: true });
+    await chat.loadSessions({ force: true });
+    first.resolve({ success: true, summaries: [{ sessionKey: row.key, workspacePath: '/stale' }] });
+    await vi.advanceTimersByTimeAsync(0);
+    chat.handleSessionsChanged({ ts: 3, session: row });
+    await vi.waitFor(() => expect(useChatStore.getState().sessions).toContainEqual(
+      expect.objectContaining({ key: row.key, workspacePath: '/project' }),
+    ));
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('hydrates a previously unseen event row and discards its binding on replacement or deletion', async () => {
+    const main = { key: 'agent:main:main', workspacePath: '/main' };
+    const row = { key: 'agent:main:session-1790000000001', sessionId: 'first', label: 'Project', updatedAt: 1000 };
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    const workspace = () => useChatStore.getState().sessions.find((entry) => entry.key === row.key)?.workspacePath;
+    for (const workspacePath of ['/project', '/replacement', '/recreated']) {
+      hostApiFetchMock.mockResolvedValueOnce({ success: true, summaries: [{ sessionKey: row.key, workspacePath }] });
+    }
+    gatewayRpcMock.mockResolvedValue({ ts: 4, sessions: [main] });
+    useChatStore.setState({ sessions: [main] });
+    chat.handleSessionsChanged({ ts: 1, session: row });
+    await vi.waitFor(() => expect(workspace()).toBe('/project'));
+    const replacement = { ...row, sessionId: 'second' };
+    chat.handleSessionsChanged({ ts: 2, session: replacement });
+    expect(workspace()).toBeUndefined();
+    await vi.waitFor(() => expect(workspace()).toBe('/replacement'));
+    await chat.loadSessions({ force: true });
+    chat.handleSessionsChanged({ ts: 5, sessionKey: row.key, reason: 'delete' });
+    chat.handleSessionsChanged({ ts: 6, session: replacement });
+    expect(workspace()).toBeUndefined();
+    await vi.waitFor(() => expect(workspace()).toBe('/recreated'));
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not rescan historical conversations or move activity backwards on routine updates', async () => {
+    const row = { key: 'agent:main:session-1790000000001', sessionId: 'older', label: 'Legacy', updatedAt: 1_790_000_000_001 };
+    const { useChatStore } = await import('@/stores/chat');
+    useChatStore.setState({ currentSessionKey: row.key });
+    gatewayRpcMock.mockResolvedValue({ ts: 1, sessions: [row] });
+    hostApiFetchMock.mockResolvedValue({
+      success: true,
+      summaries: [{ sessionKey: row.key, lastTimestamp: row.updatedAt, workspacePath: null }],
+    });
+    const chat = useChatStore.getState();
+    await chat.loadSessions({ force: true });
+    for (let i = 1; i <= 3; i++) {
+      chat.handleSessionsChanged({ ts: 1 + i, session: { ...row, updatedAt: row.updatedAt + i } });
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().sessionLastActivity[row.key]).toBe(row.updatedAt + 3);
+  });
+
+  it.each([true, false])('keeps a single event lookup without applying an older timestamp (updated while pending=%s)', async (updated) => {
+    const row = { key: 'agent:main:session-1790000000001', sessionId: 'original', updatedAt: 1_790_000_000_001 };
+    const pending = deferred<Record<string, unknown>>();
+    hostApiFetchMock.mockReturnValueOnce(pending.promise);
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    chat.handleSessionsChanged({ ts: 1, session: row });
+    if (updated) chat.handleSessionsChanged({ ts: 2, session: { ...row, updatedAt: row.updatedAt + 1 } });
+    pending.resolve({
+      success: true,
+      summaries: [{ sessionKey: row.key, lastTimestamp: row.updatedAt - 1, workspacePath: '/project' }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().sessions).toContainEqual(expect.objectContaining({ key: row.key, workspacePath: '/project' }));
+    expect(useChatStore.getState().sessionLastActivity[row.key]).toBe(updated ? row.updatedAt + 1 : row.updatedAt);
+  });
+
+  it('discards a delayed workspace result when a new transcript replaces the same event key', async () => {
+    const row = { key: 'agent:main:session-1790000000001', sessionId: 'original', updatedAt: 1_790_000_000_001 };
+    const pending = deferred<Record<string, unknown>>();
+    hostApiFetchMock.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({
+      success: true, summaries: [{ sessionKey: row.key, workspacePath: null }],
+    });
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    chat.handleSessionsChanged({ ts: 1, session: row });
+    chat.handleSessionsChanged({ ts: 2, session: { ...row, sessionId: 'replacement' } });
+    pending.resolve({ success: true, summaries: [{ sessionKey: row.key, workspacePath: '/stale' }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+    const replacement = useChatStore.getState().sessions.find((entry) => entry.key === row.key);
+    expect(replacement?.sessionId).toBe('replacement');
+    expect(replacement?.workspacePath).toBeUndefined();
+  });
+
+  it.each([true, false])('retries only the failed workspace in a partial batch on refresh (selected=%s)', async (selected) => {
+    const main = { key: 'agent:main:main', workspacePath: '/main' };
+    const row = { key: 'agent:main:session-1790000000001', label: 'Project', updatedAt: 1000 };
+    const other = { key: 'agent:coder:main', label: 'Other', updatedAt: 900 };
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    useChatStore.setState({ currentSessionKey: selected ? row.key : main.key });
+    gatewayRpcMock.mockResolvedValue({ ts: 1, sessions: [main, row, other] });
+    hostApiFetchMock.mockResolvedValueOnce({
+      success: true,
+      summaries: [
+        { sessionKey: row.key, workspacePath: null, workspaceLookupFailed: true },
+        { sessionKey: other.key, workspacePath: '/coder' },
+      ],
+    }).mockResolvedValueOnce({
+      success: true, summaries: [{ sessionKey: row.key, workspacePath: '/project' }],
+    });
+    await chat.loadSessions({ force: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().sessions).toContainEqual(expect.objectContaining({ key: other.key, workspacePath: '/coder' }));
+    await chat.loadSessions({ force: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostApiFetchMock).toHaveBeenLastCalledWith('/api/sessions/summaries', {
+      method: 'POST', body: JSON.stringify({ sessionKeys: [row.key] }),
+    });
+    expect(useChatStore.getState().sessions).toContainEqual(expect.objectContaining({ key: row.key, workspacePath: '/project' }));
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])('retries failed workspace lookups on refresh while caching genuine misses (selected=%s)', async (selected) => {
+    const main = { key: 'agent:main:main', workspacePath: '/main' };
+    const row = { key: 'agent:main:session-1790000000001', label: 'Project', updatedAt: 1000 };
+    const legacy = { key: 'agent:main:session-legacy', label: 'Legacy', updatedAt: 900 };
+    const { useChatStore } = await import('@/stores/chat');
+    const chat = useChatStore.getState();
+    useChatStore.setState({ currentSessionKey: selected ? row.key : main.key });
+    gatewayRpcMock.mockResolvedValue({ ts: 1, sessions: [main, row, legacy] });
+    hostApiFetchMock.mockRejectedValueOnce(new Error('Temporarily unavailable')).mockResolvedValueOnce({
+      success: true,
+      summaries: [
+        { sessionKey: row.key, workspacePath: '/project' },
+        { sessionKey: legacy.key, workspacePath: null },
+      ],
+    });
+    await chat.loadSessions({ force: true });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(1);
+    await chat.loadSessions({ force: true });
+    expect(useChatStore.getState().sessions).toContainEqual(expect.objectContaining({ key: row.key, workspacePath: '/project' }));
+    await chat.loadSessions({ force: true });
+    expect(hostApiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('restores a newly created session and its first-prompt title after catalog reconciliation removes the placeholder', async () => {
     const sessionKey = 'agent:main:session-raced';
     const { useChatStore } = await import('@/stores/chat');

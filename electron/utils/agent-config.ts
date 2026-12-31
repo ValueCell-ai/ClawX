@@ -5,6 +5,7 @@ import { mutateOpenClawConfig } from '../gateway/config-delivery';
 import { deleteAgentChannelAccounts, listConfiguredChannelsFromConfig, readOpenClawConfig } from './channel-config';
 import type { OpenClawConfig } from './channel-config';
 import { expandPath, getOpenClawConfigDir } from './paths';
+import { removeSessionWorkspaces } from './session-workspaces';
 import * as logger from './logger';
 import { toUiChannelType } from './channel-alias';
 import { ensureClawXIdentityFile } from './openclaw-workspace';
@@ -1032,6 +1033,11 @@ export async function deleteAgentConfig(agentId: string): Promise<{ snapshot: Ag
     result = { snapshot: await buildSnapshotFromConfig(config), removedEntry };
   });
   await removeAgentRuntimeDirectory(agentId);
+  try {
+    removeSessionWorkspaces({ agentId });
+  } catch (error) {
+    logger.warn('Failed to remove agent session workspaces', { agentId, error });
+  }
   // The caller removes the workspace only after the coordinator commit above.
   logger.info('Deleted agent config entry', { agentId });
   return result!;

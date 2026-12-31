@@ -5,6 +5,7 @@ import {
   getRecordedHostInvocations,
   getStableWindow,
   installIpcMocks,
+  type RecordedHostInvocation,
   test,
 } from './fixtures/electron';
 
@@ -103,7 +104,7 @@ type WorkspaceMockOptions = {
   sessionSummaryFirstUserText?: string | null;
   sessionKey?: string;
   sessionRowWorkspacePath?: string;
-  sessionSummaryWorkspacePath?: string;
+  sessionSummaryWorkspacePath?: string | null;
 };
 
 async function installWorkspaceMocks(app: ElectronApplication, options: WorkspaceMockOptions = {}) {
@@ -119,7 +120,7 @@ async function installWorkspaceMocks(app: ElectronApplication, options: Workspac
     ...inheritedRecentWorkspacePaths.filter((path) => path !== GLOBAL_WORKSPACE),
   ].slice(0, 10);
   const sessionKey = options.sessionKey ?? SESSION_KEY;
-  const summaryWorkspacePath = options.sessionSummaryWorkspacePath ?? SESSION_WORKSPACE;
+  const { sessionSummaryWorkspacePath: summaryWorkspacePath = SESSION_WORKSPACE } = options;
   const settingsSnapshot = {
     language: 'en',
     setupComplete: true,
@@ -228,7 +229,166 @@ async function installWorkspaceMocks(app: ElectronApplication, options: Workspac
   await installWorkspaceTreeMock(app);
 }
 
+type WorkspaceCatalogFixture = {
+  __e2eHostInvocations: RecordedHostInvocation[];
+  __createdSession?: { key: string; updatedAt: number };
+  __createdSessionListed: boolean;
+};
+
+async function installWorkspaceCreationMock(app: ElectronApplication) {
+  await app.evaluate(({ ipcMain }, { mainKey, defaultWorkspace }) => {
+    type Request = RecordedHostInvocation & { id: string };
+    type Handler = (event: unknown, request: Request) => Promise<unknown>;
+    const original = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get('host:invoke')!;
+    const globals = globalThis as unknown as WorkspaceCatalogFixture;
+    globals.__createdSessionListed = true;
+    const main = { key: mainKey, label: 'Main chat', workspacePath: defaultWorkspace, updatedAt: Date.now() };
+    let workspacePath: string | undefined;
+    let generation = 1;
+    ipcMain.removeHandler('host:invoke');
+    ipcMain.handle('host:invoke', (event, request: Request) => {
+      const { id, module, action, payload } = request;
+      if (module === 'chat' && (action === 'loadAcpSession' || action === 'sendAcpPrompt')) {
+        globals.__e2eHostInvocations.push({ module, action, payload });
+        if (action === 'loadAcpSession') {
+          generation += 1;
+          if (payload?.createIfMissing === true && payload.sessionKey !== mainKey) workspacePath = String(payload.cwd);
+        } else if (workspacePath && !globals.__createdSession) {
+          globals.__createdSession = { key: String(payload?.sessionKey), updatedAt: Date.now() };
+        }
+        return { id, ok: true, data: { success: true, generation } };
+      }
+      // The Gateway returns the same row without a workspace. Main's summary keeps the binding.
+      const created = globals.__createdSession;
+      if (created && module === 'gateway' && action === 'rpc' && payload?.method === 'sessions.list') {
+        const sessions = globals.__createdSessionListed ? [main, created] : [main];
+        return { id, ok: true, data: { ts: Date.now(), sessions } };
+      }
+      if (created && module === 'sessions' && action === 'summaries'
+        && Array.isArray(payload?.sessionKeys) && payload.sessionKeys.includes(created.key)) {
+        const summaries = [{ sessionKey: created.key, workspacePath, firstUserText: 'Project chat', lastTimestamp: created.updatedAt }];
+        return { id, ok: true, data: { success: true, summaries } };
+      }
+      return original(event, request);
+    });
+  }, { mainKey: DEFAULT_SESSION_KEY, defaultWorkspace: DEFAULT_WORKSPACE });
+}
+
+async function setCreatedSessionListed(app: ElectronApplication, listed: boolean) {
+  await app.evaluate(({ BrowserWindow }, visible) => {
+    const globals = globalThis as unknown as WorkspaceCatalogFixture;
+    const session = globals.__createdSession;
+    if (!session) throw new Error('No project chat created');
+    globals.__createdSessionListed = visible;
+    // An unversioned change requests a fresh list. A subsequent row event restores the same key.
+    const params = visible
+      ? { sessionKey: session.key, ts: Date.now(), session }
+      : { sessionKey: session.key };
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('gateway:notification', { method: 'sessions.changed', params });
+    }
+  }, listed);
+}
+
 test.describe('ClawX chat workspace context', () => {
+  test('keeps an active legacy chat first without re-reading its transcript on status updates', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      const key = 'agent:main:session-1780000000000';
+      const other = 'agent:main:session-1780000000001';
+      await installWorkspaceMocks(app, { sessionKey: key, sessionLabel: 'Legacy chat', sessionSummaryWorkspacePath: null });
+      const page = await getStableWindow(app);
+      try {
+        await page.reload();
+      } catch (error) {
+        if (!String(error).includes('ERR_FILE_NOT_FOUND')) throw error;
+      }
+      const group = page.getByTestId(workspaceSessionGroupTestId(DEFAULT_WORKSPACE));
+      await expect(group.getByTestId(`sidebar-session-${key}`)).toBeVisible({ timeout: 30_000 });
+      const reads = async () => (await getRecordedHostInvocations(app)).filter((call) => (
+        call.module === 'sessions' && call.action === 'summaries'
+        && Array.isArray(call.payload?.sessionKeys) && call.payload.sessionKeys.includes(key)
+      )).length;
+      await expect.poll(reads).toBeGreaterThan(0);
+      const before = await reads();
+      const update = (session: Record<string, unknown>) => app.evaluate(({ BrowserWindow }, row) => {
+        for (const win of BrowserWindow.getAllWindows()) {
+          win.webContents.send('gateway:notification', {
+            method: 'sessions.changed', params: { ts: Date.now(), sessionKey: row.key, session: row },
+          });
+        }
+      }, session);
+      const now = Date.now();
+      const first = group.getByTestId(/^sidebar-session-agent:main:session-/).first();
+      await update({ key: other, label: 'Other chat', updatedAt: now + 1000, workspacePath: DEFAULT_WORKSPACE });
+      await expect(first).toHaveAttribute('data-testid', `sidebar-session-${other}`);
+      await update({ key, updatedAt: now + 2000, status: 'running' });
+      await update({ key, updatedAt: now + 3000, status: 'done' });
+      await expect(first).toHaveAttribute('data-testid', `sidebar-session-${key}`);
+      expect(await reads()).toBe(before);
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
+  test('reopens a new project chat in its original workspace after reload and a temporary catalog omission', async ({ launchElectronApp }) => {
+    const app = await launchElectronApp({ skipSetup: true });
+    try {
+      await installWorkspaceMocks(app, {
+        sessionKey: DEFAULT_SESSION_KEY,
+        sessionLabel: 'Main chat',
+        sessionSummaryWorkspacePath: DEFAULT_WORKSPACE,
+        recentWorkspacePaths: [SESSION_WORKSPACE, DEFAULT_WORKSPACE],
+      });
+      await installWorkspaceCreationMock(app);
+      const page = await getStableWindow(app);
+      const reload = async () => {
+        try {
+          await page.reload();
+        } catch (error) {
+          if (!String(error).includes('ERR_FILE_NOT_FOUND')) throw error;
+        }
+        await expect(page.getByTestId(`sidebar-session-${DEFAULT_SESSION_KEY}`)).toHaveAttribute('aria-current', 'page', { timeout: 30_000 });
+      };
+      await reload();
+      await page.getByTestId('sidebar-new-chat').click();
+      const selector = page.getByTestId('chat-workspace-selector');
+      await expect(selector).not.toHaveAttribute('aria-disabled', 'true');
+      await selector.click();
+      await page.getByTestId(`chat-workspace-option-${encodeURIComponent(SESSION_WORKSPACE)}`).click();
+      await expect(selector).toHaveAttribute('title', SESSION_WORKSPACE);
+      await page.getByTestId('chat-composer-input').fill('Project chat');
+      await page.getByTestId('chat-composer-send').click();
+      const projectGroup = page.getByTestId(workspaceSessionGroupTestId(SESSION_WORKSPACE));
+      await expect(projectGroup.getByText('Project chat')).toBeVisible();
+      const creation = (await getRecordedHostInvocations(app)).find((entry) => (
+        entry.action === 'loadAcpSession' && entry.payload?.createIfMissing === true && entry.payload.sessionKey !== DEFAULT_SESSION_KEY
+      ));
+      expect(creation?.payload).toMatchObject({ workspaceRoot: SESSION_WORKSPACE, cwd: SESSION_WORKSPACE });
+      const key = String(creation?.payload?.sessionKey);
+      await expect.poll(async () => (await getRecordedHostInvocations(app))
+        .find((entry) => entry.action === 'sendAcpPrompt' && entry.payload?.sessionKey === key)?.payload)
+        .toMatchObject({ message: 'Project chat', cwd: SESSION_WORKSPACE });
+      const rowId = `sidebar-session-${key}`;
+      await reload();
+      await expect(projectGroup.getByTestId(rowId)).toBeVisible();
+      await setCreatedSessionListed(app, false);
+      await expect(page.getByTestId(rowId)).toHaveCount(0);
+      await setCreatedSessionListed(app, true);
+      await expect(projectGroup.getByTestId(rowId)).toBeVisible();
+      await expect(page.getByTestId(workspaceSessionGroupTestId(DEFAULT_WORKSPACE)).getByTestId(rowId)).toHaveCount(0);
+      const beforeOpen = (await getRecordedHostInvocations(app)).length;
+      await projectGroup.getByTestId(rowId).click();
+      await expect(selector).toHaveAttribute('title', SESSION_WORKSPACE);
+      await expect(selector).toHaveAttribute('aria-disabled', 'true');
+      await expect.poll(async () => (await getRecordedHostInvocations(app)).slice(beforeOpen)
+        .find((entry) => entry.action === 'loadAcpSession' && entry.payload?.sessionKey === key)?.payload)
+        .toEqual({ sessionKey: key, workspaceRoot: SESSION_WORKSPACE, cwd: SESSION_WORKSPACE });
+    } finally {
+      await closeElectronApp(app);
+    }
+  });
+
   test('keeps the canonical default session out of a stale Agent workspace', async ({ launchElectronApp }) => {
     const app = await launchElectronApp({ skipSetup: true });
 

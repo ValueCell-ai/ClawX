@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
 import { stripAcpWorkingDirectoryPrefix } from '@shared/chat/session-title';
 import { isOpenClawHeartbeatPollText } from '@shared/chat/openclaw-internal';
+import { getGeneratedChatAgentId } from '@shared/workspace';
 import type { RawMessage } from '@shared/chat/types';
 import type { SessionModelSelection, SessionTurnTimingCandidate, ThinkingProfile } from '@shared/host-api/contract';
 import { resolveOpenClawStateDir } from '../utils/paths';
+import { forgetSessionWorkspace, readSessionWorkspaces } from '../utils/session-workspaces';
 import { logger } from '../utils/logger';
 import {
   removeSessionEntry,
@@ -247,10 +249,18 @@ function readAcpRuntimeMetaCwd(db: SqliteDatabaseLike, sessionKey: string): stri
   }
 }
 
-async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string>> {
+async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string | null>> {
   const normalizedKeys = Array.from(new Set(sessionKeys.map((sessionKey) => sessionKey.trim()).filter(Boolean)));
-  const workspaceByKey = new Map<string, string>();
-  if (normalizedKeys.length === 0) return workspaceByKey;
+  let workspaceByKey: Map<string, string | null>;
+  try {
+    workspaceByKey = readSessionWorkspaces(normalizedKeys);
+  } catch (error) {
+    // Null reserves an unreadable binding for retry, never a potentially stale
+    // replay cwd. Other keys still get their normal OpenClaw metadata.
+    logger.warn('[sessions:summaries] Failed to read workspace bindings', error);
+    workspaceByKey = new Map(normalizedKeys.filter(getGeneratedChatAgentId).map((key) => [key, null]));
+  }
+  if (workspaceByKey.size === normalizedKeys.length) return workspaceByKey;
 
   const databasePath = join(resolveOpenClawStateDir(), 'state', 'openclaw.sqlite');
   try {
@@ -260,6 +270,7 @@ async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<st
     const db = new DatabaseSync(databasePath, { readOnly: true });
     try {
       for (const sessionKey of normalizedKeys) {
+        if (workspaceByKey.has(sessionKey)) continue;
         const cwd = readAcpReplayCwd(db, sessionKey) ?? readAcpRuntimeMetaCwd(db, sessionKey);
         if (cwd) workspaceByKey.set(sessionKey, cwd);
       }
@@ -268,7 +279,7 @@ async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<st
       db.close();
     }
   } catch {
-    return new Map();
+    return workspaceByKey;
   }
 }
 
@@ -890,7 +901,12 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
       );
       return { ...selection, thinking: readThinkingProfile(result.resolved, result.entry.thinkingLevel) };
     },
-    delete: async (payload) => deleteSession(getSessionKey(payload), ctx),
+    delete: async (payload) => {
+      const sessionKey = getSessionKey(payload);
+      const result = await deleteSession(sessionKey, ctx);
+      if (result.success) forgetSessionWorkspace(sessionKey);
+      return result;
+    },
     rename: async (payload) => {
       const body = isRecord(payload) ? payload as SessionPayload : {};
       const sessionKey = getSessionKey(payload);
@@ -911,13 +927,11 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
       try {
         return {
           success: true,
-          summaries: await Promise.all(sessionKeys.map((sessionKey) => (
-            loadSessionSummary(
-              sessionKey,
-              workspaceByKey.get(sessionKey.trim()) ?? null,
-              sqliteTranscripts.read,
-            )
-          ))),
+          summaries: await Promise.all(sessionKeys.map(async (sessionKey) => {
+            const cwd = workspaceByKey.get(sessionKey.trim());
+            const summary = await loadSessionSummary(sessionKey, cwd ?? null, sqliteTranscripts.read);
+            return cwd === null ? { ...summary, workspaceLookupFailed: true } : summary;
+          })),
         };
       } finally {
         await sqliteTranscripts.close();

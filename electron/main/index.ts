@@ -16,6 +16,7 @@ import { registerMainWindowGuard } from './main-window-guard';
 
 import { appUpdater, registerUpdateHandlers } from './updater';
 import { logger } from '../utils/logger';
+import { handleWorkspaceSessionChange } from '../utils/session-workspaces';
 import { warmupNetworkOptimization } from '../utils/uv-env';
 import { initTelemetry } from '../utils/telemetry';
 
@@ -510,6 +511,7 @@ async function initialize(): Promise<void> {
   });
 
   gatewayManager.on('notification', (notification) => {
+    if (notification.method === 'sessions.changed') handleWorkspaceSessionChange(notification.params);
     sendMainWindowEvent('gateway:notification', notification);
   });
 

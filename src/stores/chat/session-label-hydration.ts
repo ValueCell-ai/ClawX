@@ -54,7 +54,9 @@ export function getSessionLabelHydrationVersion(
   const incarnation = sessionLabelHydrationIncarnation.get(session.key) ?? 0;
   const activityVersion = session.updatedAt ?? sessionLastActivity[session.key] ?? 'none';
   const backendLabel = normalizeLabelValue(session.label) ?? normalizeLabelValue(session.derivedTitle) ?? '';
-  return `${incarnation}|${activityVersion}|${backendLabel}`;
+  // A replacement transcript can have the same key, title and timestamp.
+  const identity = session.sessionId ? `${session.sessionId}|` : '';
+  return `${incarnation}|${identity}${activityVersion}|${backendLabel}`;
 }
 
 export function isSessionLabelHydrationVersionCurrent(sessionKey: string, version: string): boolean {
@@ -128,6 +130,8 @@ export function finishSessionLabelHydration(
 ): void {
   if (sessionLabelHydrationInFlight.get(sessionKey) !== version) return;
   sessionLabelHydrationInFlight.delete(sessionKey);
+  // Only cache successful lookups, including legitimate historical rows without a cwd.
+  if (outcome === 'error') return;
   sessionLabelHydrationHandled.set(sessionKey, { version, outcome });
 }
 
