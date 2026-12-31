@@ -1,4 +1,5 @@
 import { create, type StoreApi } from 'zustand';
+import { getGeneratedChatAgentId } from '@shared/workspace';
 import { hostApi, type SessionLabelSummary } from '@/lib/host-api';
 import {
   isAcpWorkingDirectoryTruncatedTitle,
@@ -15,6 +16,7 @@ import { pickStartupSessionFallback } from './chat/session-selection';
 import {
   applyGatewaySessionsChanged,
   normalizeGatewaySessionRow,
+  restoreSessionWorkspace,
   type GatewaySessionsChangedPayload,
 } from './chat/session-catalog';
 import {
@@ -66,6 +68,14 @@ let localSessionCatalogRevision = 0;
 const pendingCatalogConfirmationSessionKeys = new Set<string>();
 const localDraftSessionKeys = new Set<string>();
 const deletedAgentSessionIds = new Set<string>();
+// A bounded sessions.list page can omit a live conversation. Retain only its
+// workspace, never an extra catalog row or a persistent Renderer binding.
+const omittedWorkspaces = new Map<string, Pick<ChatSession, 'sessionId' | 'workspacePath'>>();
+
+function clearSessionMetadata(sessionKey: string): void {
+  omittedWorkspaces.delete(sessionKey);
+  clearSessionLabelHydrationTracking(sessionKey);
+}
 
 const SESSION_LOAD_MIN_INTERVAL_MS = 1_200;
 
@@ -273,6 +283,7 @@ function omitRecordKeys<T>(entries: Record<string, T>, keys: Set<string>): Recor
 async function fetchSessionLabelSummaries(sessionKeys: string[]): Promise<SessionLabelSummary[]> {
   if (sessionKeys.length === 0) return [];
   const response = await hostApi.sessions.summaries({ sessionKeys });
+  if (response?.success === false) throw new Error(response.error || 'Failed to read session summaries');
   return Array.isArray(response?.summaries) ? response.summaries : [];
 }
 
@@ -511,6 +522,35 @@ async function fetchChatSessionsList(): Promise<Record<string, unknown>> {
   });
 }
 
+async function hydrateBackgroundSummaries(set: ChatSet, state: ChatState, sessions: ChatSession[]): Promise<void> {
+  let pending = sessions.flatMap((session) => {
+    const candidate = getSessionLabelHydrationCandidate(
+      session,
+      state.sessionLabels,
+      state.sessionLastActivity,
+      { includeWorkspacePath: true },
+    );
+    return candidate && beginSessionLabelHydration(session.key, candidate.version) ? [candidate] : [];
+  });
+  for (let attempt = 0; pending.length > 0; attempt += 1) {
+    try {
+      const summaries = await fetchSessionLabelSummaries(pending.map(({ sessionKey }) => sessionKey));
+      applySessionLabelSummaries(set, summaries, new Map(pending.map(({ sessionKey, version }) => [sessionKey, version])));
+      const byKey = new Map(summaries.map((summary) => [summary.sessionKey, summary]));
+      for (const { sessionKey, version } of pending) {
+        const label = toAutomaticSessionLabel(byKey.get(sessionKey)?.firstUserText || '');
+        finishSessionLabelHydration(sessionKey, version, label ? 'labeled' : 'empty');
+      }
+      return;
+    } catch (error) {
+      for (const { sessionKey, version } of pending) abandonSessionLabelHydration(sessionKey, version);
+      if (!isGatewayStartupError(error) || attempt >= LABEL_FETCH_RETRY_DELAYS_MS.length) return;
+      await delay(LABEL_FETCH_RETRY_DELAYS_MS[attempt]!);
+      pending = pending.filter(({ sessionKey, version }) => beginSessionLabelHydration(sessionKey, version));
+    }
+  }
+}
+
 export const useChatStore = create<ChatState>((set, get) => ({
   sessions: [],
   currentSessionKey: DEFAULT_SESSION_KEY,
@@ -608,15 +648,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
             );
             const mergedSessions = dedupedSessions.map((session) => {
               const localSession = localSessionByKey.get(session.key);
-              const workspacePath = session.workspacePath ?? localSession?.workspacePath;
+              const restored = restoreSessionWorkspace(session, localSession ?? omittedWorkspaces.get(session.key));
               const preserveLocalDraft = localSession?.createdLocally === true
                 && localDraftSessionKeys.has(session.key);
-              if (!preserveLocalDraft && workspacePath === session.workspacePath) return session;
-              return {
-                ...session,
-                ...(workspacePath ? { workspacePath } : {}),
-                ...(preserveLocalDraft ? { createdLocally: true } : {}),
-              };
+              return preserveLocalDraft ? { ...restored, createdLocally: true } : restored;
             });
 
             if (previousGatewayListKeys) {
@@ -629,7 +664,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
             const heartbeatCleanup = getHeartbeatCachedLabelCleanup(mergedSessions, currentSessionLabels);
             for (const sessionKey of heartbeatCleanup.hiddenSessionKeys) {
-              clearSessionLabelHydrationTracking(sessionKey);
+              clearSessionMetadata(sessionKey);
             }
             let visibleMergedSessions = heartbeatCleanup.hiddenSessionKeys.size > 0
               ? mergedSessions.filter((session) => !heartbeatCleanup.hiddenSessionKeys.has(session.key))
@@ -644,6 +679,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             const acpState = useAcpChatSessionStore.getState();
             const liveSessionKey = acpState.sending ? acpState.activeSessionKey : null;
             const visibleKeys = new Set(visibleMergedSessions.map((session) => session.key));
+            for (const { key, sessionId, workspacePath, createdLocally } of localSessions) {
+              if (workspacePath && !createdLocally && !normalizedSessionKeys.has(key) && getGeneratedChatAgentId(key)) {
+                omittedWorkspaces.set(key, { sessionId, workspacePath });
+              }
+            }
             const pendingConfirmationSessions = localSessions.filter((session) => {
               if (hasSubmittedPrompt(session.key)) return !visibleKeys.has(session.key);
               return (pendingCatalogConfirmationSessionKeys.has(session.key) || session.key === liveSessionKey)
@@ -698,6 +738,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 event,
                 latestSessionEventTsByKey,
                 hasSubmittedPrompt,
+                omittedWorkspaces,
               );
               const eventRemovedSessionKeys = getRemovedSessionKeys(
                 sessionsBeforeEvent,
@@ -712,7 +753,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 }
                 if (eventRemovedSessionKeys.size > 0) {
                   for (const removedKey of eventRemovedSessionKeys) {
-                    clearSessionLabelHydrationTracking(removedKey);
+                    clearSessionMetadata(removedKey);
                     useComposerDraftStore.getState().clearDraft(removedKey);
                     if (!uncertainty.keys.has(removedKey)) {
                       attentionTransitions.push({ type: 'delete', sessionKey: removedKey });
@@ -915,6 +956,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
               if (attentionOrderIsReliable) {
                 useSessionAttentionStore.getState().reconcileSessionTransitions(attentionTransitions);
               }
+              // Do not mark a summary handled if the row disappeared before it could be applied.
+              for (const key of getRemovedSessionKeys(localSessions, sessionsWithCurrent)) {
+                clearSessionLabelHydrationTracking(key);
+              }
+              for (const session of sessionsWithCurrent) omittedWorkspaces.delete(session.key);
               set((state) => {
                 const selectedCatalogSession = selectedSummary
                   ? sessionsWithCurrent.find((session) => session.key === selectedSummary.sessionKey)
@@ -975,61 +1021,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 );
               }
 
-              const existingSessionLabels = get().sessionLabels;
-              const existingSessionActivity = get().sessionLastActivity;
-              const sessionsToLabel = sessionsWithCurrent
-                .map((session) => ({
-                  session,
-                  candidate: getSessionLabelHydrationCandidate(
-                    session,
-                    existingSessionLabels,
-                    existingSessionActivity,
-                    { includeWorkspacePath: true },
-                  ),
-                }))
-                .filter((entry) => entry.candidate != null)
-                .map((entry) => ({ session: entry.session, version: entry.candidate!.version }));
-
-              if (sessionsToLabel.length > 0) {
-                void (async () => {
-                  let pending = sessionsToLabel.filter(({ session, version }) => (
-                    beginSessionLabelHydration(session.key, version)
-                  ));
-                  for (let attempt = 0; attempt <= LABEL_FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
-                    try {
-                      const summaries = await fetchSessionLabelSummaries(
-                        pending.map(({ session }) => session.key),
-                      );
-                      applySessionLabelSummaries(
-                        set,
-                        summaries,
-                        new Map(pending.map(({ session, version }) => [session.key, version])),
-                      );
-                      const summaryBySessionKey = new Map(
-                        summaries.map((summary) => [summary.sessionKey, summary]),
-                      );
-                      for (const { session, version } of pending) {
-                        const summary = summaryBySessionKey.get(session.key);
-                        const labelText = toAutomaticSessionLabel(summary?.firstUserText || '');
-                        finishSessionLabelHydration(session.key, version, labelText ? 'labeled' : 'empty');
-                      }
-                      break;
-                    } catch (error) {
-                      const retryableStartup = isGatewayStartupError(error);
-                      for (const { session, version } of pending) {
-                        if (retryableStartup) abandonSessionLabelHydration(session.key, version);
-                        else finishSessionLabelHydration(session.key, version, 'error');
-                      }
-                      if (!retryableStartup || attempt >= LABEL_FETCH_RETRY_DELAYS_MS.length) break;
-                      await delay(LABEL_FETCH_RETRY_DELAYS_MS[attempt]!);
-                      pending = pending.filter(({ session, version }) => (
-                        beginSessionLabelHydration(session.key, version)
-                      ));
-                      if (pending.length === 0) break;
-                    }
-                  }
-                })();
-              }
+              if (!awaitedHydrationFailed) void hydrateBackgroundSummaries(set, get(), sessionsWithCurrent);
             }
           }
         } catch (error) {
@@ -1057,6 +1049,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 event,
                 latestSessionEventTsByKey,
                 hasSubmittedPrompt,
+                omittedWorkspaces,
               );
               const eventRemovedSessionKeys = getRemovedSessionKeys(
                 sessionsBeforeEvent,
@@ -1072,7 +1065,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 }
                 if (eventRemovedSessionKeys.size > 0) {
                   for (const removedKey of eventRemovedSessionKeys) {
-                    clearSessionLabelHydrationTracking(removedKey);
+                    clearSessionMetadata(removedKey);
                     useComposerDraftStore.getState().clearDraft(removedKey);
                     if (!uncertainty.keys.has(removedKey)) {
                       attentionTransitions.push({ type: 'delete', sessionKey: removedKey });
@@ -1115,6 +1108,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 };
               });
               applySessionBackendLabels(set, get().sessions);
+              void hydrateBackgroundSummaries(set, get(), reducedSessions);
             }
             needsFollowUp = true;
           }
@@ -1191,6 +1185,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       payload,
       latestSessionEventTsByKey,
       hasSubmittedPrompt,
+      omittedWorkspaces,
     );
     if (result.applied) {
       const removedSessionKeys = getRemovedSessionKeys(sessionsBeforeEvent, result.sessions);
@@ -1202,9 +1197,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
             : typeof payload.key === 'string' ? payload.key.trim() : '';
       if (eventKey) pendingCatalogConfirmationSessionKeys.delete(eventKey);
       const affectedRow = result.sessions.find((session) => session.key === eventKey);
-      if (affectedRow) useSessionAttentionStore.getState().reconcileSessionRows([affectedRow]);
+      if (affectedRow) {
+        omittedWorkspaces.delete(affectedRow.key);
+        useSessionAttentionStore.getState().reconcileSessionRows([affectedRow]);
+      }
       for (const removedKey of removedSessionKeys) {
-        clearSessionLabelHydrationTracking(removedKey);
+        clearSessionMetadata(removedKey);
         useComposerDraftStore.getState().clearDraft(removedKey);
         useSessionAttentionStore.getState().removeSession(removedKey);
       }
@@ -1225,6 +1223,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
       applySessionBackendLabels(set, get().sessions);
+      if (affectedRow && !affectedRow.workspacePath && !affectedRow.createdLocally
+        && !result.requiresReload && getGeneratedChatAgentId(affectedRow.key)) {
+        void hydrateBackgroundSummaries(set, get(), [affectedRow]);
+      }
     }
     if (result.requiresReload) requestForcedReload();
   },
@@ -1308,7 +1310,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return { success: false, error: String(error) };
     }
 
-    clearSessionLabelHydrationTracking(key);
+    clearSessionMetadata(key);
     localDraftSessionKeys.delete(key);
     useComposerDraftStore.getState().clearDraft(key);
     useSessionAttentionStore.getState().removeSession(key);
@@ -1354,7 +1356,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     const deletedSet = new Set(deletedKeys);
     for (const key of deletedKeys) {
-      clearSessionLabelHydrationTracking(key);
+      clearSessionMetadata(key);
       localDraftSessionKeys.delete(key);
       useComposerDraftStore.getState().clearDraft(key);
       useSessionAttentionStore.getState().removeSession(key);
@@ -1405,11 +1407,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...attentionKeys,
       ...localDraftSessionKeys,
       ...pendingCatalogConfirmationSessionKeys,
+      ...omittedWorkspaces.keys(),
       state.currentSessionKey,
     ].filter(belongsToAgent));
 
     for (const key of removedKeys) {
-      clearSessionLabelHydrationTracking(key);
+      clearSessionMetadata(key);
       localDraftSessionKeys.delete(key);
       pendingCatalogConfirmationSessionKeys.delete(key);
       useComposerDraftStore.getState().clearDraft(key);

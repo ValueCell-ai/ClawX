@@ -6,7 +6,7 @@ Related scenario: `chat-workspace-and-navigation`
 
 Related rules: `session-workspace-authority`, `sidebar-session-attention-authority`, `single-window-new-chat`, `ui-i18n-design-tokens`, `office-preview-safety`, `web-browser-security-and-lifecycle`
 
-Related tasks: `chat-workspace-context`, `fix-default-main-cwd-title`, `fix-new-chat-shortcut`, `sidebar-session-attention`, `office-document-preview`, `web-browser`, `embed-subagent-sessions-in-parent-chat`
+Related tasks: `chat-workspace-context`, `preserve-chat-workspace`, `fix-default-main-cwd-title`, `fix-new-chat-shortcut`, `sidebar-session-attention`, `office-document-preview`, `web-browser`, `embed-subagent-sessions-in-parent-chat`
 
 ## New Chat Shortcut
 
@@ -28,11 +28,15 @@ to prove delivery without menu acceleration. OS input requires exclusive executi
 
 ## Workspace Authority
 
-OpenClaw's persisted ACP `cwd` is authoritative for a bound session. The global workspace is only the default for a new or not-yet-bound session. Resolution is:
+The canonical ACP `cwd` accepted at creation is authoritative for a bound session. The global workspace is only the default for a new or not-yet-bound session.
 
-1. Recoverable session `workspacePath` projected from OpenClaw ACP metadata.
+1. The first-send ACP binding for desktop conversations, then OpenClaw ACP replay or runtime metadata for sessions without a binding.
 2. Global workspace for a new or local unbound session.
 3. `~/.openclaw/workspace` when a historical session has no recoverable cwd.
+
+For a new `agent:<id>:session-<timestamp>` conversation, Main records the canonical execution directory from the successful ACP creation grant immediately before dispatching the first prompt. The binding lives in `state/clawx-session-workspaces.sqlite` under the OpenClaw state directory. The separate file keeps the binding independent of the replay ledger's session and byte limits. Main checks the binding before loading or recreating the session because even a replay load can update the ledger's cwd. A storage error blocks the operation. Preparing a draft, reading a transcript, replaying history or changing the global selection never creates a binding. Conversation and Agent deletion remove their respective bindings.
+
+Renderer can retain a known path in memory while a Gateway list omits the row. A matching row can recover it from either a later list or a change event. Replacement and deletion invalidate stale metadata. Newly observed desktop rows without a path request a Main summary, and a failed request can retry on refresh.
 
 The effective workspace is shared by ACP load/prompt, the composer, sidebar grouping, the right-side workspace browser, and tool-derived file activity. A bound session is read-only in the composer and is not moved when the global selection changes. Missing or unreadable bound paths show unavailable/error state instead of silently changing roots.
 

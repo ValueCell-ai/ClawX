@@ -45,6 +45,17 @@ describe('Gateway session catalog projection', () => {
     expect(row).not.toHaveProperty('ignored');
   });
 
+  it.each(['agent:coder:main', 'agent:main:feishu:direct:123', 'agent:main:cron:job'])(
+    'preserves Gateway workspace updates for %s',
+    (key) => {
+      const previous = [{ key, workspacePath: '/previous', displayName: 'Conversation' }];
+      const changed = applyGatewaySessionsChanged(previous, { session: { key, workspacePath: '/new' } }, new Map());
+      expect(changed.sessions[0]?.workspacePath).toBe('/new');
+      const cleared = applyGatewaySessionsChanged(changed.sessions, { session: { key, workspacePath: null } }, new Map());
+      expect(cleared.sessions[0]).not.toHaveProperty('workspacePath');
+    },
+  );
+
   it('uses a nested session snapshot instead of top-level row fields', () => {
     const result = applyGatewaySessionsChanged(
       [{ key: SESSION_KEY, status: 'done', model: 'old-model' }],

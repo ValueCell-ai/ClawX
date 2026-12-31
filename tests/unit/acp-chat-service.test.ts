@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOST_EVENT_CHANNELS } from '@shared/host-events/contract';
 
 const acpSdkMock = vi.hoisted(() => {
@@ -178,11 +178,19 @@ function createDeferred<T>() {
 }
 
 describe('AcpChatService', () => {
+  let stateDir: string;
   beforeEach(() => {
+    stateDir = mkdtempSync(join(tmpdir(), 'clawx-acp-state-'));
+    vi.stubEnv('OPENCLAW_STATE_DIR', stateDir);
     vi.clearAllMocks();
     acpSdkMock.state.connectionForSpawn = undefined;
     childProcessMock.state.child = undefined;
     storeMock.getSetting.mockResolvedValue('clawx-test-gateway-token');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(stateDir, { recursive: true, force: true });
   });
 
   it('forks the embedded OpenClaw entry for ACP instead of spawning a public CLI wrapper', async () => {
@@ -696,6 +704,70 @@ describe('AcpChatService', () => {
       prompt: [{ type: 'text', text: 'hello' }],
       _meta: { sessionKey: 'agent:pi:session-123', prefixCwd: true, messageId: 'msg-1' },
     });
+  });
+
+  it('binds the first sent cwd and rejects a fallback before any ACP reload can overwrite it', async () => {
+    const { AcpSessionAccessRegistry } = await import('@electron/services/acp-session-access-registry');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const { service, connection } = await createService(createConnection(), new AcpSessionAccessRegistry());
+    const sessionKey = 'agent:main:session-1799999999999';
+    const project = join(stateDir, 'project');
+    const fallback = join(stateDir, 'default');
+    mkdirSync(project);
+    mkdirSync(fallback);
+    const draft = { sessionKey, workspaceRoot: fallback, cwd: fallback, createIfMissing: true };
+    const selected = { sessionKey, workspaceRoot: project, cwd: join(project, '..', 'project') };
+    const summary = async () => (await createSessionsApi().summaries({ sessionKeys: [sessionKey] })).summaries?.[0];
+    await expect(service.loadSession(draft)).resolves.toMatchObject({ success: true });
+    expect((await summary())?.workspacePath).toBeNull();
+    await expect(service.loadSession({ ...selected, createIfMissing: true })).resolves.toMatchObject({ success: true });
+    connection.prompt.mockImplementationOnce(async () => {
+      expect((await summary())?.workspacePath).toBe(realpathSync.native(project));
+      return { stopReason: 'end_turn' };
+    });
+    await expect(service.sendPrompt({ sessionKey, cwd: project, message: 'hello' })).resolves.toMatchObject({ success: true });
+
+    // New Main instance, no OpenClaw replay database at all.
+    const restarted = await createService(createConnection(), new AcpSessionAccessRegistry());
+    for (const options of [{}, { createIfMissing: true }, { forceDurableReplay: true as const }]) {
+      await expect(restarted.service.loadSession({
+        sessionKey, workspaceRoot: fallback, cwd: fallback, ...options,
+      })).resolves.toMatchObject({ success: false });
+    }
+    expect(restarted.connection.newSession).not.toHaveBeenCalled();
+    expect(restarted.connection.loadSession).not.toHaveBeenCalled();
+    await expect(restarted.service.loadSession(selected)).resolves.toMatchObject({ success: true });
+    expect(restarted.connection.loadSession).toHaveBeenCalledWith(expect.objectContaining({ cwd: realpathSync.native(project) }));
+  });
+
+  it('does not backfill existing conversations on load, forced replay or follow-up prompts', async () => {
+    const { readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const { service } = await createService();
+    const sessionKey = 'agent:main:session-1700000000001';
+    for (const options of [{}, { forceDurableReplay: true as const }]) {
+      await service.loadSession({ sessionKey, workspaceRoot: '/repo', cwd: '/repo', ...options });
+      await expect(service.sendPrompt({ sessionKey, cwd: '/repo', message: 'next' })).resolves.toMatchObject({ success: true });
+    }
+    expect(readSessionWorkspaces([sessionKey]).size).toBe(0);
+  });
+
+  it('does not deliver the first prompt or load a fallback when binding storage fails', async () => {
+    const { service, connection } = await createService();
+    const sessionKey = 'agent:main:session-1700000000002';
+    await service.loadSession({ sessionKey, workspaceRoot: '/repo', cwd: '/repo', createIfMissing: true });
+    mkdirSync(join(stateDir, 'state'));
+    writeFileSync(join(stateDir, 'state', 'clawx-session-workspaces.sqlite'), 'corrupt database');
+    await expect(service.sendPrompt({ sessionKey, cwd: '/repo', message: 'first' })).resolves.toMatchObject({ success: false });
+    expect(connection.prompt).not.toHaveBeenCalled();
+    await expect(service.loadSession({ sessionKey, workspaceRoot: '/default', cwd: '/default' })).resolves.toMatchObject({ success: false });
+    expect(connection.loadSession).not.toHaveBeenCalled();
+    rmSync(join(stateDir, 'state', 'clawx-session-workspaces.sqlite'));
+    await service.loadSession({ sessionKey: 'agent:main:main', workspaceRoot: '/default', cwd: '/default' });
+    await expect(service.loadSession({ sessionKey, workspaceRoot: '/default', cwd: '/default' })).resolves.toMatchObject({ success: false });
+    await service.loadSession({ sessionKey, workspaceRoot: '/repo', cwd: '/repo' });
+    await expect(service.sendPrompt({ sessionKey, cwd: '/repo', message: 'retry' })).resolves.toMatchObject({ success: true });
+    const { readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    expect(readSessionWorkspaces([sessionKey]).get(sessionKey)).toBe('/repo');
   });
 
   it('returns and traces a concrete sanitized protocol cause instead of only Internal error', async () => {

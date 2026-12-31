@@ -7,6 +7,7 @@ import { isOpenClawHeartbeatPollText } from '@shared/chat/openclaw-internal';
 import type { RawMessage } from '@shared/chat/types';
 import type { SessionModelSelection, SessionTurnTimingCandidate, ThinkingProfile } from '@shared/host-api/contract';
 import { resolveOpenClawStateDir } from '../utils/paths';
+import { readSessionWorkspaces, removeSessionWorkspaces } from '../utils/session-workspaces';
 import { logger } from '../utils/logger';
 import {
   removeSessionEntry,
@@ -249,8 +250,8 @@ function readAcpRuntimeMetaCwd(db: SqliteDatabaseLike, sessionKey: string): stri
 
 async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<string, string>> {
   const normalizedKeys = Array.from(new Set(sessionKeys.map((sessionKey) => sessionKey.trim()).filter(Boolean)));
-  const workspaceByKey = new Map<string, string>();
-  if (normalizedKeys.length === 0) return workspaceByKey;
+  const workspaceByKey = readSessionWorkspaces(normalizedKeys);
+  if (workspaceByKey.size === normalizedKeys.length) return workspaceByKey;
 
   const databasePath = join(resolveOpenClawStateDir(), 'state', 'openclaw.sqlite');
   try {
@@ -260,6 +261,7 @@ async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<st
     const db = new DatabaseSync(databasePath, { readOnly: true });
     try {
       for (const sessionKey of normalizedKeys) {
+        if (workspaceByKey.has(sessionKey)) continue;
         const cwd = readAcpReplayCwd(db, sessionKey) ?? readAcpRuntimeMetaCwd(db, sessionKey);
         if (cwd) workspaceByKey.set(sessionKey, cwd);
       }
@@ -268,7 +270,7 @@ async function readOpenClawAcpSessionCwds(sessionKeys: string[]): Promise<Map<st
       db.close();
     }
   } catch {
-    return new Map();
+    return workspaceByKey;
   }
 }
 
@@ -890,7 +892,18 @@ export function createSessionsApi(ctx: SessionsApiContext = {}): CompleteHostSer
       );
       return { ...selection, thinking: readThinkingProfile(result.resolved, result.entry.thinkingLevel) };
     },
-    delete: async (payload) => deleteSession(getSessionKey(payload), ctx),
+    delete: async (payload) => {
+      const sessionKey = getSessionKey(payload);
+      const result = await deleteSession(sessionKey, ctx);
+      if (result.success) {
+        try {
+          removeSessionWorkspaces({ sessionKey });
+        } catch (error) {
+          logger.warn('[session:delete] Failed to remove workspace binding', { sessionKey, error });
+        }
+      }
+      return result;
+    },
     rename: async (payload) => {
       const body = isRecord(payload) ? payload as SessionPayload : {};
       const sessionKey = getSessionKey(payload);

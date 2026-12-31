@@ -409,6 +409,49 @@ describe('sessions API workspace summaries', () => {
     });
   });
 
+  it('keeps a first-send binding across conflicting, evicted and missing replay data in mixed lists', async () => {
+    const { bindSessionWorkspace } = await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const sessionKey = 'agent:main:session-1799999999999';
+    const legacy = 'agent:main:session-1700000000000';
+    const project = join(testOpenClawDir, 'custom');
+    bindSessionWorkspace(sessionKey, project);
+    bindSessionWorkspace(sessionKey, project);
+    expect(() => bindSessionWorkspace(sessionKey, '/default')).toThrow();
+    seedAcpReplayCwd(sessionKey, '/default');
+    seedAcpCwd(legacy, '/legacy');
+    const list = async () => (await createSessionsApi().summaries({ sessionKeys: [sessionKey, legacy] }))
+      .summaries?.map((entry) => entry.workspacePath);
+    expect(await list()).toEqual([project, '/legacy']);
+    const stateDb = join(testOpenClawDir, 'state', 'openclaw.sqlite');
+    const db = new DatabaseSync(stateDb);
+    try {
+      db.exec('DELETE FROM acp_replay_sessions');
+    } finally {
+      db.close();
+    }
+    expect(await list()).toEqual([project, '/legacy']);
+    rmSync(stateDb);
+    expect(await list()).toEqual([project, null]);
+  });
+
+  it('forgets only the successfully deleted conversation and ignores non-desktop keys', async () => {
+    const { bindSessionWorkspace, readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const { createSessionsApi } = await import('@electron/services/sessions-api');
+    const sessionKey = 'agent:main:session-101';
+    const other = 'agent:coder:session-101';
+    const keys = [sessionKey, other, 'agent:main:main', 'agent:coder:main', 'agent:main:cron:1', 'agent:main:subagent:1'];
+    for (const key of keys) bindSessionWorkspace(key, '/custom');
+    const rpc = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
+    const api = createSessionsApi({ gatewayManager: { rpc } });
+    await expect(api.delete({ sessionKey })).resolves.toMatchObject({ success: false });
+    expect([...readSessionWorkspaces(keys).keys()]).toEqual([sessionKey, other]);
+    await expect(api.delete({ sessionKey })).resolves.toMatchObject({ success: true });
+    expect([...readSessionWorkspaces(keys).keys()]).toEqual([other]);
+    await expect(createSessionsApi().delete({ sessionKey: other })).resolves.toMatchObject({ success: true });
+    expect(readSessionWorkspaces(keys).size).toBe(0);
+  });
+
   it('returns OpenClaw ACP cwd as workspacePath when available', async () => {
     seedAcpCwd('agent:main:session-a', '/Users/alex/workspace/ClawX');
     const { createSessionsApi } = await import('@electron/services/sessions-api');

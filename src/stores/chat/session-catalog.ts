@@ -1,4 +1,5 @@
 import type { ChatSession, GatewaySessionsChangedPayload } from './types';
+import { getGeneratedChatAgentId } from '@shared/workspace';
 import { parseCronSessionKey } from './cron-session-utils';
 import { shouldRetainSessionInCatalog } from './session-key-utils';
 
@@ -125,11 +126,28 @@ export function normalizeGatewaySessionRow(raw: Record<string, unknown>): ChatSe
   return row;
 }
 
+type SessionWorkspace = Pick<ChatSession, 'workspacePath' | 'sessionId'>;
+
+/** Gateway snapshots describe activity and can omit or reset an ACP-bound cwd. */
+export function restoreSessionWorkspace(row: ChatSession, previous?: SessionWorkspace): ChatSession {
+  if (!previous?.workspacePath) return row;
+  if (!getGeneratedChatAgentId(row.key)) {
+    return row.workspacePath ? row : { ...row, workspacePath: previous.workspacePath };
+  }
+  if (row.sessionId && previous.sessionId && row.sessionId !== previous.sessionId) return row;
+  return {
+    ...row,
+    ...(previous.sessionId ? { sessionId: previous.sessionId } : {}),
+    workspacePath: previous.workspacePath,
+  };
+}
+
 export function applyGatewaySessionsChanged(
   sessions: ChatSession[],
   payload: GatewaySessionsChangedPayload,
   latestEventTsByKey: Map<string, number>,
   hasSubmittedPrompt?: (sessionKey: string) => boolean,
+  omittedWorkspaces?: ReadonlyMap<string, SessionWorkspace>,
 ): {
   sessions: ChatSession[];
   applied: boolean;
@@ -180,7 +198,7 @@ export function applyGatewaySessionsChanged(
     if (!nested || !nestedKey) {
       return { sessions, applied: false, requiresReload: true };
     }
-    const inserted = normalizeGatewaySessionRow({ ...nested, key });
+    const inserted = restoreSessionWorkspace(normalizeGatewaySessionRow({ ...nested, key }), omittedWorkspaces?.get(key));
     if (!shouldRetainSessionInCatalog(inserted)) {
       return { sessions, applied: false, requiresReload: false };
     }
@@ -188,7 +206,11 @@ export function applyGatewaySessionsChanged(
     return { sessions: [...sessions, inserted], applied: true, requiresReload: false };
   }
 
-  const merged: ChatSession = { ...sessions[index] };
+  const previous = sessions[index]!;
+  const merged: ChatSession = { ...previous };
+  // Inherit the old path only after checking the incoming session identity.
+  const generated = getGeneratedChatAgentId(key);
+  if (generated) delete merged.workspacePath;
   for (const field of patch.present) {
     if (field === 'key') continue;
     if (patch.cleared.has(field)) {
@@ -201,7 +223,7 @@ export function applyGatewaySessionsChanged(
   if (eventTs !== undefined) latestEventTsByKey.set(key, eventTs);
   const nextSessions = [...sessions];
   if (merged.createdLocally || shouldRetainSessionInCatalog(merged) || hasSubmittedPrompt?.(key)) {
-    nextSessions[index] = merged;
+    nextSessions[index] = generated ? restoreSessionWorkspace(merged, previous) : merged;
   } else {
     nextSessions.splice(index, 1);
   }

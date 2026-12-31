@@ -14,6 +14,7 @@ import {
   type SessionNotification,
 } from '@agentclientprotocol/sdk';
 import { HOST_EVENT_CHANNELS } from '@shared/host-events/contract';
+import { getGeneratedChatAgentId } from '@shared/workspace';
 import type {
   AcpChatCancelPayload,
   AcpChatLoadPayload,
@@ -35,6 +36,7 @@ import { recordAcpTrace } from './acp-trace';
 import { describeAcpError } from './acp-error';
 import { AcpSessionAccessRegistry, type AcpSessionAccessContext } from './acp-session-access-registry';
 import { expandPath } from '../utils/paths';
+import { bindSessionWorkspace, readSessionWorkspaces } from '../utils/session-workspaces';
 import { getSetting } from '../utils/store';
 import {
   ACP_ACCEPTED_PROMPT_RECOVERY_GRACE_MS,
@@ -206,6 +208,8 @@ export class AcpChatService {
   private initialized = false;
   private generation = 0;
   private generationSeq = 0;
+  // A first send can fail before dispatch and be retried after a session switch.
+  private readonly pendingWorkspaceBindings = new Map<string, string>();
   private activeSessionKey: string | null = null;
   private activeAcpSessionId: string | null = null;
   private loadedSessionKey: string | null = null;
@@ -436,6 +440,13 @@ export class AcpChatService {
         workspaceRoot: payload.workspaceRoot,
         executionCwd: payload.cwd,
       });
+      // Even a historical session/load writes its cwd to the replay ledger.
+      // Reject stale Renderer fallbacks before either ACP operation can run.
+      const boundCwd = readSessionWorkspaces([payload.sessionKey]).get(payload.sessionKey)
+        ?? (payload.createIfMissing ? undefined : this.pendingWorkspaceBindings.get(payload.sessionKey));
+      if (boundCwd && boundCwd !== preparedAccessGrant.executionCwd) {
+        throw new Error('ACP session is already bound to a different workspace');
+      }
 
       this.generation = nextGeneration;
       this.activeSessionKey = payload.sessionKey;
@@ -476,6 +487,9 @@ export class AcpChatService {
       this.loadedAcpSessionId = acpSessionId;
       this.generationSeq = nextGeneration;
       this.accessRegistry.commitGrant(preparedAccessGrant);
+      if (payload.createIfMissing && !payload.forceDurableReplay && !boundCwd && getGeneratedChatAgentId(payload.sessionKey)) {
+        this.pendingWorkspaceBindings.set(payload.sessionKey, preparedAccessGrant.executionCwd);
+      }
       this.trace('session/load:success', {
         sessionKey: payload.sessionKey,
         generation: nextGeneration,
@@ -546,6 +560,12 @@ export class AcpChatService {
           .catch(() => null);
       if (promptCwd !== accessGrant.executionCwd) {
         return fail('ACP prompt cwd does not match the registered execution cwd');
+      }
+      // A prepared draft may still be abandoned or change folders. Commit only
+      // on its first send, before the bridge can accept any user content.
+      if (this.pendingWorkspaceBindings.has(payload.sessionKey)) {
+        bindSessionWorkspace(payload.sessionKey, accessGrant.executionCwd);
+        this.pendingWorkspaceBindings.delete(payload.sessionKey);
       }
       this.trace('session/prompt:start', {
         sessionKey: payload.sessionKey,

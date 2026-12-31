@@ -662,7 +662,11 @@ describe('agent config lifecycle', () => {
       removeAgentWorkspaceDirectory,
     } = await import('@electron/utils/agent-config');
 
+    const { bindSessionWorkspace, readSessionWorkspaces } = await import('@electron/utils/session-workspaces');
+    const keys = ['agent:test2:session-101', 'agent:test3:session-101'];
+    for (const key of keys) bindSessionWorkspace(key, test2WorkspaceDir);
     const { snapshot, removedEntry } = await deleteAgentConfig('test2');
+    expect([...readSessionWorkspaces(keys).keys()]).toEqual([keys[1]]);
 
     expect(snapshot.agents.map((agent) => agent.id)).toEqual(['main', 'test3']);
     expect(snapshot.channelOwners.feishu).toBe('main');
